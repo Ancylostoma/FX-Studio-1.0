@@ -105,8 +105,13 @@ public class Recordatorio extends BroadcastReceiver {
     String hoy = hoy();
     prefs(context).edit().putString("ultimo", hoy).apply();
 
-    JSONArray items = leer(context).optJSONArray("items");
+    JSONObject datos = leer(context);
+    JSONArray items = datos.optJSONArray("items");
     if (items == null) return;
+    // Sábados y domingos el plan no reparte actividades: solo se avisa de lo vencido o que vence ese día.
+    int diaSemana = Calendar.getInstance().get(Calendar.DAY_OF_WEEK);
+    boolean descanso = !datos.optBoolean("finde", false)
+        && (diaSemana == Calendar.SATURDAY || diaSemana == Calendar.SUNDAY);
 
     int vencidas = 0, vencenHoy = 0, tocan = 0;
     List<String> lineas = new ArrayList<>();
@@ -121,7 +126,7 @@ public class Recordatorio extends BroadcastReceiver {
       } else if (fecha.equals(hoy)) {
         vencenHoy++;
         marca = "Vence hoy: ";
-      } else if (!plan.isEmpty() && plan.compareTo(hoy) <= 0) {
+      } else if (!descanso && !plan.isEmpty() && plan.compareTo(hoy) <= 0) {
         tocan++;
         marca = "";
       } else {

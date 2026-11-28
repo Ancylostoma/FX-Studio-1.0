@@ -144,6 +144,18 @@ public class MainActivity extends Activity {
   }
 
   private class Bridge {
+    /** Abre un enlace externo (por ejemplo wa.me para escribir a un alumno) en su app. */
+    @JavascriptInterface
+    public void abrirEnlace(String url) {
+      runOnUiThread(() -> {
+        try {
+          startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (ActivityNotFoundException e) {
+          Toast.makeText(MainActivity.this, "No hay app para abrir este enlace", Toast.LENGTH_SHORT).show();
+        }
+      });
+    }
+
     /** Comparte un archivo (el reporte Word). Con app = "whatsapp" abre WhatsApp, que pregunta a qué chat enviarlo. */
     @JavascriptInterface
     public void shareFile(String name, String mime, String base64, String app) {
