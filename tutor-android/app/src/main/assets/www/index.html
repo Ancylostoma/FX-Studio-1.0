@@ -81,6 +81,8 @@ main{padding:0 14px 110px;max-width:720px;margin:0 auto}
 .btn.sec{background:#fff;color:var(--azul);box-shadow:inset 0 0 0 1px var(--linea)}
 .btn.rojo{background:var(--rojo-f);color:var(--rojo)}
 .btn.wa{background:#1FA855}
+.chip-wa{font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;background:#DCF8E6;color:#127A3E;display:inline-flex;gap:5px;align-items:center;white-space:nowrap}
+.fecha.plan{background:#E0ECFB;color:var(--azul2)}
 .btn.ancho{width:100%;margin-top:8px}
 .acciones .btn{flex:1}
 h3.seccion{font-size:12.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--suave);margin:22px 6px 9px;display:flex;align-items:center;gap:8px;font-weight:700}
@@ -215,6 +217,9 @@ function normalizar(d) {
   if (d.ajustes.contar !== "hechas") d.ajustes.contar = "completadas";
   if (!(d.ajustes.capacidad > 0)) d.ajustes.capacidad = 2;
   d.ajustes.recordar = !!d.ajustes.recordar;
+  d.ajustes.findes = !!d.ajustes.findes;
+  if (d.ajustes.ritmo !== "pronto") d.ajustes.ritmo = "repartido";
+  d.ajustes.firma = String(d.ajustes.firma || ""); d.ajustes.mensajeVideo = String(d.ajustes.mensajeVideo || "");
   if (!/^\d\d:\d\d$/.test(d.ajustes.hora || "")) d.ajustes.hora = "08:00";
   var versionCat = d.catalogoVersion || (Array.isArray(d.catalogo) ? 1 : 0);
   if (!Array.isArray(d.catalogo)) d.catalogo = [];
@@ -225,6 +230,7 @@ function normalizar(d) {
   if (versionCat < versionCatalogo()) actualizarCatalogo(d, versionCat);
   d.alumnos.forEach(function (a) {
     a.id = a.id || uid(); a.nombre = String(a.nombre || "Sin nombre"); a.avisado = a.avisado || 0;
+    a.telefono = String(a.telefono || "").replace(/\D/g, "");
     a.cursos = Array.isArray(a.cursos) ? a.cursos : [];
     a.cursos.forEach(function (c) {
       c.id = c.id || uid(); c.nombre = String(c.nombre || "Curso");
@@ -290,6 +296,7 @@ var ICONOS = {
   doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/>',
   reloj: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   enviar: '<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>',
+  calendario: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
   campana: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/>',
   check: '<path d="M20 6L9 17l-5-5"/>',
   gente: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
@@ -345,7 +352,10 @@ function pendientes() {
   });
   return r;
 }
+var planActual = {};
 function pintar() {
+  planActual = {};
+  planificar().items.forEach(function (it) { planActual[it.t.id] = it; });
   var m = location.hash.match(/^#\/alumno\/(.+)$/), a = m && alumno(m[1]);
   document.getElementById("app").innerHTML = location.hash === "#/catalogo" ? vistaCatalogo() : a ? vistaAlumno(a) : vistaInicio();
 }
@@ -408,11 +418,36 @@ function listaPendientes(pen) {
     g.forEach(function (p) {
       var ids = ' data-al="' + p.a.id + '" data-cu="' + p.c.id + '" data-ac="' + p.t.id + '"';
       s += '<div class="pend">' + avatar(p.a.nombre, "p") + '<div class="medio"><button class="ir" data-a="ir"' + ids + "><b>" + h(p.t.nombre) + "</b><small>" +
-        h(p.a.nombre) + " · " + h(p.c.nombre) + "</small></button>" + (p.t.nota ? '<div class="nota">' + h(p.t.nota) + "</div>" : "") + '<div class="fila-p">' + pildora(p.t, ids) + chipFecha(p.t.fecha, true) + "</div></div></div>";
+        h(p.a.nombre) + " · " + h(p.c.nombre) + "</small></button>" + (p.t.nota ? '<div class="nota">' + h(p.t.nota) + "</div>" : "") + '<div class="fila-p">' + pildora(p.t, ids) + chipFecha(p.t.fecha, true) + botonWA(p.t, ids) + "</div></div></div>";
     });
     s += "</div>";
   });
   return s;
+}
+function chipPlan(it) {
+  if (!it || !it.plan) return "";
+  var d = diasEntre(hoyISO(), it.plan);
+  return '<span class="fecha plan' + (it.tarde ? " pronto" : "") + '">' + ic("calendario", 12) + "Toca " +
+    (d <= 0 ? "hoy" : d === 1 ? "mañana" : aFecha(it.plan).toLocaleDateString("es", { weekday: "short" }).replace(".", "") + " " + fechaCorta(it.plan)) + "</span>";
+}
+/* Botón para recordar al alumno por WhatsApp que falta el video o los audios. */
+function botonWA(t, ids) {
+  if (t.estado !== "video_audio") return "";
+  return '<button class="chip-wa" data-a="wa-video"' + ids + ">" + ic("enviar", 13) + (t.recordado ? "Recordado " + fechaCorta(t.recordado) : "Recordar por WhatsApp") + "</button>";
+}
+function mensajeVideoBase() {
+  return "Estimado/a {alumno}:\n\nReciba un cordial saludo. Le escribo para recordarle que la actividad «{actividad}» del curso {curso} está pendiente de la entrega del video o de los audios correspondientes.\n\n" +
+    "Le agradecería subir el video a la plataforma o enviarme los audios necesarios a la mayor brevedad posible{fecha}, para poder completar la entrega a tiempo.\n\nQuedo a su disposición para cualquier consulta.\n\nAtentamente,\n{tutor}";
+}
+function mensajeVideo(a, c, t) {
+  return (datos.ajustes.mensajeVideo || mensajeVideoBase())
+    .replace(/\{alumno\}/g, a.nombre).replace(/\{actividad\}/g, t.nombre).replace(/\{curso\}/g, c.nombre)
+    .replace(/\{fecha\}/g, t.fecha ? ", antes del " + aFecha(t.fecha).toLocaleDateString("es", { day: "numeric", month: "long" }) : "")
+    .replace(/\{tutor\}/g, datos.ajustes.firma || "Su tutor");
+}
+function abrirEnlace(url) {
+  if (window.AndroidBridge && AndroidBridge.abrirEnlace) AndroidBridge.abrirEnlace(url);
+  else window.open(url, "_blank");
 }
 function pildora(t, ids) {
   return '<button class="pildora e-' + t.estado + '" data-a="estado"' + ids + "><i></i>" + ESTADO_NOMBRE[t.estado] + ic("abajo", 14) + "</button>";
@@ -441,7 +476,7 @@ function vistaAlumno(a) {
 function tarjetaCurso(a, cu) {
   var k = cuentaCurso(cu), ids = ' data-al="' + a.id + '" data-cu="' + cu.id + '"', ab = !!desplegados[cu.id];
   var s = '<div class="tarjeta' + (ab ? " abierto" : "") + '" id="c-' + cu.id + '"><button class="curso-cab" data-a="desplegar"' + ids + ' aria-expanded="' + ab + '">' + anillo(k.ok, k.total, 42) +
-    '<span class="titulo"><b>' + h(cu.nombre) + "</b><small>" + (k.total ? k.ok + " de " + plural(k.total, "actividad completada", "actividades completadas") : "Sin actividades") + (cu.fin && cu.tipo !== "completado" ? " · cierra " + fechaCorta(cu.fin) : "") +
+    '<span class="titulo"><b>' + h(cu.nombre) + "</b><small>" + (k.total ? k.ok + " de " + plural(k.total, "actividad completada", "actividades completadas") : "Sin actividades") + (cu.fin && cu.tipo !== "completado" ? " · cierra " + fechaCorta(cu.fin) + (cu.fin >= hoyISO() ? " (" + plural(habiles(proximoHabil(hoyISO()), cu.fin).length, "día hábil", "días hábiles") + ")" : "") : "") +
     '</small></span><span class="flecha">' + ic("abajo", 20) + "</span></button>";
   if (!ab) return s + "</div>";
   s += '<div class="cuerpo' + (recienAbierto === cu.id ? " recien" : "") + '"><div class="segmento"><div class="tipos">' + TIPOS_CURSO.map(function (tp) {
@@ -452,7 +487,7 @@ function tarjetaCurso(a, cu) {
   cu.actividades.forEach(function (t, i) {
     var it = ids + ' data-ac="' + t.id + '"';
     s += '<div class="act' + (t.estado === "completada" ? " ok" : "") + '" id="a-' + t.id + '"><span class="n num">' + (t.estado === "completada" ? ic("check", 13) : i + 1) + '</span><div class="medio">' +
-      '<button class="nombre" data-a="editar-act"' + it + ">" + h(t.nombre) + "</button>" + (t.nota ? '<div class="nota">' + h(t.nota) + "</div>" : "") + '<div class="fila-p">' + pildora(t, it) + (t.estado === "completada" ? "" : chipFecha(t.fecha, true)) + "</div></div>" +
+      '<button class="nombre" data-a="editar-act"' + it + ">" + h(t.nombre) + "</button>" + (t.nota ? '<div class="nota">' + h(t.nota) + "</div>" : "") + '<div class="fila-p">' + pildora(t, it) + (t.estado === "completada" ? "" : chipFecha(t.fecha, true) + chipPlan(planActual[t.id])) + botonWA(t, it) + "</div></div>" +
       '<button class="cuadro" style="background:none" data-a="editar-act"' + it + ' aria-label="Editar actividad">' + ic("lapiz", 16) + "</button></div>";
   });
   var cat = delCatalogo(cu.nombre);
@@ -489,15 +524,23 @@ function chipFecha(lim, real) {
     : (real ? "Vence " : "Meta ") + (d === 0 ? "hoy" : d === 1 ? "mañana" : fechaCorta(lim));
   return '<span class="fecha ' + cl + '">' + ic("reloj", 12) + t + "</span>";
 }
+/* Días hábiles: por defecto el plan no usa sábados ni domingos (casi nunca se califica). */
+function esHabil(s) { if (datos.ajustes.findes) return true; var d = aFecha(s).getDay(); return d !== 0 && d !== 6; }
+function proximoHabil(s) { while (!esHabil(s)) s = sumarDias(s, 1); return s; }
+function anteriorHabil(s) { while (!esHabil(s)) s = sumarDias(s, -1); return s; }
+function habiles(desde, hasta) { var r = []; for (var s = desde; s <= hasta; s = sumarDias(s, 1)) if (esHabil(s)) r.push(s); return r; }
 /*
- * Reparte lo que falta en días, empezando por lo que vence antes y sin pasar de tu
- * capacidad diaria. Una actividad por hacer pesa 1; una ya hecha a la que solo le
- * falta revisar, humanizar o entregar pesa 0.5.
- * Las actividades sin fecha de un curso con fecha límite reciben metas repartidas
- * de forma pareja hasta esa fecha, para llegar sin apuros al final.
+ * Arma el plan diario. Cada actividad tiene un límite: su fecha de entrega o, si no tiene,
+ * una meta repartida por igual entre los días hábiles que quedan hasta el cierre del curso
+ * (dejando 2 días de margen).
+ * Una actividad por hacer pesa 1; una ya hecha a la que solo le falta algo pesa 0.5, y
+ * ningún día pasa de tu capacidad diaria.
+ *  - "repartido" (por defecto): lo vencido va primero; lo demás se pone lo más cerca
+ *    posible de su meta (un día antes si es una fecha de entrega real), sin pasarla.
+ *  - "pronto": todo lo antes posible, empezando por lo que vence antes.
  */
 function planificar() {
-  var hoy = hoyISO(), cap = datos.ajustes.capacidad, items = [], orden = 0;
+  var hoy = hoyISO(), inicio = proximoHabil(hoy), cap = datos.ajustes.capacidad, items = [], orden = 0;
   datos.alumnos.forEach(function (a) {
     a.cursos.forEach(function (c) {
       var sinFecha = [];
@@ -509,9 +552,11 @@ function planificar() {
         items.push(it);
       });
       if (c.fin) {
-        var resto = Math.max(diasEntre(hoy, c.fin), 0);
+        // Se reparten hasta 2 días hábiles antes del cierre, para tener margen por si algo se atrasa.
+        var dias = habiles(inicio, c.fin);
+        if (dias.length > 4) dias = dias.slice(0, dias.length - 2);
         sinFecha.forEach(function (it, i) {
-          it.lim = diasEntre(hoy, c.fin) < 0 ? c.fin : sumarDias(hoy, Math.round(resto * (i + 1) / sinFecha.length));
+          it.lim = dias.length ? dias[Math.max(0, Math.ceil(dias.length * (i + 1) / sinFecha.length) - 1)] : c.fin;
         });
       }
     });
@@ -520,38 +565,65 @@ function planificar() {
     if (x.lim !== y.lim) return !x.lim ? 1 : !y.lim ? -1 : x.lim < y.lim ? -1 : 1;
     return x.orden - y.orden;
   });
-  var dia = 0, usado = 0, acum = 0, r = { items: items, vencidas: 0, tarde: 0, necesario: 0, peso: 0, cap: cap };
+  var usado = {};
+  function cabe(d, it) { return !usado[d] || usado[d] + it.peso <= cap + 1e-9; }
+  function poner(it, d) { it.plan = d; usado[d] = (usado[d] || 0) + it.peso; }
+  /* Lo urgente (vencido o que vence antes del próximo día hábil) se planifica desde hoy, aunque sea fin de semana. */
+  function urgente(it) { return !!it.lim && it.lim < inicio; }
+  function adelante(it) {
+    var d = urgente(it) ? hoy : inicio;
+    while (!cabe(d, it)) d = urgente(it) && sumarDias(d, 1) < inicio ? sumarDias(d, 1) : proximoHabil(sumarDias(d, 1));
+    poner(it, d);
+  }
+  items.forEach(function (it) { it.vencida = !!it.lim && it.lim < hoy; });
+  if (datos.ajustes.ritmo === "pronto") items.forEach(adelante);
+  else {
+    items.filter(urgente).forEach(adelante);
+    var sinSitio = [];
+    items.filter(function (it) { return it.lim && !urgente(it); }).reverse().forEach(function (it) {
+      var obj = it.real ? sumarDias(it.lim, -1) : it.lim;
+      var d = obj < inicio ? inicio : anteriorHabil(obj);
+      while (d >= inicio && !cabe(d, it)) d = anteriorHabil(sumarDias(d, -1));
+      if (d >= inicio) poner(it, d); else sinSitio.push(it);
+    });
+    sinSitio.reverse().forEach(adelante);
+    items.filter(function (it) { return !it.lim; }).forEach(adelante);
+  }
+  var r = { items: items, vencidas: 0, tarde: 0, necesario: 0, peso: 0, cap: cap, inicio: inicio }, acum = 0;
   items.forEach(function (it) {
-    if (usado > 0 && usado + it.peso > cap + 1e-9) { dia++; usado = 0; }
-    it.plan = sumarDias(hoy, dia); usado += it.peso; r.peso += it.peso;
-    if (it.lim) {
-      acum += it.peso;
-      it.vencida = it.lim < hoy;
-      it.tarde = !it.vencida && it.plan > it.lim;
-      if (it.vencida) r.vencidas++;
-      if (it.tarde) r.tarde++;
-      r.necesario = Math.max(r.necesario, acum / (Math.max(diasEntre(hoy, it.lim), 0) + 1));
-    }
+    r.peso += it.peso;
+    if (!it.lim) return;
+    acum += it.peso;
+    it.tarde = !it.vencida && it.plan > it.lim;
+    if (it.vencida) r.vencidas++;
+    if (it.tarde) r.tarde++;
+    r.necesario = Math.max(r.necesario, acum / Math.max(habiles(inicio, it.lim).length, 1));
   });
+  items.sort(function (x, y) { return x.plan !== y.plan ? (x.plan < y.plan ? -1 : 1) : x.orden - y.orden; });
   r.necesario = Math.ceil(r.necesario * 2 - 1e-9) / 2;
   r.fin = items.length ? items[items.length - 1].plan : "";
-  r.hoy = items.filter(function (it) { return it.plan === hoy; }).length;
+  var primero = items.length ? items[0].plan : inicio;   // el primer día con algo que hacer
+  r.hoy = items.filter(function (it) { return it.plan === primero; }).length;
+  r.textoHoy = primero === hoy ? "para hoy" : "para el " + aFecha(primero).toLocaleDateString("es", { weekday: "long" });
   r.estado = r.vencidas ? "atrasado" : r.tarde ? "riesgo" : "bien";
   return r;
 }
 function num(n) { return String(n).replace(".", ","); }
 function vistaPlan() {
   var p = planificar(), hoy = hoyISO(), s = "";
+  if (!datos.ajustes.recordar) s += '<div class="banner info" style="margin:0 0 12px">' + ic("campana", 20) + "<span>Activa el aviso diario para recibir en el teléfono lo que toca cada día.</span>" +
+    '<button data-a="activar-aviso">Activar</button></div>';
   if (!p.items.length) return '<div class="vacio"><div class="dib">' + ic("check", 36) + "</div><b>Nada que planificar</b>No hay actividades pendientes en los cursos abiertos.</div>";
   var conFecha = p.items.filter(function (it) { return it.lim; }).length;
   var titulo = { atrasado: "Vas atrasado", riesgo: "Vas justo de tiempo", bien: "Vas a buen ritmo" }[p.estado], texto;
-  if (p.estado === "atrasado") texto = "Hay " + plural(p.vencidas, "actividad vencida", "actividades vencidas") + ". Empieza hoy por " + (p.vencidas === 1 ? "ella" : "ellas") +
+  if (p.estado === "atrasado") texto = "Hay " + plural(p.vencidas, "actividad vencida", "actividades vencidas") + ". Empieza " + (p.textoHoy === "para hoy" ? "hoy" : p.textoHoy.replace("para ", "")) + " por " + (p.vencidas === 1 ? "ella" : "ellas") +
     (p.tarde ? "; además, con tu ritmo actual otras " + p.tarde + " llegarían tarde." : ".");
   else if (p.estado === "riesgo") texto = "Con " + num(p.cap) + " por día, " + plural(p.tarde, "actividad llegaría tarde", "actividades llegarían tarde") + ". Para cumplir todo necesitas hacer " + num(p.necesario) + " por día.";
   else texto = conFecha ? "Con " + num(p.cap) + " por día cumples todas las fechas. Si sigues el plan, terminas el " + fechaCorta(p.fin) + "."
-    : "Ninguna actividad tiene fecha todavía. Ponles fecha (o fecha límite al curso) y aquí verás si vas a tiempo.";
+    : "Ninguna actividad tiene fecha todavía. Ponle a cada curso los días que tienes para terminarlo y aquí verás tu plan diario.";
+  if (!datos.ajustes.findes) texto += " Sin contar sábados ni domingos.";
   s += '<div class="veredicto v-' + p.estado + '"><div class="vt">' + ic(p.estado === "bien" ? "check" : "reloj", 22) + titulo + "</div><p>" + texto + "</p>" +
-    '<div class="vn"><div><b class="num">' + p.hoy + "</b><span>para hoy</span></div><div><b class=\"num\">" + num(p.necesario || 0) + "</b><span>por día necesitas</span></div>" +
+    '<div class="vn"><div><b class="num">' + p.hoy + "</b><span>" + p.textoHoy + "</span></div><div><b class=\"num\">" + num(p.necesario || 0) + "</b><span>por día necesitas</span></div>" +
     '<div><b class="num">' + num(p.cap) + '</b><span>por día haces</span></div></div></div>';
 
   var ritmos = "";
@@ -559,10 +631,10 @@ function vistaPlan() {
     a.cursos.forEach(function (c) {
       var faltan = c.actividades.filter(function (t) { return t.estado !== "completada"; }).length;
       if (!c.fin || !faltan || c.tipo === "completado") return;
-      var d = diasEntre(hoy, c.fin);
+      var d = c.fin < hoy ? -diasEntre(c.fin, hoy) : habiles(p.inicio, c.fin).length, cerrado = c.fin < hoy;
       ritmos += '<button class="pend ritmo" data-a="ir" data-al="' + a.id + '" data-cu="' + c.id + '">' + avatar(a.nombre, "p") + '<span class="medio"><b>' + h(c.nombre) + "</b><small>" + h(a.nombre) +
-        " · faltan " + faltan + "</small></span>" + '<span class="fecha ' + (d < 0 ? "vencida" : d < faltan ? "pronto" : "") + '">' +
-        (d < 0 ? "Cerró hace " + plural(-d, "día", "días") : d === 0 ? "Cierra hoy" : d >= faltan ? "1 cada " + plural(Math.floor(d / faltan), "día", "días") : num(Math.ceil(faltan / d * 2) / 2) + " por día") + "</span></button>";
+        " · faltan " + faltan + "</small></span>" + '<span class="fecha ' + (cerrado ? "vencida" : d < faltan ? "pronto" : "") + '">' +
+        (cerrado ? "Cerró hace " + plural(-d, "día", "días") : d === 0 ? "Cierra hoy" : d >= faltan ? "1 cada " + plural(Math.floor(d / faltan), "día hábil", "días hábiles") : num(Math.ceil(faltan / d * 2) / 2) + " por día") + "</span></button>";
     });
   });
   if (ritmos) s += '<h3 class="seccion">Ritmo por curso</h3><div class="tarjeta">' + ritmos + "</div>";
@@ -575,7 +647,7 @@ function vistaPlan() {
       var ids = ' data-al="' + it.a.id + '" data-cu="' + it.c.id + '" data-ac="' + it.t.id + '"';
       s += '<div class="pend">' + avatar(it.a.nombre, "p") + '<div class="medio"><button class="ir" data-a="ir"' + ids + "><b>" + h(it.t.nombre) + "</b><small>" +
         h(it.a.nombre) + " · " + h(it.c.nombre) + "</small></button>" + (it.t.nota ? '<div class="nota">' + h(it.t.nota) + "</div>" : "") +
-        '<div class="fila-p">' + pildora(it.t, ids) + chipFecha(it.lim, it.real) + (it.tarde ? '<span class="fecha vencida">Llegaría tarde</span>' : "") + "</div></div></div>";
+        '<div class="fila-p">' + pildora(it.t, ids) + chipFecha(it.lim, it.real) + (it.tarde ? '<span class="fecha vencida">Llegaría tarde</span>' : "") + botonWA(it.t, ids) + "</div></div></div>";
     });
     s += "</div>";
   });
@@ -591,7 +663,7 @@ function syncNativo() {
   try {
     var hm = datos.ajustes.hora.split(":");
     AndroidBridge.setRecordatorio(JSON.stringify({
-      activo: datos.ajustes.recordar, hora: +hm[0], minuto: +hm[1],
+      activo: datos.ajustes.recordar, hora: +hm[0], minuto: +hm[1], finde: !!datos.ajustes.findes,
       items: planificar().items.map(function (it) { return { t: it.t.nombre, a: it.a.nombre, f: it.t.fecha || "", p: it.plan }; })
     }));
   } catch (e) {}
@@ -857,6 +929,11 @@ function confirmar(texto, alAceptar) {
   modal("<h2>¿Seguro?</h2><p>" + h(texto) + '</p><div class="pie"><button class="btn sec" data-a="cerrar">Cancelar</button><button class="btn rojo" data-a="confirmar">Sí, borrar</button></div>');
   alCerrar = { confirmar: alAceptar };
 }
+/* Fecha límite a partir de "días para terminar" (si se escribió) o de la fecha elegida. */
+function finDelCurso(v) {
+  var n = parseInt(v.dias, 10);
+  return n > 0 ? sumarDias(hoyISO(), n) : fechaValida(v.fin);
+}
 function listo() { guardar(); window.cerrarModal(); pintar(); }
 function actividad(d) {
   var a = alumno(d.al), c = curso(a, d.cu);
@@ -892,15 +969,18 @@ var ACCION = {
   },
 
   "nuevo-alumno": function () {
-    formulario("Nuevo alumno", [{ n: "nombre", t: "Nombre del alumno" }], function (v) {
+    formulario("Nuevo alumno", [{ n: "nombre", t: "Nombre del alumno" },
+      { n: "tel", t: "WhatsApp del alumno (opcional, con código de país)", tipo: "tel", p: "Ej. 1 555 123 4567" }], function (v) {
       if (!v.nombre) return toast("Escribe el nombre");
-      var a = { id: uid(), nombre: v.nombre, avisado: 0, cursos: [] };
+      var a = { id: uid(), nombre: v.nombre, telefono: v.tel.replace(/\D/g, ""), avisado: 0, cursos: [] };
       datos.alumnos.push(a); guardar(); window.cerrarModal(); location.hash = "#/alumno/" + a.id;
     });
   },
   "editar-alumno": function (d) {
     var a = alumno(d.al);
-    formulario("Editar alumno", [{ n: "nombre", t: "Nombre del alumno", v: a.nombre }], function (v) {
+    formulario("Editar alumno", [{ n: "nombre", t: "Nombre del alumno", v: a.nombre },
+      { n: "tel", t: "WhatsApp del alumno (con código de país)", tipo: "tel", v: a.telefono, p: "Ej. 1 555 123 4567" }], function (v) {
+      a.telefono = v.tel.replace(/\D/g, "");
       if (!v.nombre) return toast("Escribe el nombre");
       // Las actividades que llevan el nombre del alumno (ej. "Sentinel: Ana Ruiz SC_CarePlan") se actualizan también.
       var viejo = a.nombre;
@@ -926,7 +1006,8 @@ var ACCION = {
       { n: "desde", t: "Curso de la base de datos", tipo: "lista", ops: ops, v: "" },
       { n: "nombre", t: "Nombre del curso (si no está en la lista)", p: "Ej. NURS-FPX4010" },
       { n: "tipo", t: "Estado del curso", tipo: "lista", ops: TIPOS_CURSO, v: "abierto" },
-      { n: "fin", t: "Fecha límite del curso (opcional)", tipo: "date" },
+      { n: "dias", t: "Días que tienes para terminar el curso", tipo: "number", p: "Ej. 70", ayuda: "Con esto la app reparte las actividades en días hábiles hasta el cierre." },
+      { n: "fin", t: "…o la fecha límite del curso", tipo: "date" },
       { n: "auto", t: "Agregar los assessments automáticamente", tipo: "marca", v: true },
       { n: "hasta", t: "Si no está en la base de datos: cuántos assessments", tipo: "number", v: 8 },
       { n: "acts", t: "Otras actividades (opcional, una por línea)", tipo: "area", filas: 2, p: "Discusión semana 1" }
@@ -935,7 +1016,7 @@ var ACCION = {
       var nombre = v.nombre || (cat ? cat.codigo + (cat.titulo ? " " + cat.titulo : "") : "");
       if (!nombre) return toast("Elige un curso de la lista o escribe el nombre");
       if (cat && v.nombre && !delCatalogo(v.nombre)) nombre = cat.codigo + " " + v.nombre;
-      var c = { id: uid(), nombre: nombre, tipo: v.tipo, fin: fechaValida(v.fin), actividades: [] };
+      var c = { id: uid(), nombre: nombre, tipo: v.tipo, fin: finDelCurso(v), actividades: [] };
       v.acts.split("\n").forEach(function (l) {
         l = l.trim();
         if (l) c.actividades.push({ id: uid(), nombre: l, nota: "", fecha: "", estado: v.tipo === "completado" ? "completada" : "pendiente" });
@@ -950,10 +1031,11 @@ var ACCION = {
     formulario("Editar curso", [
       { n: "nombre", t: "Nombre del curso", v: c.nombre },
       { n: "tipo", t: "Estado del curso", tipo: "lista", ops: TIPOS_CURSO, v: c.tipo },
-      { n: "fin", t: "Fecha límite del curso (opcional)", tipo: "date", v: c.fin }
+      { n: "dias", t: "Días que quedan para terminar (desde hoy)", tipo: "number", p: c.fin ? "Ahora: " + Math.max(diasEntre(hoyISO(), c.fin), 0) : "Ej. 70" },
+      { n: "fin", t: "…o la fecha límite del curso", tipo: "date", v: c.fin }
     ], function (v) {
       if (!v.nombre) return toast("Escribe el nombre del curso");
-      c.nombre = v.nombre; c.tipo = v.tipo; c.fin = fechaValida(v.fin); listo();
+      c.nombre = v.nombre; c.tipo = v.tipo; c.fin = finDelCurso(v); listo();
     }, "Borrar curso", function () {
       confirmar("Se borrará el curso " + c.nombre + " con sus " + plural(c.actividades.length, "actividad", "actividades") + ".", function () {
         a.cursos = a.cursos.filter(function (x) { return x !== c; });
@@ -1021,6 +1103,26 @@ var ACCION = {
       listo(); toast((nuevos ? plural(nuevos, "curso nuevo", "cursos nuevos") : "") + (nuevos && act ? " · " : "") + (act ? plural(act, "actualizado", "actualizados") : ""));
     }, null, null, "Importar");
   },
+  "activar-aviso": function () {
+    datos.ajustes.recordar = true;
+    if (window.AndroidBridge && AndroidBridge.pedirPermisoNotificaciones) AndroidBridge.pedirPermisoNotificaciones();
+    guardar(); pintar();
+    toast("Aviso diario activado a las " + datos.ajustes.hora + " (cámbialo en Ajustes)");
+  },
+  "wa-video": function (d) {
+    var x = actividad(d), a = x.a;
+    formulario("Recordar a " + a.nombre, [
+      { n: "tel", t: "WhatsApp del alumno (con código de país)", tipo: "tel", v: a.telefono, p: "Ej. 1 555 123 4567",
+        ayuda: a.telefono ? "" : "Si lo dejas vacío, WhatsApp te deja elegir el chat. Si lo escribes, queda guardado en el alumno." },
+      { n: "msg", t: "Mensaje (puedes cambiarlo antes de enviar)", tipo: "area", filas: 10, v: mensajeVideo(a, x.c, x.t) }
+    ], function (v) {
+      var tel = v.tel.replace(/\D/g, "");
+      if (tel) a.telefono = tel;
+      x.t.recordado = hoyISO();
+      listo();
+      abrirEnlace("https://wa.me/" + tel + "?text=" + encodeURIComponent(v.msg));
+    }, null, null, [["wa", ic("enviar", 18) + "Abrir WhatsApp", "wa"]]);
+  },
   reporte: function (d) {
     var a = alumno(d.al);
     if (!a.cursos.length) return toast("Este alumno no tiene cursos");
@@ -1043,8 +1145,15 @@ var ACCION = {
       { n: "contar", t: "Qué actividades cuentan para el aviso", tipo: "lista", v: datos.ajustes.contar, ops: [["completadas", "Solo las completadas"], ["hechas", "Todas las hechas (aunque falte revisar o entregar)"]] },
       { n: "capacidad", t: "Cuántas actividades puedes hacer por día (para el plan)", tipo: "number", paso: 0.5, v: datos.ajustes.capacidad },
       { n: "recordar", t: "Aviso diario con lo que toca y lo vencido", tipo: "marca", v: datos.ajustes.recordar },
-      { n: "hora", t: "Hora del aviso diario", tipo: "time", v: datos.ajustes.hora }
+      { n: "hora", t: "Hora del aviso diario", tipo: "time", v: datos.ajustes.hora },
+      { n: "findes", t: "Planificar también sábados y domingos", tipo: "marca", v: datos.ajustes.findes },
+      { n: "ritmo", t: "Cómo repartir el plan", tipo: "lista", v: datos.ajustes.ritmo, ops: [["repartido", "Repartido hasta el cierre de cada curso"], ["pronto", "Todo lo antes posible"]] },
+      { n: "firma", t: "Tu firma en los mensajes de WhatsApp", v: datos.ajustes.firma, p: "Ej. Prof. Pérez" },
+      { n: "mensaje", t: "Mensaje para recordar el video o los audios", tipo: "area", filas: 8, v: datos.ajustes.mensajeVideo || mensajeVideoBase(),
+        ayuda: "{alumno}, {actividad}, {curso}, {fecha} y {tutor} se cambian solos al enviar." }
     ], function (v) {
+      datos.ajustes.findes = v.findes; datos.ajustes.ritmo = v.ritmo; datos.ajustes.firma = v.firma;
+      datos.ajustes.mensajeVideo = v.mensaje === mensajeVideoBase() ? "" : v.mensaje;
       datos.ajustes.capacidad = Math.max(0.5, parseFloat(v.capacidad.replace(",", ".")) || 2);
       datos.ajustes.recordar = v.recordar;
       if (/^\d\d:\d\d/.test(v.hora)) datos.ajustes.hora = v.hora.slice(0, 5);
