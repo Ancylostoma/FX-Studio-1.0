@@ -230,7 +230,7 @@ function normalizar(d) {
   if (versionCat < versionCatalogo()) actualizarCatalogo(d, versionCat);
   d.alumnos.forEach(function (a) {
     a.id = a.id || uid(); a.nombre = String(a.nombre || "Sin nombre"); a.avisado = a.avisado || 0;
-    a.telefono = String(a.telefono || "").replace(/\D/g, "");
+    a.telefono = String(a.telefono || "").replace(/\D/g, ""); a.fin = fechaValida(a.fin);
     a.cursos = Array.isArray(a.cursos) ? a.cursos : [];
     a.cursos.forEach(function (c) {
       c.id = c.id || uid(); c.nombre = String(c.nombre || "Curso");
@@ -457,7 +457,8 @@ function vistaAlumno(a) {
   var s = '<div class="heroe"><div class="barra-sup"><button class="ico" data-a="volver" aria-label="Volver">' + ic("volver") + '</button><span class="hueco"></span>' +
     '<button class="ico" data-a="editar-alumno" data-al="' + a.id + '" aria-label="Editar alumno">' + ic("lapiz", 20) + "</button></div>" +
     '<div class="persona">' + avatar(a.nombre, "g") + "<div><h1>" + h(a.nombre) + '</h1><div class="sub">' + plural(a.cursos.length, "curso", "cursos") + " · " +
-    plural(c.total, "actividad", "actividades") + "</div></div></div></div><main>";
+    plural(c.total, "actividad", "actividades") + (a.fin ? '<br>Termina todo el ' + fechaCorta(a.fin) + (a.fin >= hoyISO() ? " (" + plural(habiles(proximoHabil(hoyISO()), a.fin).length, "día hábil", "días hábiles") + ")" : " (venció)") : "") +
+    "</div></div></div></div><main>";
   s += '<div class="cifras">' + cifra(c.completado, "Cursos completados") + cifra(c.abierto, "Cursos abiertos") +
     cifra(c.por_hacer, "Cursos por hacer") + cifra(c.estados.completada + "<small style=\"font-size:13px;color:var(--tenue)\">/" + c.total + "</small>", "Actividades completadas") + "</div>";
   if (c.paraAviso >= datos.ajustes.umbral) s += '<div class="banner">' + ic("campana", 20) + "<span>Llevas " + textoAviso(c.paraAviso) + " con este alumno.</span></div>";
@@ -541,25 +542,31 @@ function habiles(desde, hasta) { var r = []; for (var s = desde; s <= hasta; s =
  */
 function planificar() {
   var hoy = hoyISO(), inicio = proximoHabil(hoy), cap = datos.ajustes.capacidad, items = [], orden = 0;
+  /* Metas parejas hasta "fin", dejando 2 días hábiles de margen por si algo se atrasa. */
+  function repartir(lista, fin) {
+    var dias = habiles(inicio, fin);
+    if (dias.length > 4) dias = dias.slice(0, dias.length - 2);
+    lista.forEach(function (it, i) {
+      it.lim = dias.length ? dias[Math.max(0, Math.ceil(dias.length * (i + 1) / lista.length) - 1)] : fin;
+    });
+  }
+  var RANGO = { abierto: 0, por_hacer: 1, completado: 2 };
   datos.alumnos.forEach(function (a) {
-    a.cursos.forEach(function (c) {
+    // Lo que no tiene fecha propia ni fecha de curso se reparte hasta el plazo total del alumno,
+    // primero los cursos abiertos y luego los que están por hacer, en su orden.
+    var delPlazo = [];
+    a.cursos.slice().sort(function (x, y) { return RANGO[x.tipo] - RANGO[y.tipo]; }).forEach(function (c) {
       var sinFecha = [];
       c.actividades.forEach(function (t) {
         if (t.estado === "completada") return;
-        if (c.tipo !== "abierto" && t.estado === "pendiente" && !t.fecha) return;
+        if (t.estado === "pendiente" && !t.fecha && (c.tipo === "completado" || (c.tipo === "por_hacer" && !a.fin && !c.fin))) return;
         var it = { a: a, c: c, t: t, lim: t.fecha, real: !!t.fecha, peso: t.estado === "pendiente" ? 1 : 0.5, orden: orden++ };
-        if (!t.fecha) sinFecha.push(it);
+        if (!t.fecha) (c.fin ? sinFecha : delPlazo).push(it);
         items.push(it);
       });
-      if (c.fin) {
-        // Se reparten hasta 2 días hábiles antes del cierre, para tener margen por si algo se atrasa.
-        var dias = habiles(inicio, c.fin);
-        if (dias.length > 4) dias = dias.slice(0, dias.length - 2);
-        sinFecha.forEach(function (it, i) {
-          it.lim = dias.length ? dias[Math.max(0, Math.ceil(dias.length * (i + 1) / sinFecha.length) - 1)] : c.fin;
-        });
-      }
+      if (c.fin) repartir(sinFecha, c.fin);
     });
+    if (a.fin) repartir(delPlazo, a.fin);
   });
   items.sort(function (x, y) {
     if (x.lim !== y.lim) return !x.lim ? 1 : !y.lim ? -1 : x.lim < y.lim ? -1 : 1;
@@ -620,13 +627,26 @@ function vistaPlan() {
     (p.tarde ? "; además, con tu ritmo actual otras " + p.tarde + " llegarían tarde." : ".");
   else if (p.estado === "riesgo") texto = "Con " + num(p.cap) + " por día, " + plural(p.tarde, "actividad llegaría tarde", "actividades llegarían tarde") + ". Para cumplir todo necesitas hacer " + num(p.necesario) + " por día.";
   else texto = conFecha ? "Con " + num(p.cap) + " por día cumples todas las fechas. Si sigues el plan, terminas el " + fechaCorta(p.fin) + "."
-    : "Ninguna actividad tiene fecha todavía. Ponle a cada curso los días que tienes para terminarlo y aquí verás tu plan diario.";
+    : "Ninguna actividad tiene fecha todavía. Ponle a cada alumno los días que tiene para terminar todos sus cursos (lápiz junto a su nombre) y aquí verás tu plan diario.";
   if (!datos.ajustes.findes) texto += " Sin contar sábados ni domingos.";
   s += '<div class="veredicto v-' + p.estado + '"><div class="vt">' + ic(p.estado === "bien" ? "check" : "reloj", 22) + titulo + "</div><p>" + texto + "</p>" +
     '<div class="vn"><div><b class="num">' + p.hoy + "</b><span>" + p.textoHoy + "</span></div><div><b class=\"num\">" + num(p.necesario || 0) + "</b><span>por día necesitas</span></div>" +
     '<div><b class="num">' + num(p.cap) + '</b><span>por día haces</span></div></div></div>';
 
   var ritmos = "";
+  function textoRitmo(fin, faltan) {
+    var cerrado = fin < hoy, d = cerrado ? diasEntre(fin, hoy) : habiles(p.inicio, fin).length;
+    return '<span class="fecha ' + (cerrado ? "vencida" : d < faltan ? "pronto" : "") + '">' +
+      (cerrado ? "Venció hace " + plural(d, "día", "días") : d === 0 ? "Termina hoy" : d >= faltan ? "1 cada " + plural(Math.floor(d / faltan), "día hábil", "días hábiles") : num(Math.ceil(faltan / d * 2) / 2) + " por día") + "</span>";
+  }
+  datos.alumnos.forEach(function (a) {
+    if (!a.fin) return;
+    var faltan = 0;
+    a.cursos.forEach(function (c) { if (c.tipo !== "completado") faltan += c.actividades.filter(function (t) { return t.estado !== "completada"; }).length; });
+    if (!faltan) return;
+    ritmos += '<button class="pend ritmo" data-a="abrir" data-al="' + a.id + '">' + avatar(a.nombre, "p") + '<span class="medio"><b>' + h(a.nombre) + "</b><small>Todos sus cursos · faltan " + faltan +
+      " · termina " + fechaCorta(a.fin) + "</small></span>" + textoRitmo(a.fin, faltan) + "</button>";
+  });
   datos.alumnos.forEach(function (a) {
     a.cursos.forEach(function (c) {
       var faltan = c.actividades.filter(function (t) { return t.estado !== "completada"; }).length;
@@ -637,7 +657,7 @@ function vistaPlan() {
         (cerrado ? "Cerró hace " + plural(-d, "día", "días") : d === 0 ? "Cierra hoy" : d >= faltan ? "1 cada " + plural(Math.floor(d / faltan), "día hábil", "días hábiles") : num(Math.ceil(faltan / d * 2) / 2) + " por día") + "</span></button>";
     });
   });
-  if (ritmos) s += '<h3 class="seccion">Ritmo por curso</h3><div class="tarjeta">' + ritmos + "</div>";
+  if (ritmos) s += '<h3 class="seccion">Ritmo</h3><div class="tarjeta">' + ritmos + "</div>";
 
   var dias = [], porDia = {};
   p.items.forEach(function (it) { if (!porDia[it.plan]) { porDia[it.plan] = []; dias.push(it.plan); } porDia[it.plan].push(it); });
@@ -929,7 +949,7 @@ function confirmar(texto, alAceptar) {
   modal("<h2>¿Seguro?</h2><p>" + h(texto) + '</p><div class="pie"><button class="btn sec" data-a="cerrar">Cancelar</button><button class="btn rojo" data-a="confirmar">Sí, borrar</button></div>');
   alCerrar = { confirmar: alAceptar };
 }
-/* Fecha límite a partir de "días para terminar" (si se escribió) o de la fecha elegida. */
+/* Fecha límite a partir de "días para terminar" (si se escribió) o de la fecha elegida (alumno o curso). */
 function finDelCurso(v) {
   var n = parseInt(v.dias, 10);
   return n > 0 ? sumarDias(hoyISO(), n) : fechaValida(v.fin);
@@ -970,17 +990,23 @@ var ACCION = {
 
   "nuevo-alumno": function () {
     formulario("Nuevo alumno", [{ n: "nombre", t: "Nombre del alumno" },
+      { n: "dias", t: "Días que tiene para terminar todos sus cursos", tipo: "number", p: "Ej. 80",
+        ayuda: "Por ejemplo, todo Enfermería en 80 días. La app reparte las actividades de todos sus cursos en días hábiles hasta esa fecha." },
+      { n: "fin", t: "…o la fecha en que debe terminar", tipo: "date" },
       { n: "tel", t: "WhatsApp del alumno (opcional, con código de país)", tipo: "tel", p: "Ej. 1 555 123 4567" }], function (v) {
       if (!v.nombre) return toast("Escribe el nombre");
-      var a = { id: uid(), nombre: v.nombre, telefono: v.tel.replace(/\D/g, ""), avisado: 0, cursos: [] };
+      var a = { id: uid(), nombre: v.nombre, telefono: v.tel.replace(/\D/g, ""), fin: finDelCurso(v), avisado: 0, cursos: [] };
       datos.alumnos.push(a); guardar(); window.cerrarModal(); location.hash = "#/alumno/" + a.id;
     });
   },
   "editar-alumno": function (d) {
     var a = alumno(d.al);
     formulario("Editar alumno", [{ n: "nombre", t: "Nombre del alumno", v: a.nombre },
+      { n: "dias", t: "Días que le quedan para terminar todos sus cursos (desde hoy)", tipo: "number", p: a.fin ? "Ahora: " + Math.max(diasEntre(hoyISO(), a.fin), 0) : "Ej. 80" },
+      { n: "fin", t: "…o la fecha en que debe terminar", tipo: "date", v: a.fin },
       { n: "tel", t: "WhatsApp del alumno (con código de país)", tipo: "tel", v: a.telefono, p: "Ej. 1 555 123 4567" }], function (v) {
       a.telefono = v.tel.replace(/\D/g, "");
+      a.fin = finDelCurso(v);
       if (!v.nombre) return toast("Escribe el nombre");
       // Las actividades que llevan el nombre del alumno (ej. "Sentinel: Ana Ruiz SC_CarePlan") se actualizan también.
       var viejo = a.nombre;
@@ -1006,8 +1032,7 @@ var ACCION = {
       { n: "desde", t: "Curso de la base de datos", tipo: "lista", ops: ops, v: "" },
       { n: "nombre", t: "Nombre del curso (si no está en la lista)", p: "Ej. NURS-FPX4010" },
       { n: "tipo", t: "Estado del curso", tipo: "lista", ops: TIPOS_CURSO, v: "abierto" },
-      { n: "dias", t: "Días que tienes para terminar el curso", tipo: "number", p: "Ej. 70", ayuda: "Con esto la app reparte las actividades en días hábiles hasta el cierre." },
-      { n: "fin", t: "…o la fecha límite del curso", tipo: "date" },
+      { n: "fin", t: "Fecha límite solo de este curso (opcional)", tipo: "date", ayuda: "Si la dejas vacía, el curso entra en el plazo total del alumno." },
       { n: "auto", t: "Agregar los assessments automáticamente", tipo: "marca", v: true },
       { n: "hasta", t: "Si no está en la base de datos: cuántos assessments", tipo: "number", v: 8 },
       { n: "acts", t: "Otras actividades (opcional, una por línea)", tipo: "area", filas: 2, p: "Discusión semana 1" }
@@ -1031,8 +1056,7 @@ var ACCION = {
     formulario("Editar curso", [
       { n: "nombre", t: "Nombre del curso", v: c.nombre },
       { n: "tipo", t: "Estado del curso", tipo: "lista", ops: TIPOS_CURSO, v: c.tipo },
-      { n: "dias", t: "Días que quedan para terminar (desde hoy)", tipo: "number", p: c.fin ? "Ahora: " + Math.max(diasEntre(hoyISO(), c.fin), 0) : "Ej. 70" },
-      { n: "fin", t: "…o la fecha límite del curso", tipo: "date", v: c.fin }
+      { n: "fin", t: "Fecha límite solo de este curso (opcional)", tipo: "date", v: c.fin, ayuda: "Si la dejas vacía, el curso entra en el plazo total del alumno." }
     ], function (v) {
       if (!v.nombre) return toast("Escribe el nombre del curso");
       c.nombre = v.nombre; c.tipo = v.tipo; c.fin = finDelCurso(v); listo();
