@@ -10,7 +10,7 @@ App Android (WebView, sin internet) para llevar el control de alumnos, sus curso
 - **Base de datos de cursos** (icono del libro): código, área y nombre completo de cada assessment; editable, y se puede pegar la lista copiada del Word. Trae cursos de Psicología y Enfermería; al actualizar la app se añaden los cursos de fábrica nuevos sin tocar los que editaste. `{alumno}` en una actividad se cambia por el nombre del alumno (y se actualiza si le cambias el nombre). Al crear un curso con ese código, sus assessments se agregan solos; si no está, el botón agrega Assessment 1 a 8.
 - Reporte Word: **Guardar** o **enviar por WhatsApp** (WhatsApp pregunta a qué chat).
 - Nota y **fecha de entrega** opcionales en cada actividad; fecha límite opcional por curso.
-- **Días para terminar** cada curso: la app reparte sus actividades en días hábiles (sin sábados ni domingos, configurable) hasta 2 días antes del cierre, y cada actividad muestra qué día toca.
+- **Días para terminar todos los cursos** de cada alumno (por ejemplo, todo Enfermería en 80 días): la app reparte las actividades de todos sus cursos, primero los abiertos y luego los por hacer, en días hábiles (sin sábados ni domingos, configurable) hasta 2 días antes del plazo. Un curso puede tener además su propia fecha límite. Cada actividad muestra qué día toca.
 - **Recordar por WhatsApp** en las actividades pendientes de video/audios: mensaje formal editable, con el número del alumno guardado.
 - Pestaña **Plan** (sin conexión): reparte lo pendiente por días según tu capacidad diaria, dice si vas a buen ritmo, justo o atrasado, y cuánto necesitas hacer por día.
 - **Aviso diario** a la hora que elijas con lo vencido, lo que vence hoy y lo que toca según el plan (Ajustes ⚙).
