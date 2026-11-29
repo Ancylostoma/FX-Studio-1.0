@@ -67,7 +67,6 @@ main{padding:0 14px 110px;max-width:720px;margin:0 auto}
 .e-completada{background:var(--verde-f);color:var(--verde)}
 .e-pendiente{background:var(--gris-f);color:var(--gris)}
 .e-revisar{background:var(--ambar-f);color:var(--ambar)}
-.e-sin_humanizar{background:var(--morado-f);color:var(--morado)}
 .e-video_audio{background:var(--celeste-f);color:var(--celeste)}
 .campana{background:var(--rojo-f);color:var(--rojo);font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;display:inline-flex;gap:4px;align-items:center}
 .anillo{position:relative;flex:none}
@@ -191,7 +190,6 @@ var CLAVE = "mis-alumnos-v1";
 var ESTADOS = [
   ["pendiente", "Falta por hacer"],
   ["revisar", "Hecha, falta algo por revisar"],
-  ["sin_humanizar", "Completada, sin humanizar"],
   ["video_audio", "Pendiente entrega de video/audios"],
   ["completada", "Completada"]
 ];
@@ -239,7 +237,8 @@ function normalizar(d) {
       c.actividades = Array.isArray(c.actividades) ? c.actividades : [];
       c.actividades.forEach(function (t) {
         t.id = t.id || uid(); t.nombre = String(t.nombre || "Actividad");
-        if (!ESTADO_NOMBRE[t.estado]) t.estado = "pendiente";
+        // Un estado que esta versión no tiene (por ejemplo, de un respaldo de otra versión) pasa a "falta algo por revisar".
+        if (!ESTADO_NOMBRE[t.estado]) t.estado = t.estado ? "revisar" : "pendiente";
         t.nota = String(t.nota || ""); t.fecha = fechaValida(t.fecha);
       });
     });
@@ -336,7 +335,7 @@ function chipsEstados(c, sinCompletadas) {
   });
   return s ? '<div class="chips">' + s + "</div>" : "";
 }
-var ESTADO_CORTO = { pendiente: "por hacer", revisar: "por revisar", sin_humanizar: "sin humanizar", video_audio: "video/audio", completada: "completadas" };
+var ESTADO_CORTO = { pendiente: "por hacer", revisar: "por revisar", video_audio: "video/audio", completada: "completadas" };
 
 /* Todo lo que aún requiere trabajo, de todos los alumnos. */
 function pendientes() {

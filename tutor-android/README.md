@@ -1,10 +1,12 @@
 # Mis Tutorías
 
+> Versión general (rama `claude/mis-tutorias-version-general`): los estados de actividad son falta por hacer, falta algo por revisar, pendiente de video/audios y completada.
+
 App Android (WebView, sin internet) para llevar el control de alumnos, sus cursos y las actividades de cada curso.
 
 - Alumnos, cursos (abiertos, por hacer, completados) y actividades: todo se puede crear, renombrar, reordenar y borrar.
 - Estado al lado de cada actividad y sumatoria por alumno y por curso.
-- Pestaña **Pendientes**: todo lo que falta por hacer, revisar, humanizar o entregar, de todos los alumnos, filtrable por estado.
+- Pestaña **Pendientes**: todo lo que falta por hacer, revisar o entregar, de todos los alumnos, filtrable por estado.
 - **Base de datos de cursos** (icono del libro): código, área y nombre completo de cada assessment; editable, y se puede pegar la lista copiada del Word. Trae cursos de Psicología y Enfermería; al actualizar la app se añaden los cursos de fábrica nuevos sin tocar los que editaste. `{alumno}` en una actividad se cambia por el nombre del alumno (y se actualiza si le cambias el nombre). Al crear un curso con ese código, sus assessments se agregan solos; si no está, el botón agrega Assessment 1 a 8.
 - Reporte Word: **Guardar** o **enviar por WhatsApp** (WhatsApp pregunta a qué chat).
 - Nota y **fecha de entrega** opcionales en cada actividad; fecha límite opcional por curso.
