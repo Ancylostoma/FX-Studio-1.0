@@ -156,11 +156,11 @@
  {
   "esc": 10,
   "modo": "COLOR",
-  "descripcion": "Kael, de pie entre las ramas. En su pecho, el mismo tatuaje que tenía Lira, pero completo.",
+  "descripcion": "Kel, de pie entre las ramas. En su pecho, el mismo tatuaje que tenía Lira, pero completo.",
   "lineas": [
    {
     "tipo": "narrador",
-    "texto": "Se llamaba Kael. Tenía su misma edad. Y en el pecho, justo sobre el corazón, llevaba el mismo mapa que ella acababa de perder.",
+    "texto": "Se llamaba Kel. Tenía su misma edad. Y en el pecho, justo sobre el corazón, llevaba el mismo mapa que ella acababa de perder.",
     "pausa_antes": 0.0,
     "archivo": "voz/e10_0.wav",
     "duracion": 7.488
@@ -170,21 +170,21 @@
  {
   "esc": 11,
   "modo": "GRIS",
-  "descripcion": "Recuerdo del mundo de Kael: una ciudad entera hecha de cristal gris, inmóvil.",
+  "descripcion": "Recuerdo del mundo de Kel: una ciudad entera hecha de cristal gris, inmóvil.",
   "lineas": [
    {
     "tipo": "narrador",
-    "texto": "Venía de un universo paralelo. Uno donde la Ceniza Callada había llegado antes. Donde ya no quedaba nada que cantara. Kael era el único que había sobrevivido.",
+    "texto": "Venía de un universo paralelo. Uno donde la Ceniza Callada había llegado antes. Donde ya no quedaba nada que cantara. Kel era el único que había sobrevivido.",
     "pausa_antes": 0.0,
     "archivo": "voz/e11_0.wav",
-    "duracion": 9.536
+    "duracion": 9.451
    }
   ]
  },
  {
   "esc": 12,
   "modo": "COLOR",
-  "descripcion": "Kael frente a los Vélidos enfermos. Se hace un corte en la palma.",
+  "descripcion": "Kel frente a los Vélidos enfermos. Se hace un corte en la palma.",
   "lineas": [
    {
     "tipo": "narrador",
@@ -194,7 +194,7 @@
     "duracion": 5.547
    },
    {
-    "tipo": "kael",
+    "tipo": "kel",
     "texto": "Déjame intentarlo."
    }
   ]
@@ -234,34 +234,34 @@
   "lineas": [
    {
     "tipo": "narrador",
-    "texto": "Toda la Ceniza del mundo de Kael empezó a caer sobre Tamarú. Ya no era una enfermedad. Era una tormenta.",
+    "texto": "Toda la Ceniza del mundo de Kel empezó a caer sobre Tamarú. Ya no era una enfermedad. Era una tormenta.",
     "pausa_antes": 0.0,
     "archivo": "voz/e15_0.wav",
-    "duracion": 6.336
+    "duracion": 6.293
    }
   ]
  },
  {
   "esc": 16,
   "modo": "SILUETA",
-  "descripcion": "Los dos frente a la grieta. El tatuaje del pecho de Kael brilla al ritmo de un latido.",
+  "descripcion": "Los dos frente a la grieta. El tatuaje del pecho de Kel brilla al ritmo de un latido.",
   "lineas": [
    {
     "tipo": "narrador",
-    "texto": "Para cerrar la grieta hacía falta el mapa completo. La mitad de Lira ya no existía. La otra mitad latía en el pecho de Kael.",
+    "texto": "Para cerrar la grieta hacía falta el mapa completo. La mitad de Lira ya no existía. La otra mitad latía en el pecho de Kel.",
     "pausa_antes": 0.0,
     "archivo": "voz/e16_0.wav",
-    "duracion": 7.595
+    "duracion": 7.552
    }
   ]
  },
  {
   "esc": 17,
   "modo": "SILUETA",
-  "descripcion": "Kael toma la mano izquierda de Lira.",
+  "descripcion": "Kel toma la mano izquierda de Lira.",
   "lineas": [
    {
-    "tipo": "kael",
+    "tipo": "kel",
     "texto": "Yo ya perdí un mundo. No voy a ver caer otro."
    }
   ]
@@ -269,14 +269,14 @@
  {
   "esc": 18,
   "modo": "SILUETA → BLANCO",
-  "descripcion": "Kael camina hacia la luz. Su silueta se deshace en las líneas del mapa.",
+  "descripcion": "Kel camina hacia la luz. Su silueta se deshace en las líneas del mapa.",
   "lineas": [
    {
     "tipo": "narrador",
-    "texto": "Kael le entregó su corazón a la grieta. El mapa se completó. Y el cielo se cerró como una herida que por fin sana.",
+    "texto": "Kel le entregó su corazón a la grieta. El mapa se completó. Y el cielo se cerró como una herida que por fin sana.",
     "pausa_antes": 0.0,
     "archivo": "voz/e18_0.wav",
-    "duracion": 6.827
+    "duracion": 6.72
    }
   ]
  },

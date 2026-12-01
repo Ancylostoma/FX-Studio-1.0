@@ -430,13 +430,13 @@ def figura(x, y, s, p, quien="lira", fill=None, brazoA=True, tatuaje=False, pech
     """Figura de frente. A = lado izquierdo de pantalla (brazo derecho del personaje)."""
     fill = fill or C["sil"]
     hx, hy = p["head"]
-    kael = quien == "kael"
-    shA = (p["shA"][0] - (5 if kael else 0), p["shA"][1])
-    shB = (p["shB"][0] + (5 if kael else 0), p["shB"][1])
+    kel = quien == "kel"
+    shA = (p["shA"][0] - (5 if kel else 0), p["shA"][1])
+    shB = (p["shB"][0] + (5 if kel else 0), p["shB"][1])
     v = viento
     partes = []
     # --- pelo (detrás)
-    if not kael:
+    if not kel:
         partes.append(f'<path d="M{hx - 20},{hy - 6} C{hx - 26},{hy - 34} {hx + 26},{hy - 36} {hx + 21},{hy - 6} '
                       f'C{hx + 27 + v * .3},{hy + 24} {hx + 30 + v * .8},{hy + 56} {hx + 24 + v * 1.4},{hy + 86} '
                       f'L{hx + 8},{hy + 26} L{hx - 8},{hy + 26} L{hx - 24 + v * 1.3},{hy + 88} '
@@ -446,9 +446,9 @@ def figura(x, y, s, p, quien="lira", fill=None, brazoA=True, tatuaje=False, pech
                           f'Q{hx + dx + v * .6 + 4},{hy + L * .55} {hx + dx + 5},{hy + 10} Z" fill="{fill}"/>')
     # --- piernas
     for lado, hi, kn, ft in ((-1, p["hiA"], p["knA"], p["ftA"]), (1, p["hiB"], p["knB"], p["ftB"])):
-        partes.append(_seg(hi, kn, 19 if kael else 17, 12, fill) + _seg(kn, ft, 12, 7.5, fill) + _pie(kn, ft, lado, fill))
+        partes.append(_seg(hi, kn, 19 if kel else 17, 12, fill) + _seg(kn, ft, 12, 7.5, fill) + _pie(kn, ft, lado, fill))
     # --- torso y ropa
-    if kael:
+    if kel:
         partes.append(f'<path d="M{shA[0]},{shA[1]} C{shA[0] - 4},{-214} {-24},{-196} {-23},{-176} C{-25},{-150} {-27},{-120} {-30},{-78} '
                       f'L{-20 + v * .3},{-70} L{-4},{-86} L{4},{-86} L{20 + v * .3},{-70} L{30},{-78} '
                       f'C{27},{-120} {25},{-150} {23},{-176} C{24},{-196} {shB[0] + 4},{-214} {shB[0]},{shB[1]} C{14},{-246} {-14},{-246} {shA[0]},{shA[1]} Z" fill="{fill}"/>')
@@ -465,17 +465,19 @@ def figura(x, y, s, p, quien="lira", fill=None, brazoA=True, tatuaje=False, pech
         partes.append(f'<path d="M14,-150 Q{24 + v * .8},{-138} {30 + v * 1.4},{-112} L{24 + v * 1.2},{-112} Q{18 + v * .6},{-134} 10,-146 Z" fill="{fill}"/>')
     # --- cuello y cabeza
     partes.append(f'<polygon points="-6,-256 6,-256 8,-236 -8,-236" fill="{fill}"/>')
-    partes.append(f'<ellipse cx="{hx}" cy="{hy}" rx="{19 if kael else 18}" ry="{22 if kael else 21.5}" fill="{fill}"/>')
-    if kael:  # pelo despeinado, barrido a un lado
-        mechones = []
-        for k in range(9):
-            a = math.radians(195 + k * 18)
-            L = [7, 10, 13, 11, 14, 12, 9, 11, 6][k]
-            bx, by = hx + 18 * math.cos(a), hy + 21 * math.sin(a)
-            tx, ty = bx + L * math.cos(a + .5), by + L * math.sin(a + .5) - 2
-            ca, cb = hx + 18 * math.cos(a + .32), hy + 21 * math.sin(a + .32)
-            mechones.append(f'<path d="M{f(bx)},{f(by)} Q{f((bx + tx) / 2 - 3)},{f((by + ty) / 2)} {f(tx)},{f(ty)} L{f(ca)},{f(cb)} Z" fill="{fill}"/>')
-        partes.append(f'<ellipse cx="{hx}" cy="{hy - 9}" rx="21" ry="16" fill="{fill}"/>' + "".join(mechones))
+    partes.append(f'<ellipse cx="{hx}" cy="{hy}" rx="{19 if kel else 18}" ry="{22 if kel else 21.5}" fill="{fill}"/>')
+    if kel:  # pelo corto y revuelto: contorno redondeado con ondas suaves, un mechón al lado y flequillo barrido
+        def P(dx, dy):
+            return f"{f(hx + dx)},{f(hy + dy)}"
+        pelo = (f"M{P(-21, 2)} C{P(-25, -14)} {P(-24, -26)} {P(-16, -32)} "
+                f"C{P(-14, -38)} {P(-8, -36)} {P(-5, -37)} "
+                f"C{P(-1, -42)} {P(6, -41)} {P(9, -37)} "
+                f"C{P(14, -40)} {P(21, -36)} {P(22, -29)} "
+                f"C{P(28, -28)} {P(31, -21)} {P(28, -15)} "
+                f"C{P(25, -9)} {P(23, -4)} {P(21, 2)} "
+                f"L{P(18, -7)} C{P(12, -13)} {P(4, -15)} {P(-4, -11)} "
+                f"C{P(-10, -9)} {P(-15, -6)} {P(-19, -3)} Z")
+        partes.append(f'<path d="{pelo}" fill="{fill}" transform="translate({hx},{hy}) scale(1,.84) translate({-hx},{-hy})"/>')
     else:
         partes.append(f'<path d="M{hx - 20},{hy - 4} C{hx - 18},{hy - 30} {hx + 18},{hy - 30} {hx + 20},{hy - 4} C{hx + 8},{hy - 18} {hx - 8},{hy - 18} {hx - 20},{hy - 4} Z" fill="{fill}"/>')
     # --- brazos
@@ -484,7 +486,7 @@ def figura(x, y, s, p, quien="lira", fill=None, brazoA=True, tatuaje=False, pech
     else:  # muñón con vendas
         partes.append(circle(shA[0] - 1, shA[1] + 6, 11.5, fill))
     partes.append(_seg(shB, p["elB"], 13, 10, fill) + _seg(p["elB"], p["haB"], 10, 7, fill) + _mano(p["elB"], p["haB"], fill))
-    if kael:  # mangas del abrigo
+    if kel:  # mangas del abrigo
         partes.append(_seg(shA, p["elA"], 16, 13, fill) + _seg(shB, p["elB"], 16, 13, fill))
     vendas = ""
     if not brazoA:

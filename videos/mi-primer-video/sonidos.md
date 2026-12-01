@@ -28,7 +28,7 @@
 | Cristalización (tintineos agudos) | Escenas 4, 5, 11 |
 | Zumbido de la grieta | Escenas 7, 14 |
 | Cuchillo (soplo rápido), vidrio roto, golpe grave | Escena 8 |
-| Caída de Kael (soplo descendente + golpe) | Escena 9 |
+| Caída de Kel (soplo descendente + golpe) | Escena 9 |
 | Gotas de sangre | Escenas 12, 13 |
 | Latidos | Escenas 16, 20 |
 | Estallido del mapa y soplo al blanco | Escena 18 |

@@ -31,8 +31,8 @@ def leer_guion():
             continue
         if linea.startswith("**N:**"):
             actual["lineas"].append({"tipo": "narrador", "texto": linea[6:].strip(), "pausa_antes": 0.0})
-        elif linea.startswith("**KAEL**"):
-            actual["lineas"].append({"tipo": "kael", "texto": linea.split(":", 1)[1].strip()})
+        elif linea.startswith("**KEL**"):
+            actual["lineas"].append({"tipo": "kel", "texto": linea.split(":", 1)[1].strip()})
     # Marca la pausa delante de la línea de narrador que sigue a un "(pausa)"
     bloques = texto.split("**Esc ")
     for e, bloque in zip(escenas, bloques[1:]):

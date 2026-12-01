@@ -24,7 +24,7 @@ EXTRA = {  # (entrada, cola)
     12: (0.4, 0.4), 13: (1.0, 0.8), 16: (0.4, 0.6), 17: (0.6, 0.4),
     18: (0.4, 1.6), 19: (0.8, 0.6), 20: (0.6, 5.2),
 }
-KAEL_DUR = {12: 2.8, 17: 4.2}
+KEL_DUR = {12: 2.8, 17: 4.2}
 EVENTOS = []
 
 
@@ -41,7 +41,7 @@ def calcular_tiempos():
                 rel += ln["duracion"] + GAP
             else:
                 ln["t"] = round(rel, 3)
-                ln["duracion"] = KAEL_DUR[e["esc"]]
+                ln["duracion"] = KEL_DUR[e["esc"]]
                 rel += ln["duracion"] + GAP
         e["dur"] = round(rel - GAP + cola, 3)
         t += e["dur"]
@@ -150,7 +150,7 @@ def cam(contenido):
     return f'<g class="cam">{contenido}</g>'
 
 
-def texto_kael(frase):
+def texto_kel(frase):
     return '<div class="say">' + "".join(f'<span class="w">{w}</span> ' for w in frase.split()) + "</div>"
 
 
@@ -297,9 +297,9 @@ def esc8(e, a):
 
 def esc9(e, a):
     p = pose(elA=(-70, -280), haA=(-110, -320), elB=(70, -290), haB=(116, -318), knA=(-40, -70), ftA=(-60, -10), knB=(26, -60), ftB=(70, -30))
-    kael = figura(0, 0, 1.0, p, "kael", fill="#071a20", borde=C["cy"])
+    kel = figura(0, 0, 1.0, p, "kel", fill="#071a20", borde=C["cy"])
     html = svg(cam(bosque(909, luz=.6, modo="arriba") + f'<rect width="{W}" height="{H}" fill="#5fd4ff" opacity=".07"/>' +
-                   grieta(960, 190, 480, abierta=True) + f'<g transform="translate(960,240)"><g class="fall">{kael}</g></g>' + esporas(91, 60, "spores")))
+                   grieta(960, 190, 480, abierta=True) + f'<g transform="translate(960,240)"><g class="fall">{kel}</g></g>' + esporas(91, 60, "spores")))
     a.camara(1.0, 1.05); a.parallax(.4)
     a.to(".fall", o(y=640, rotation=200, duration=2.2, ease="power2.in"), 0.6, o(y=-120, rotation=-20, transformOrigin="50% 50%"))
     a.ev("caida", 0.6)
@@ -309,11 +309,11 @@ def esc9(e, a):
 
 
 def esc10(e, a):
-    kael = figura(960, 1010, 2.6, pose(), "kael", fill="#04121a", pecho=True, cls="kael", borde=C["cy"])
-    html = svg(cam(bosque(1010, luz=.6, helechos=False) + bokeh(1010, 8, "bokeh back") + kael + esporas(101, 60, "spores") + bokeh(1011, 6)))
+    kel = figura(960, 1010, 2.6, pose(), "kel", fill="#04121a", pecho=True, cls="kel", borde=C["cy"])
+    html = svg(cam(bosque(1010, luz=.6, helechos=False) + bokeh(1010, 8, "bokeh back") + kel + esporas(101, 60, "spores") + bokeh(1011, 6)))
     a.camara(1.0, 1.09); a.parallax(.3); a.esporas()
     t = a.linea(0) + 3.0
-    a.dibujar(".kael .tline", t, 1.8); a.ev("tatuaje", t)
+    a.dibujar(".kel .tline", t, 1.8); a.ev("tatuaje", t)
     a.to(".cglow", o(opacity=1, scale=1.5, duration=.5, yoyo=True, repeat=9, transformOrigin="50% 50%"), t, o(opacity=0, scale=1))
     return html
 
@@ -330,13 +330,13 @@ def esc11(e, a):
 
 def esc12(e, a):
     p = pose(elB=(70, -224), haB=(118, -246))
-    kael = figura(1240, 960, 1.7, p, "kael", fill="#04121a", pecho=True, cls="kael", borde=C["ash2"])
+    kel = figura(1240, 960, 1.7, p, "kel", fill="#04121a", pecho=True, cls="kel", borde=C["ash2"])
     gota = f'<g class="drop" transform="translate({1240 + 126 * 1.7:.0f},{960 - 250 * 1.7:.0f})"><circle r="7" fill="{C["blood"]}"/><circle r="26" fill="url(#gR)"/></g>'
-    html = svg(cam(f'<g class="color">{bosque(1212, luz=.5)}</g>' + velido(560, 500, .9, "x1", cristal=True, anillos=False) + kael + gota + copos(121, 70, "flakes")))
-    html += texto_kael(e["lineas"][1]["texto"])
+    html = svg(cam(f'<g class="color">{bosque(1212, luz=.5)}</g>' + velido(560, 500, .9, "x1", cristal=True, anillos=False) + kel + gota + copos(121, 70, "flakes")))
+    html += texto_kel(e["lineas"][1]["texto"])
     a.camara(1.0, 1.05)
     a.set(".color", o(filter="grayscale(.75) brightness(.8)"))
-    a.mostrar(".kael .tline")
+    a.mostrar(".kel .tline")
     tg = a.fin_linea(0) - 1.2
     a.to(".drop", o(opacity=1, scale=1, duration=.5), tg, o(opacity=0, scale=.2)); a.ev("gota", tg)
     a.to(".flakes", o(y=120, duration=a.D, ease="none"), 0)
@@ -395,11 +395,11 @@ def esc15(e, a):
 
 def esc16(e, a):
     lira = figura(860, 960, 1.9, pose(), "lira", brazoA=False, viento=-12)
-    kael = figura(1080, 960, 1.95, pose(), "kael", pecho=True, cls="kael")
-    html = svg(cam(contraluz(960, 260, 1000) + rayos(960, 260, 16) + grieta(960, 240, 420, abierta=True) + copa_arbol(900, seed=16) + lira + kael +
+    kel = figura(1080, 960, 1.95, pose(), "kel", pecho=True, cls="kel")
+    html = svg(cam(contraluz(960, 260, 1000) + rayos(960, 260, 16) + grieta(960, 240, 420, abierta=True) + copa_arbol(900, seed=16) + lira + kel +
                    copos(161, 110, "flakes", area=(0, -400, W, 700))))
     a.camara(1.0, 1.07); a.rayos(3)
-    a.mostrar(".kael .tline")
+    a.mostrar(".kel .tline")
     n = int((e["dur"] - 1) / 0.9)
     for k in range(n):
         tk = 0.8 + k * 0.9
@@ -411,11 +411,11 @@ def esc16(e, a):
 
 def esc17(e, a):
     lira = figura(860, 980, 2.1, pose(elB=(54, -196), haB=(48, -150)), "lira", brazoA=False, viento=-14)
-    kael = figura(1062, 980, 2.1, pose(elA=(-50, -196), haA=(-48, -150)), "kael", pecho=True, cls="kael")
-    html = svg(cam(contraluz(960, 200, 1000) + rayos(960, 200, 17) + grieta(960, 200, 420, abierta=True) + copa_arbol(930, seed=17) + lira + kael))
-    html += texto_kael(e["lineas"][0]["texto"])
+    kel = figura(1062, 980, 2.1, pose(elA=(-50, -196), haA=(-48, -150)), "kel", pecho=True, cls="kel")
+    html = svg(cam(contraluz(960, 200, 1000) + rayos(960, 200, 17) + grieta(960, 200, 420, abierta=True) + copa_arbol(930, seed=17) + lira + kel))
+    html += texto_kel(e["lineas"][0]["texto"])
     a.camara(1.0, 1.05); a.rayos(2)
-    a.mostrar(".kael .tline")
+    a.mostrar(".kel .tline")
     tk = a.linea(0)
     a.to(".say .w", o(opacity=1, y=0, duration=.5, stagger=.3, ease="power2.out"), tk, o(opacity=0, y=14))
     a.to(".say", o(opacity=0, duration=.5), tk + e["lineas"][0]["duracion"])
@@ -423,19 +423,19 @@ def esc17(e, a):
 
 
 def esc18(e, a):
-    kael = figura(0, 0, 1.6, pose(knA=(-20, -60), ftA=(-30, 0), knB=(22, -74), ftB=(30, -12)), "kael", pecho=True, cls="kael")
+    kel = figura(0, 0, 1.6, pose(knA=(-20, -60), ftA=(-30, 0), knB=(22, -74), ftB=(30, -12)), "kel", pecho=True, cls="kel")
     lira = figura(560, 980, 1.9, pose(), "lira", brazoA=False, viento=-24)
     r = random.Random(18)
     lineas = "".join(f'<path d="M0,-200 L{r.randint(-260, 260)},{r.randint(-620, -260)}" stroke="{C["map"]}" stroke-width="2" pathLength="1" class="burst"/>' for _ in range(18))
     html = svg(cam(contraluz(960, 300, 1100) + rayos(960, 300, 18) + grieta(960, 300, 460, abierta=True) + copa_arbol(920, seed=18) + lira +
-                   f'<g transform="translate(960,960)"><g class="walk">{kael}<g transform="scale(1.6)">{lineas}</g></g></g>'))
+                   f'<g transform="translate(960,960)"><g class="walk">{kel}<g transform="scale(1.6)">{lineas}</g></g></g>'))
     html += '<div class="flash white"></div>'
     t0 = a.linea(0)
     a.camara(1.0, 1.08); a.rayos(8)
-    a.mostrar(".kael .tline")
+    a.mostrar(".kel .tline")
     a.to(".walk", o(y=-480, scale=.55, duration=t0 + 3.0, ease="sine.in"), 0, o(y=0, scale=1))
     a.ev("ascenso", 0)
-    a.to(".fig.kael", o(opacity=0, duration=1.3), t0 + 2.2)
+    a.to(".fig.kel", o(opacity=0, duration=1.3), t0 + 2.2)
     a.dibujar(".burst", t0 + 2.0, 1.3, stagger=.04); a.ev("estallido", t0 + 2.0)
     a.to(".lens", o(scaleX=0, duration=1.1, ease="power3.in", transformOrigin="50% 50%"), t0 + 3.5)
     a.to(".white", o(opacity=1, duration=1.3, ease="power2.in"), e["dur"] - 1.3, o(opacity=0))

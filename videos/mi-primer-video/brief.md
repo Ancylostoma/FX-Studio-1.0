@@ -15,7 +15,7 @@ Receta completa para construir el video sin preguntar nada. La historia y el tex
 ## Voz
 
 - Narrador: Kokoro `em_alex`, español, velocidad 0.92, pausa entre oraciones 0.45 s. Una pista por línea del guion (`voz/eNN_k.wav`), con la duración real medida.
-- Kael **no habla**: sus dos frases son texto en pantalla (Cormorant Garamond itálica, centrado en el tercio inferior, aparece palabra a palabra, permanece ≥3 s).
+- Kel **no habla**: sus dos frases son texto en pantalla (Cormorant Garamond itálica, centrado en el tercio inferior, aparece palabra a palabra, permanece ≥3 s).
 - La voz manda el tiempo: cada escena dura lo que dura su narración + 0.8 s de entrada + ~1.2 s de respiro al final. `(pausa)` en el guion = 1.6 s de silencio.
 
 ## Look: selva bioluminiscente
@@ -33,7 +33,7 @@ Noche permanente. Toda la luz sale de los seres vivos: si algo brilla, está viv
 | Sangre | rojo `#ff3b4f` — **único rojo de toda la película** |
 | Silueta | negro azulado `#020408` sobre contraluz turquesa→violeta |
 
-Tipografía: títulos en **Cinzel** (mayúsculas, espaciado amplio, halo suave). Texto de Kael en **Cormorant Garamond** itálica. Fuentes locales en `assets/fonts/`.
+Tipografía: títulos en **Cinzel** (mayúsculas, espaciado amplio, halo suave). Texto de Kel en **Cormorant Garamond** itálica. Fuentes locales en `assets/fonts/`.
 
 ## Tres modos de escena
 
@@ -44,12 +44,12 @@ Tipografía: títulos en **Cinzel** (mayúsculas, espaciado amplio, halo suave).
 ## Personajes (siluetas estilizadas)
 
 - **Lira:** delgada, pelo largo suelto que se mueve, descalza. Tatuaje en el brazo derecho: líneas que se ramifican como ríos, con nodos que laten. Tras la Parte I, **no tiene brazo derecho** en ninguna escena.
-- **Kael:** misma altura, pelo corto despeinado, chaqueta de cuello alto. Tatuaje en el pecho: la misma red, completa, con el centro sobre el corazón.
+- **Kel:** misma altura, pelo corto despeinado, chaqueta de cuello alto. Tatuaje en el pecho: la misma red, completa, con el centro sobre el corazón.
 - **Vélidos:** ballenas-medusa: campana alargada translúcida, tentáculos largos que ondulan. Se mueven lento. Cantan con anillos de luz.
 
 ## Movimiento
 
-- Lento y flotante. Nada entra de golpe salvo el corte del brazo (Esc 8) y la entrada de Kael (Esc 9).
+- Lento y flotante. Nada entra de golpe salvo el corte del brazo (Esc 8) y la entrada de Kel (Esc 9).
 - Cada escena: empuje de cámara suave (escala 1 → 1.05) y parallax horizontal entre capas.
 - Transiciones: fundido cruzado de 0.8 s entre escenas. Excepciones: Esc 8 corta a negro + destello blanco; Esc 18 termina en blanco total que se abre al amanecer de Esc 19.
 - Esc 4: la música se corta y hay 2 s de silencio total antes de "Un día, la selva dejó de cantar".
@@ -72,15 +72,15 @@ Música ambiental suave (pads, sin percusión épica), efectos en: canto de Vél
 | 7 | SILUETA | Cima del árbol, grieta cerrada en el cielo | Grieta late |
 | 8 | SILUETA | Lira levanta el cuchillo → negro → cristal roto → blanco | La grieta se abre |
 | 9 | COLOR | Grieta abierta, luz azul fría; una figura cae | Entrada rápida |
-| 10 | COLOR | Kael de pie, tatuaje del pecho completo | El tatuaje de Kael se enciende |
-| 11 | GRIS | Ciudad de cristal gris del mundo de Kael | Todo quieto, solo ceniza cayendo |
-| 12 | COLOR | Kael frente a los Vélidos enfermos; corte en la palma | Texto: "Déjame intentarlo." |
+| 10 | COLOR | Kel de pie, tatuaje del pecho completo | El tatuaje de Kel se enciende |
+| 11 | GRIS | Ciudad de cristal gris del mundo de Kel | Todo quieto, solo ceniza cayendo |
+| 12 | COLOR | Kel frente a los Vélidos enfermos; corte en la palma | Texto: "Déjame intentarlo." |
 | 13 | GRIS→COLOR | Gotas rojas sobre cristal → el color vuelve en ondas circulares | Vuelve un anillo de canto |
 | 14 | SILUETA | La grieta sigue abierta, copos grises la cruzan | Amenaza |
 | 15 | COLOR→GRIS | Tormenta de ceniza sobre la selva | Saturación se va |
-| 16 | SILUETA | Los dos frente a la grieta; el pecho de Kael late | Latido visual |
-| 17 | SILUETA | Kael toma la mano izquierda de Lira | Texto: "Yo ya perdí un mundo. No voy a ver caer otro." |
-| 18 | SILUETA→BLANCO | Kael camina a la luz y se deshace en las líneas del mapa | Blanco total |
+| 16 | SILUETA | Los dos frente a la grieta; el pecho de Kel late | Latido visual |
+| 17 | SILUETA | Kel toma la mano izquierda de Lira | Texto: "Yo ya perdí un mundo. No voy a ver caer otro." |
+| 18 | SILUETA→BLANCO | Kel camina a la luz y se deshace en las líneas del mapa | Blanco total |
 | 19 | COLOR | Amanecer bioluminiscente, Vélidos cantan | Color máximo de toda la película |
 | 20 | COLOR | Hombro de Lira; nace un tatuaje con forma de corazón que late | Silencio, un latido, título final |
 

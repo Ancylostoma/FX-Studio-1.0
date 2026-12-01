@@ -9,7 +9,7 @@
 - **Tamarú:** planeta-selva. Árboles tan altos que sus copas rozan el espacio.
 - **Vélidos:** bestias enormes y lentas que flotan entre las ramas, como ballenas-medusa luminosas. Se orientan cantando.
 - **Lira (16):** humana. Cayó de bebé en una nave estrellada; la criaron los Vélidos. Lleva en el brazo derecho un tatuaje vivo: un mapa que cambia con la luna.
-- **Kael (16):** viene de un universo paralelo ya devorado por la Ceniza. Es inmune. Lleva la otra mitad del mapa en el pecho, sobre el corazón.
+- **Kel (16):** viene de un universo paralelo ya devorado por la Ceniza. Es inmune. Lleva la otra mitad del mapa en el pecho, sobre el corazón.
 - **La Ceniza Callada:** espora gris. Primero apaga el sonido, después el color, al final convierte en cristal lo que toca.
 
 ---
@@ -74,19 +74,19 @@ Título en pantalla: **EL MAPA QUE RESPIRA**
 
 **N:** Del otro lado no había oro. No había cura. Había un chico.
 
-**Esc 10 · [COLOR]** Kael, de pie entre las ramas. En su pecho, el mismo tatuaje que tenía Lira, pero completo.
+**Esc 10 · [COLOR]** Kel, de pie entre las ramas. En su pecho, el mismo tatuaje que tenía Lira, pero completo.
 
-**N:** Se llamaba Kael. Tenía su misma edad. Y en el pecho, justo sobre el corazón, llevaba el mismo mapa que ella acababa de perder.
+**N:** Se llamaba Kel. Tenía su misma edad. Y en el pecho, justo sobre el corazón, llevaba el mismo mapa que ella acababa de perder.
 
-**Esc 11 · [GRIS]** Recuerdo del mundo de Kael: una ciudad entera hecha de cristal gris, inmóvil.
+**Esc 11 · [GRIS]** Recuerdo del mundo de Kel: una ciudad entera hecha de cristal gris, inmóvil.
 
-**N:** Venía de un universo paralelo. Uno donde la Ceniza Callada había llegado antes. Donde ya no quedaba nada que cantara. Kael era el único que había sobrevivido.
+**N:** Venía de un universo paralelo. Uno donde la Ceniza Callada había llegado antes. Donde ya no quedaba nada que cantara. Kel era el único que había sobrevivido.
 
-**Esc 12 · [COLOR]** Kael frente a los Vélidos enfermos. Se hace un corte en la palma.
+**Esc 12 · [COLOR]** Kel frente a los Vélidos enfermos. Se hace un corte en la palma.
 
 **N:** Y había sobrevivido por una razón. La Ceniza no podía tocarlo. Su sangre la rechazaba.
 
-**KAEL** *(texto en pantalla)*: Déjame intentarlo.
+**KEL** *(texto en pantalla)*: Déjame intentarlo.
 
 **Esc 13 · [GRIS → COLOR]** Gotas rojas sobre el cristal. El cristal se agrieta y el color vuelve en ondas. Vuelve un canto.
 
@@ -102,19 +102,19 @@ Título en pantalla: **EL MAPA QUE RESPIRA**
 
 **Esc 15 · [COLOR → GRIS]** La Ceniza cae como nieve sobre Tamarú.
 
-**N:** Toda la Ceniza del mundo de Kael empezó a caer sobre Tamarú. Ya no era una enfermedad. Era una tormenta.
+**N:** Toda la Ceniza del mundo de Kel empezó a caer sobre Tamarú. Ya no era una enfermedad. Era una tormenta.
 
-**Esc 16 · [SILUETA]** Los dos frente a la grieta. El tatuaje del pecho de Kael brilla al ritmo de un latido.
+**Esc 16 · [SILUETA]** Los dos frente a la grieta. El tatuaje del pecho de Kel brilla al ritmo de un latido.
 
-**N:** Para cerrar la grieta hacía falta el mapa completo. La mitad de Lira ya no existía. La otra mitad latía en el pecho de Kael.
+**N:** Para cerrar la grieta hacía falta el mapa completo. La mitad de Lira ya no existía. La otra mitad latía en el pecho de Kel.
 
-**Esc 17 · [SILUETA]** Kael toma la mano izquierda de Lira.
+**Esc 17 · [SILUETA]** Kel toma la mano izquierda de Lira.
 
-**KAEL** *(texto en pantalla)*: Yo ya perdí un mundo. No voy a ver caer otro.
+**KEL** *(texto en pantalla)*: Yo ya perdí un mundo. No voy a ver caer otro.
 
-**Esc 18 · [SILUETA → BLANCO]** Kael camina hacia la luz. Su silueta se deshace en las líneas del mapa.
+**Esc 18 · [SILUETA → BLANCO]** Kel camina hacia la luz. Su silueta se deshace en las líneas del mapa.
 
-**N:** Kael le entregó su corazón a la grieta. El mapa se completó. Y el cielo se cerró como una herida que por fin sana.
+**N:** Kel le entregó su corazón a la grieta. El mapa se completó. Y el cielo se cerró como una herida que por fin sana.
 
 **Esc 19 · [COLOR]** Amanecer. Color pleno. Los Vélidos cantan otra vez.
 
