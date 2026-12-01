@@ -1,0 +1,311 @@
+[
+ {
+  "esc": 0,
+  "modo": "SILUETA",
+  "descripcion": "Fondo rojo de atardecer. Silueta de una chica de pie con el brazo derecho extendido. Una línea de luz recorre el tatuaje.",
+  "lineas": [
+   {
+    "tipo": "narrador",
+    "texto": "Para salvar a su familia, Lira tuvo que dar su brazo. Y para salvar su mundo, alguien tuvo que dar mucho más.",
+    "pausa_antes": 0.0,
+    "archivo": "voz/e00_0.wav",
+    "duracion": 6.699
+   }
+  ]
+ },
+ {
+  "esc": 1,
+  "modo": "COLOR",
+  "descripcion": "Selva de Tamarú vista desde abajo. Árboles infinitos. Vélidos flotando entre las copas.",
+  "lineas": [
+   {
+    "tipo": "narrador",
+    "texto": "En Tamarú, los árboles son tan altos que sus copas rozan las estrellas. Y entre sus ramas flotan los Vélidos: bestias enormes y lentas que cantan para no perderse.",
+    "pausa_antes": 0.0,
+    "archivo": "voz/e01_0.wav",
+    "duracion": 10.069
+   }
+  ]
+ },
+ {
+  "esc": 2,
+  "modo": "COLOR",
+  "descripcion": "Restos de una nave cubierta de musgo. Una cápsula pequeña, abierta.",
+  "lineas": [
+   {
+    "tipo": "narrador",
+    "texto": "Hace dieciséis años, una nave cayó entre esas ramas. Nadie sobrevivió. Nadie, excepto un bebé. Los Vélidos la recogieron, y le pusieron un nombre cantado. En nuestra lengua, sonaría como Lira.",
+    "pausa_antes": 0.0,
+    "archivo": "voz/e02_0.wav",
+    "duracion": 11.733
+   }
+  ]
+ },
+ {
+  "esc": 3,
+  "modo": "COLOR",
+  "descripcion": "Lira adolescente saltando entre ramas; los Vélidos la sostienen en el aire. Primer plano del tatuaje moviéndose.",
+  "lineas": [
+   {
+    "tipo": "narrador",
+    "texto": "Lira creció flotando con ellos. Y desde que tiene memoria, en su brazo derecho hay un dibujo que se mueve. Líneas que cambian con la luna. Ella nunca supo leerlo.",
+    "pausa_antes": 0.0,
+    "archivo": "voz/e03_0.wav",
+    "duracion": 9.685
+   }
+  ]
+ },
+ {
+  "esc": 4,
+  "modo": "COLOR → GRIS",
+  "descripcion": "La música se corta de golpe. Dos segundos de silencio total. Una mancha gris avanza por las hojas.",
+  "lineas": [
+   {
+    "tipo": "narrador",
+    "texto": "Un día, la selva dejó de cantar.",
+    "pausa_antes": 0.0,
+    "archivo": "voz/e04_0.wav",
+    "duracion": 2.197
+   },
+   {
+    "tipo": "narrador",
+    "texto": "Primero se fue el sonido. Después, el color. La llamaron la Ceniza Callada: una espora gris que apaga todo lo que toca, y luego lo convierte en cristal.",
+    "pausa_antes": 1.6,
+    "archivo": "voz/e04_1.wav",
+    "duracion": 9.237
+   }
+  ]
+ },
+ {
+  "esc": 5,
+  "modo": "SILUETA",
+  "descripcion": "Los dos Vélidos que la criaron, quietos. Sus siluetas se vuelven translúcidas, como vidrio.",
+  "lineas": [
+   {
+    "tipo": "narrador",
+    "texto": "Los primeros en enfermar fueron los que la criaron. Cada noche, su canto sonaba un poco más bajo.",
+    "pausa_antes": 0.0,
+    "archivo": "voz/e05_0.wav",
+    "duracion": 6.016
+   }
+  ]
+ },
+ {
+  "esc": 6,
+  "modo": "COLOR",
+  "descripcion": "El Vélido más viejo toca el brazo de Lira. El tatuaje se enciende y dibuja un camino hacia el cielo.",
+  "lineas": [
+   {
+    "tipo": "narrador",
+    "texto": "Entonces los Vélidos le contaron un secreto. Ellos sí sabían leer su brazo. Era un mapa. Y llevaba a una grieta en el cielo donde, según los cantos antiguos, estaba la cura.",
+    "pausa_antes": 0.0,
+    "archivo": "voz/e06_0.wav",
+    "duracion": 10.731
+   }
+  ]
+ },
+ {
+  "esc": 7,
+  "modo": "SILUETA",
+  "descripcion": "La cima del árbol más alto. En el cielo, una grieta de luz, cerrada.",
+  "lineas": [
+   {
+    "tipo": "narrador",
+    "texto": "Pero la grieta solo se abre con una ofrenda viva. Con el mapa mismo.",
+    "pausa_antes": 0.0,
+    "archivo": "voz/e07_0.wav",
+    "duracion": 4.245
+   }
+  ]
+ },
+ {
+  "esc": 8,
+  "modo": "SILUETA",
+  "descripcion": "Lira levanta un cuchillo de cristal. Corte a negro. Sonido de cristal rompiéndose. Destello blanco.",
+  "lineas": [
+   {
+    "tipo": "narrador",
+    "texto": "Lira no lo pensó dos veces.",
+    "pausa_antes": 0.0,
+    "archivo": "voz/e08_0.wav",
+    "duracion": 1.984
+   },
+   {
+    "tipo": "narrador",
+    "texto": "Y el cielo se abrió.",
+    "pausa_antes": 1.6,
+    "archivo": "voz/e08_1.wav",
+    "duracion": 1.387
+   }
+  ]
+ },
+ {
+  "esc": 9,
+  "modo": "COLOR",
+  "descripcion": "La grieta abierta, luz azul fría. Una silueta cae a través de ella.",
+  "lineas": [
+   {
+    "tipo": "narrador",
+    "texto": "Del otro lado no había oro. No había cura. Había un chico.",
+    "pausa_antes": 0.0,
+    "archivo": "voz/e09_0.wav",
+    "duracion": 3.605
+   }
+  ]
+ },
+ {
+  "esc": 10,
+  "modo": "COLOR",
+  "descripcion": "Kael, de pie entre las ramas. En su pecho, el mismo tatuaje que tenía Lira, pero completo.",
+  "lineas": [
+   {
+    "tipo": "narrador",
+    "texto": "Se llamaba Kael. Tenía su misma edad. Y en el pecho, justo sobre el corazón, llevaba el mismo mapa que ella acababa de perder.",
+    "pausa_antes": 0.0,
+    "archivo": "voz/e10_0.wav",
+    "duracion": 7.488
+   }
+  ]
+ },
+ {
+  "esc": 11,
+  "modo": "GRIS",
+  "descripcion": "Recuerdo del mundo de Kael: una ciudad entera hecha de cristal gris, inmóvil.",
+  "lineas": [
+   {
+    "tipo": "narrador",
+    "texto": "Venía de un universo paralelo. Uno donde la Ceniza Callada había llegado antes. Donde ya no quedaba nada que cantara. Kael era el único que había sobrevivido.",
+    "pausa_antes": 0.0,
+    "archivo": "voz/e11_0.wav",
+    "duracion": 9.536
+   }
+  ]
+ },
+ {
+  "esc": 12,
+  "modo": "COLOR",
+  "descripcion": "Kael frente a los Vélidos enfermos. Se hace un corte en la palma.",
+  "lineas": [
+   {
+    "tipo": "narrador",
+    "texto": "Y había sobrevivido por una razón. La Ceniza no podía tocarlo. Su sangre la rechazaba.",
+    "pausa_antes": 0.0,
+    "archivo": "voz/e12_0.wav",
+    "duracion": 5.547
+   },
+   {
+    "tipo": "kael",
+    "texto": "Déjame intentarlo."
+   }
+  ]
+ },
+ {
+  "esc": 13,
+  "modo": "GRIS → COLOR",
+  "descripcion": "Gotas rojas sobre el cristal. El cristal se agrieta y el color vuelve en ondas. Vuelve un canto.",
+  "lineas": [
+   {
+    "tipo": "narrador",
+    "texto": "Una gota. Luego otra. Y por primera vez en semanas, la selva volvió a cantar.",
+    "pausa_antes": 0.0,
+    "archivo": "voz/e13_0.wav",
+    "duracion": 4.693
+   }
+  ]
+ },
+ {
+  "esc": 14,
+  "modo": "SILUETA",
+  "descripcion": "La grieta sigue abierta. Copos grises empiezan a cruzarla.",
+  "lineas": [
+   {
+    "tipo": "narrador",
+    "texto": "Pero la grieta seguía abierta. Y algo más la estaba cruzando.",
+    "pausa_antes": 0.0,
+    "archivo": "voz/e14_0.wav",
+    "duracion": 3.797
+   }
+  ]
+ },
+ {
+  "esc": 15,
+  "modo": "COLOR → GRIS",
+  "descripcion": "La Ceniza cae como nieve sobre Tamarú.",
+  "lineas": [
+   {
+    "tipo": "narrador",
+    "texto": "Toda la Ceniza del mundo de Kael empezó a caer sobre Tamarú. Ya no era una enfermedad. Era una tormenta.",
+    "pausa_antes": 0.0,
+    "archivo": "voz/e15_0.wav",
+    "duracion": 6.336
+   }
+  ]
+ },
+ {
+  "esc": 16,
+  "modo": "SILUETA",
+  "descripcion": "Los dos frente a la grieta. El tatuaje del pecho de Kael brilla al ritmo de un latido.",
+  "lineas": [
+   {
+    "tipo": "narrador",
+    "texto": "Para cerrar la grieta hacía falta el mapa completo. La mitad de Lira ya no existía. La otra mitad latía en el pecho de Kael.",
+    "pausa_antes": 0.0,
+    "archivo": "voz/e16_0.wav",
+    "duracion": 7.595
+   }
+  ]
+ },
+ {
+  "esc": 17,
+  "modo": "SILUETA",
+  "descripcion": "Kael toma la mano izquierda de Lira.",
+  "lineas": [
+   {
+    "tipo": "kael",
+    "texto": "Yo ya perdí un mundo. No voy a ver caer otro."
+   }
+  ]
+ },
+ {
+  "esc": 18,
+  "modo": "SILUETA → BLANCO",
+  "descripcion": "Kael camina hacia la luz. Su silueta se deshace en las líneas del mapa.",
+  "lineas": [
+   {
+    "tipo": "narrador",
+    "texto": "Kael le entregó su corazón a la grieta. El mapa se completó. Y el cielo se cerró como una herida que por fin sana.",
+    "pausa_antes": 0.0,
+    "archivo": "voz/e18_0.wav",
+    "duracion": 6.827
+   }
+  ]
+ },
+ {
+  "esc": 19,
+  "modo": "COLOR",
+  "descripcion": "Amanecer. Color pleno. Los Vélidos cantan otra vez.",
+  "lineas": [
+   {
+    "tipo": "narrador",
+    "texto": "La Ceniza se deshizo en polvo de luz. Los Vélidos volvieron a cantar. Tamarú se había salvado.",
+    "pausa_antes": 0.0,
+    "archivo": "voz/e19_0.wav",
+    "duracion": 5.781
+   }
+  ]
+ },
+ {
+  "esc": 20,
+  "modo": "COLOR",
+  "descripcion": "Primer plano del hombro de Lira. Sobre la piel, un tatuaje nuevo con forma de corazón empieza a dibujarse y a latir.",
+  "lineas": [
+   {
+    "tipo": "narrador",
+    "texto": "Lira perdió un brazo. Pero esa noche, donde antes estaba el mapa, empezó a dibujarse algo nuevo. Algo que latía.",
+    "pausa_antes": 0.0,
+    "archivo": "voz/e20_0.wav",
+    "duracion": 6.869
+   }
+  ]
+ }
+]
