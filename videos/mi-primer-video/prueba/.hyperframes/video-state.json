@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "historyId": "ab42f1bf-dc59-4b7b-b69f-03c3d16bac42",
+  "currentRevision": null,
+  "pendingChanges": false,
+  "files": {
+    "AGENTS.md": {
+      "hash": "729e31835a21c7b42ee006e2aacc63016abc05d26883f871ad3bf206943f2cfb",
+      "content": "/root/.cache/hyperframes/history/ab42f1bf-dc59-4b7b-b69f-03c3d16bac42/blobs/72/729e31835a21c7b42ee006e2aacc63016abc05d26883f871ad3bf206943f2cfb"
+    },
+    "CLAUDE.md": {
+      "hash": "729e31835a21c7b42ee006e2aacc63016abc05d26883f871ad3bf206943f2cfb",
+      "content": "/root/.cache/hyperframes/history/ab42f1bf-dc59-4b7b-b69f-03c3d16bac42/blobs/72/729e31835a21c7b42ee006e2aacc63016abc05d26883f871ad3bf206943f2cfb"
+    },
+    "hyperframes.json": {
+      "hash": "53dbce1e19aa713cbb12ee0bc4d206143b45ab15e6ffbfcaa8f69572d4d24d50",
+      "content": "/root/.cache/hyperframes/history/ab42f1bf-dc59-4b7b-b69f-03c3d16bac42/blobs/53/53dbce1e19aa713cbb12ee0bc4d206143b45ab15e6ffbfcaa8f69572d4d24d50"
+    },
+    "index.html": {
+      "hash": "35af95f0151b313091503b907765c39972df500de4694cb3c386c579056c3e99",
+      "content": "/root/.cache/hyperframes/history/ab42f1bf-dc59-4b7b-b69f-03c3d16bac42/blobs/35/35af95f0151b313091503b907765c39972df500de4694cb3c386c579056c3e99"
+    },
+    "meta.json": {
+      "hash": "ea808329d775c2bf13c25aa3e00dd797ec27d1513c0518e4c6a9369805f2e3ff",
+      "content": "/root/.cache/hyperframes/history/ab42f1bf-dc59-4b7b-b69f-03c3d16bac42/blobs/ea/ea808329d775c2bf13c25aa3e00dd797ec27d1513c0518e4c6a9369805f2e3ff"
+    },
+    "package.json": {
+      "hash": "ada5c0cece827af297f2aa9495a446c18d0bb72339e028b3b72c1e7d66b323ee",
+      "content": "/root/.cache/hyperframes/history/ab42f1bf-dc59-4b7b-b69f-03c3d16bac42/blobs/ad/ada5c0cece827af297f2aa9495a446c18d0bb72339e028b3b72c1e7d66b323ee"
+    }
+  },
+  "revisions": {},
+  "checks": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  },
+  "snapshots": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  },
+  "renders": {
+    "latest": {
+      "id": "0080b0bb-c3c2-453c-9bdb-5dc7efee7a8d",
+      "completedAt": 1796092157012,
+      "output": "/home/user/FX-Studio-1.0/videos/mi-primer-video/prueba.mp4",
+      "status": "completed",
+      "revision": null
+    },
+    "retainedRevisions": []
+  },
+  "pendingArtifactCleanup": []
+}
