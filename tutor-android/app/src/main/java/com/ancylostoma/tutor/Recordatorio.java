@@ -135,7 +135,15 @@ public class Recordatorio extends BroadcastReceiver {
       lineas.add(marca + it.optString("t", "") + " · " + it.optString("a", ""));
     }
     int total = vencidas + vencenHoy + tocan;
-    if (total == 0) return;
+
+    // Alumnos a los que toca recordarles el pago (los calcula la página según Ajustes).
+    JSONArray cobros = datos.optJSONArray("cobros");
+    int porCobrar = cobros == null ? 0 : cobros.length();
+    for (int i = 0; i < porCobrar; i++) {
+      JSONObject c = cobros.getJSONObject(i);
+      lineas.add("Cobrar: " + c.optString("a", "") + " · " + c.optString("debe", ""));
+    }
+    if (total == 0 && porCobrar == 0) return;
 
     NotificationManagerCompat gestor = NotificationManagerCompat.from(context);
     if (!gestor.areNotificationsEnabled()) return;
@@ -150,6 +158,7 @@ public class Recordatorio extends BroadcastReceiver {
     if (vencidas > 0) partes.add(vencidas + (vencidas == 1 ? " vencida" : " vencidas"));
     if (vencenHoy > 0) partes.add(vencenHoy + (vencenHoy == 1 ? " vence hoy" : " vencen hoy"));
     if (tocan > 0) partes.add(tocan + " del plan");
+    if (porCobrar > 0) partes.add(porCobrar + (porCobrar == 1 ? " cobro pendiente" : " cobros pendientes"));
     StringBuilder resumen = new StringBuilder();
     for (String parte : partes) {
       if (resumen.length() > 0) resumen.append(" · ");
@@ -166,7 +175,8 @@ public class Recordatorio extends BroadcastReceiver {
 
     NotificationCompat.Builder aviso = new NotificationCompat.Builder(context, CANAL)
         .setSmallIcon(android.R.drawable.ic_popup_reminder)
-        .setContentTitle(total == 1 ? "Hoy tienes 1 actividad" : "Hoy tienes " + total + " actividades")
+        .setContentTitle(total == 0 ? "Tienes cobros pendientes"
+            : total == 1 ? "Hoy tienes 1 actividad" : "Hoy tienes " + total + " actividades")
         .setContentText(resumen.toString())
         .setStyle(estilo)
         .setColor(0xFF1F3A5F)

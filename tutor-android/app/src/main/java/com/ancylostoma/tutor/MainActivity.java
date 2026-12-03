@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
   private static final int REQ_PICK_FILE = 1;
   private static final int REQ_SAVE_FILE = 2;
   private static final int REQ_NOTIFICACIONES = 3;
+  private static final int REQ_RESPALDO = 4;
 
   private WebView webView;
   private ValueCallback<Uri[]> pendingFileCallback;
@@ -144,6 +145,37 @@ public class MainActivity extends Activity {
   }
 
   private class Bridge {
+    /** Copia automática: estado, elegir archivo, escribir y desactivar (ver CopiaAutomatica). */
+    @JavascriptInterface
+    public String respaldoInfo() {
+      return CopiaAutomatica.info(MainActivity.this);
+    }
+
+    @JavascriptInterface
+    public void respaldoElegir() {
+      runOnUiThread(() -> {
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/json")
+            .putExtra(Intent.EXTRA_TITLE, "mis-tutorias-respaldo.json");
+        try {
+          startActivityForResult(intent, REQ_RESPALDO);
+        } catch (ActivityNotFoundException e) {
+          Toast.makeText(MainActivity.this, "No hay dónde guardar la copia", Toast.LENGTH_LONG).show();
+        }
+      });
+    }
+
+    @JavascriptInterface
+    public void respaldoEscribir(String json) {
+      CopiaAutomatica.escribir(MainActivity.this, json);
+    }
+
+    @JavascriptInterface
+    public void respaldoQuitar() {
+      CopiaAutomatica.quitar(MainActivity.this);
+    }
+
     /** Abre un enlace externo (por ejemplo wa.me para escribir a un alumno) en su app. */
     @JavascriptInterface
     public void abrirEnlace(String url) {
@@ -240,6 +272,18 @@ public class MainActivity extends Activity {
   @Override
   protected void onActivityResult(int requestCode, int resultCode, Intent data) {
     super.onActivityResult(requestCode, resultCode, data);
+    if (requestCode == REQ_RESPALDO) {
+      if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+      try {
+        CopiaAutomatica.elegido(this, data.getData());
+      } catch (Exception e) {
+        Toast.makeText(this, "Ese lugar no permite guardar la copia: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        return;
+      }
+      // La página escribe la primera copia en cuanto se entera.
+      webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('respaldo-elegido'))", null);
+      return;
+    }
     if (requestCode == REQ_PICK_FILE) {
       if (pendingFileCallback == null) return;
       Uri[] result = null;
