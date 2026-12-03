@@ -83,6 +83,9 @@ main{padding:0 14px 110px;max-width:720px;margin:0 auto}
 .btn.wa{background:#1FA855}
 .chip-wa{font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;background:#DCF8E6;color:#127A3E;display:inline-flex;gap:5px;align-items:center;white-space:nowrap}
 .fecha.plan{background:#E0ECFB;color:var(--azul2)}
+.comparar{width:100%;border-collapse:collapse;margin:0 0 14px;font-size:14.5px}
+.comparar th,.comparar td{padding:7px 6px;border-bottom:1px solid var(--linea);text-align:right}
+.comparar th:first-child,.comparar td:first-child{text-align:left;color:var(--suave)}
 .btn.ancho{width:100%;margin-top:8px}
 .acciones .btn{flex:1}
 h3.seccion{font-size:12.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--suave);margin:22px 6px 9px;display:flex;align-items:center;gap:8px;font-weight:700}
@@ -252,9 +255,11 @@ function normalizar(d) {
   return d;
 }
 function guardar() {
+  datos.modificado = Date.now();
   try { localStorage.setItem(CLAVE, JSON.stringify(datos)); }
   catch (e) { toast("No se pudo guardar: " + e.message); }
   syncNativo();
+  programarCopia();
 }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function alumno(id) { return datos.alumnos.filter(function (a) { return a.id === id; })[0]; }
@@ -383,6 +388,10 @@ function vistaInicio() {
 }
 function avisoRespaldo() {
   if (!datos.alumnos.length) return "";
+  var copia = infoCopia();
+  if (copia && copia.activo && !copia.error) return "";
+  if (copia && copia.activo) return '<div class="banner">' + ic("nube", 20) + "<span>La copia automática falló.</span>" + '<button data-a="ajustes">Revisar</button></div>';
+  if (copia) return '<div class="banner info">' + ic("nube", 20) + "<span>Activa la copia automática para no perder tus datos.</span>" + '<button data-a="copia-elegir">Activar</button></div>';
   var dias = datos.ajustes.respaldo ? Math.floor((Date.now() - datos.ajustes.respaldo) / 864e5) : null;
   if (dias !== null && dias < 14) return "";
   if (dias === null && datos.alumnos.length < 2) return "";
@@ -913,6 +922,74 @@ function formCatalogo(c) {
     });
   });
 }
+/* ============ Copia automática y restauración segura ============ */
+/* Estado de la copia automática que lleva la app instalada (Android o computadora); null en el navegador. */
+function infoCopia() {
+  if (!window.AndroidBridge || !AndroidBridge.respaldoInfo) return null;
+  try { return JSON.parse(AndroidBridge.respaldoInfo()); } catch (e) { return null; }
+}
+function fechaHora(ms) {
+  return new Date(ms).toLocaleString("es", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+function escribirCopia() {
+  if (!window.AndroidBridge || !AndroidBridge.respaldoEscribir) return;
+  try { AndroidBridge.respaldoEscribir(JSON.stringify(datos)); } catch (e) {}
+}
+/* Se espera unos segundos tras el último cambio para no escribir el archivo en cada toque. */
+function programarCopia() {
+  clearTimeout(window.esperaCopia);
+  window.esperaCopia = setTimeout(escribirCopia, 3000);
+}
+window.addEventListener("respaldo-elegido", function () {
+  window.cerrarModal(); escribirCopia();
+  toast("Copia automática activada");
+  setTimeout(pintar, 1500);
+});
+function seccionCopia() {
+  var i = infoCopia();
+  if (!i) return "";
+  var pc = !!i.carpeta, s = '<h2 style="margin-top:22px">Copia automática</h2>';
+  if (i.activo) {
+    s += "<p>Cada vez que cambias algo se guarda una copia en <b>" + h(i.lugar) + "</b>." + (i.ultimo ? " Última copia: " + fechaHora(i.ultimo) + "." : "") +
+      (pc ? " Se conservan las copias de los últimos 30 días." : "") + "</p>";
+    if (pc && !/onedrive|google ?drive|dropbox/i.test(i.lugar)) s += "<p>Consejo: elige una carpeta dentro de OneDrive o Google Drive para que la copia quede también en la nube.</p>";
+    if (i.error) s += '<div class="banner" style="margin:0 0 10px">' + ic("campana", 18) + "<span>La última copia falló: " + h(i.error) + "</span></div>";
+    s += '<button class="btn sec ancho" data-a="copia-elegir">' + (pc ? "Cambiar carpeta" : "Cambiar archivo") + "</button>" +
+      '<button class="btn sec ancho" data-a="copia-quitar">Desactivar copia automática</button>';
+  } else {
+    s += "<p>" + (pc ? "Elige una carpeta" : "Elige un archivo, por ejemplo en Google Drive,") + " donde se guarde sola una copia cada vez que cambias algo. " +
+      "Si está en Google Drive u OneDrive, tus datos quedan en la nube aunque pierdas " + (pc ? "la computadora." : "el teléfono.") + "</p>" +
+      '<button class="btn ancho" data-a="copia-elegir">Activar copia automática</button>';
+  }
+  return s;
+}
+function resumenDatos(d) {
+  var r = { alumnos: d.alumnos.length, actividades: 0, completadas: 0, cuando: d.modificado || 0 };
+  d.alumnos.forEach(function (a) {
+    (a.cursos || []).forEach(function (c) {
+      (c.actividades || []).forEach(function (t) { r.actividades++; if (t.estado === "completada") r.completadas++; });
+    });
+  });
+  return r;
+}
+/* Antes de reemplazar todo, muestra qué hay en el respaldo y qué hay ahora, y avisa si el respaldo es más viejo. */
+function confirmarRestaurar(nuevo) {
+  var a = resumenDatos(nuevo), b = resumenDatos(datos);
+  var viejo = (a.cuando && b.cuando && a.cuando < b.cuando) || a.actividades < b.actividades;
+  function fila(t, x, y) { return "<tr><td>" + t + '</td><td class="num">' + x + '</td><td class="num">' + y + "</td></tr>"; }
+  modal("<h2>¿Restaurar este respaldo?</h2><p>Reemplaza todos los datos de este dispositivo por los del respaldo.</p>" +
+    (viejo ? '<div class="banner" style="margin:0 0 12px">' + ic("campana", 18) + "<span>El respaldo tiene datos más antiguos o con menos actividades que los actuales: perderías lo más reciente.</span></div>" : "") +
+    '<table class="comparar"><tr><th></th><th>Respaldo</th><th>Ahora</th></tr>' +
+    fila("Guardado", a.cuando ? fechaHora(a.cuando) : "sin fecha", b.cuando ? fechaHora(b.cuando) : "sin fecha") +
+    fila("Alumnos", a.alumnos, b.alumnos) + fila("Actividades", a.actividades, b.actividades) + fila("Completadas", a.completadas, b.completadas) + "</table>" +
+    '<div class="pie"><button class="btn sec" data-a="cerrar">Cancelar</button><button class="btn' + (viejo ? " rojo" : "") + '" data-a="confirmar">Restaurar</button></div>');
+  alCerrar = { confirmar: function () {
+    try { localStorage.setItem(CLAVE + "-antes", JSON.stringify(datos)); } catch (e) {}
+    datos = normalizar(nuevo); listo();
+    toast("Respaldo restaurado. Si te equivocaste: Ajustes → Deshacer restauración");
+  } };
+}
+function hayDeshacer() { try { return !!localStorage.getItem(CLAVE + "-antes"); } catch (e) { return false; } }
 /* ============ Ventanas ============ */
 var alCerrar = null;
 function modal(html, sinFoco) {
@@ -1134,6 +1211,17 @@ var ACCION = {
       listo(); toast((nuevos ? plural(nuevos, "curso nuevo", "cursos nuevos") : "") + (nuevos && act ? " · " : "") + (act ? plural(act, "actualizado", "actualizados") : ""));
     }, null, null, "Importar");
   },
+  "copia-elegir": function () { if (window.AndroidBridge && AndroidBridge.respaldoElegir) AndroidBridge.respaldoElegir(); },
+  "copia-quitar": function () {
+    AndroidBridge.respaldoQuitar(); window.cerrarModal(); pintar();
+    toast("Copia automática desactivada");
+  },
+  "deshacer-restaurar": function () {
+    var antes = JSON.parse(localStorage.getItem(CLAVE + "-antes"));
+    confirmarRestaurar(antes);
+    var conf = alCerrar.confirmar;
+    alCerrar.confirmar = function () { conf(); try { localStorage.removeItem(CLAVE + "-antes"); } catch (e) {} };
+  },
   "activar-aviso": function () {
     datos.ajustes.recordar = true;
     if (window.AndroidBridge && AndroidBridge.pedirPermisoNotificaciones) AndroidBridge.pedirPermisoNotificaciones();
@@ -1215,7 +1303,8 @@ var ACCION = {
       '<h2 style="margin-top:22px">Base de datos de cursos</h2><p>' + plural(datos.catalogo.length, "curso guardado", "cursos guardados") + ' con el nombre de sus assessments.</p><button class="btn sec ancho" data-a="ir-catalogo">Abrir base de datos</button>' +
       '<h2 style="margin-top:22px">Respaldo</h2><p>Guarda una copia de todos tus datos o recupérala en otro teléfono.' +
       (datos.ajustes.respaldo ? " Último respaldo: " + new Date(datos.ajustes.respaldo).toLocaleDateString("es") + "." : "") + "</p>" +
-      '<button class="btn sec ancho" data-a="exportar">Guardar respaldo</button><button class="btn sec ancho" data-a="importar">Restaurar respaldo</button>');
+      '<button class="btn sec ancho" data-a="exportar">Guardar respaldo</button><button class="btn sec ancho" data-a="importar">Restaurar respaldo</button>' +
+      (hayDeshacer() ? '<button class="btn sec ancho" data-a="deshacer-restaurar">Deshacer restauración</button>' : "") + seccionCopia());
   },
   exportar: function () {
     var hoy = new Date().toISOString().slice(0, 10);
@@ -1238,7 +1327,7 @@ document.addEventListener("change", function (ev) {
     try {
       var d2 = JSON.parse(fr.result);
       if (!d2 || !Array.isArray(d2.alumnos)) throw 0;
-      datos = normalizar(d2); listo(); toast("Respaldo restaurado: " + plural(datos.alumnos.length, "alumno", "alumnos"));
+      confirmarRestaurar(d2);
     } catch (e) { toast("Ese archivo no es un respaldo válido"); }
   };
   fr.readAsText(el.files[0]); el.value = "";
@@ -1378,6 +1467,7 @@ function zip(archivos) {
 }
 
 if (window.catalogoActualizado) guardar();
+programarCopia();   // una copia al abrir la app
 syncNativo();
 pintar();
 </script>

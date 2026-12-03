@@ -231,5 +231,64 @@ ipcMain.on('compartir-archivo', async (e, { nombre, mime, base64 }) => {
   }
 });
 
+/* ---------- Copia automática ----------
+ * Cada vez que cambian los datos se guarda "mis-tutorias-AAAA-MM-DD.json" en la carpeta elegida
+ * (una por día, se conservan las últimas 30). Si la carpeta está dentro de OneDrive o Google Drive,
+ * la copia queda también en la nube.
+ */
+const COPIAS_A_GUARDAR = 30;
+
+function carpetaRespaldoPorDefecto() { return path.join(app.getPath('documents'), 'Mis Tutorías', 'Respaldos'); }
+function estadoRespaldo() {
+  const c = leerConfig();
+  return {
+    activo: c.respaldoActivo !== false,
+    carpeta: c.respaldoCarpeta || carpetaRespaldoPorDefecto(),
+    ultimo: c.respaldoUltimo || 0,
+    error: c.respaldoError || ''
+  };
+}
+
+ipcMain.on('respaldo-info', e => {
+  const r = estadoRespaldo();
+  e.returnValue = JSON.stringify({ activo: r.activo, lugar: r.carpeta, ultimo: r.ultimo, error: r.error, carpeta: true });
+});
+
+ipcMain.on('respaldo-elegir', async () => {
+  const r = await dialog.showOpenDialog(ventana, {
+    title: 'Carpeta para la copia automática',
+    defaultPath: estadoRespaldo().carpeta,
+    properties: ['openDirectory', 'createDirectory']
+  });
+  if (r.canceled || !r.filePaths[0]) return;
+  guardarConfig(Object.assign(leerConfig(), { respaldoActivo: true, respaldoCarpeta: r.filePaths[0], respaldoError: '' }));
+  ventana.webContents.send('respaldo-elegido');
+});
+
+ipcMain.on('respaldo-quitar', () => {
+  guardarConfig(Object.assign(leerConfig(), { respaldoActivo: false }));
+});
+
+ipcMain.on('respaldo-escribir', (e, json) => {
+  const r = estadoRespaldo();
+  if (!r.activo || typeof json !== 'string' || json.indexOf('"alumnos"') < 0) return;
+  try {
+    fs.mkdirSync(r.carpeta, { recursive: true });
+    const hoy = new Date();
+    const nombre = 'mis-tutorias-' + hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0') + '.json';
+    const destino = path.join(r.carpeta, nombre);
+    // Primero a un archivo temporal y luego se renombra: así nunca queda una copia a medias.
+    fs.writeFileSync(destino + '.tmp', json);
+    fs.renameSync(destino + '.tmp', destino);
+    const viejas = fs.readdirSync(r.carpeta).filter(f => /^mis-tutorias-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort();
+    viejas.slice(0, Math.max(0, viejas.length - COPIAS_A_GUARDAR)).forEach(f => {
+      try { fs.unlinkSync(path.join(r.carpeta, f)); } catch (err) { /* se intenta la próxima vez */ }
+    });
+    guardarConfig(Object.assign(leerConfig(), { respaldoUltimo: Date.now(), respaldoError: '' }));
+  } catch (err) {
+    guardarConfig(Object.assign(leerConfig(), { respaldoError: String(err.message || err) }));
+  }
+});
+
 app.on('before-quit', () => { saliendo = true; });
 app.on('window-all-closed', e => e.preventDefault());   // sigue en la bandeja
