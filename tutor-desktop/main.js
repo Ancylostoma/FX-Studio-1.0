@@ -7,7 +7,7 @@
 const { app, BrowserWindow, Tray, Menu, Notification, dialog, shell, ipcMain, powerMonitor, nativeImage } = require('electron');
 const fs = require('fs');
 const path = require('path');
-const { debeAvisar, resumen } = require('./recordatorio');
+const { debeAvisar, resumen, resumenCobros, iso } = require('./recordatorio');
 
 const ID_APP = 'com.ancylostoma.mistutorias';
 const OCULTO = process.argv.includes('--oculto');   // así arranca al iniciar Windows: directo a la bandeja
@@ -128,8 +128,8 @@ function mostrar(pestana) {
   if (ventana.isMinimized()) ventana.restore();
   ventana.show();
   ventana.focus();
-  if (pestana === 'plan') {
-    ventana.webContents.executeJavaScript('pestana = "plan"; location.hash = "#/"; pintar();').catch(() => {});
+  if (pestana === 'plan' || pestana === 'cobros') {
+    ventana.webContents.executeJavaScript('pestana = "' + pestana + '"; location.hash = "#/"; pintar();').catch(() => {});
   }
 }
 
@@ -140,9 +140,16 @@ async function revisar(forzar) {
   const ahora = new Date();
   if (forzar !== true && !debeAvisar(datosAviso, ahora, ultimoAviso)) return;
   ultimoAviso = ahora.getTime();
+  // Los cobros se recuerdan una vez al día (o cuando se pide ver lo pendiente).
+  const config = leerConfig(), hoy = iso(ahora);
+  const cobros = (forzar === true || config.cobrosAvisados !== hoy) ? resumenCobros(datosAviso) : null;
+  if (cobros) {
+    notificar(cobros.titulo, cobros.cuerpo, false, () => mostrar('cobros'));
+    guardarConfig(Object.assign(leerConfig(), { cobrosAvisados: hoy }));
+  }
   const r = resumen(datosAviso, ahora);
   if (!r) {
-    if (forzar === true) notificar('Nada pendiente para hoy', 'No hay actividades vencidas ni que toquen hoy.');
+    if (forzar === true && !cobros) notificar('Nada pendiente para hoy', 'No hay actividades vencidas, que toquen hoy ni cobros pendientes.');
     return;
   }
   notificar(r.titulo, r.cuerpo, r.urgente, () => mostrar('plan'));

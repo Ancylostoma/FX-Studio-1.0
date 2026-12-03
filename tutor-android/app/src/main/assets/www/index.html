@@ -245,6 +245,8 @@ function normalizar(d) {
   if (!(d.ajustes.precioMaestria >= 0)) d.ajustes.precioMaestria = 14;
   if (d.ajustes.cobrarAl !== "hecha") d.ajustes.cobrarAl = "completada";
   d.ajustes.capacidadAuto = !!d.ajustes.capacidadAuto;
+  if (!(d.ajustes.cobroMinimo >= 0)) d.ajustes.cobroMinimo = 12;
+  if (!(d.ajustes.cobroDias >= 1)) d.ajustes.cobroDias = 7;
   if (d.ajustes.ritmo !== "pronto") d.ajustes.ritmo = "repartido";
   var pc = d.ajustes.pc || {};
   d.ajustes.pc = { activo: pc.activo !== false, cada: Math.max(15, parseInt(pc.cada, 10) || 60),
@@ -263,6 +265,7 @@ function normalizar(d) {
     a.telefono = String(a.telefono || "").replace(/\D/g, ""); a.fin = fechaValida(a.fin);
     if (a.programa !== "maestria") a.programa = "lic";
     a.precioEspecial = typeof a.precioEspecial === "number" && a.precioEspecial >= 0 ? a.precioEspecial : null;
+    a.cobroRecordado = fechaValida(a.cobroRecordado);
     a.pagos = (Array.isArray(a.pagos) ? a.pagos : []).filter(function (p) { return p && p.monto > 0; }).map(function (p) {
       return { id: p.id || uid(), fecha: fechaValida(p.fecha) || hoyISO(), monto: +p.monto, nota: String(p.nota || "") };
     });
@@ -282,6 +285,8 @@ function normalizar(d) {
         if (["distinguido", "competente", "basico", "no_aprobado"].indexOf(t.calif) < 0) t.calif = "";
         t.precio = typeof t.precio === "number" && t.precio >= 0 ? t.precio : null;
         t.precioFijo = typeof t.precioFijo === "number" && t.precioFijo >= 0 ? t.precioFijo : null;
+        t.cobrada = !!t.cobrada;
+        t.historial = (Array.isArray(t.historial) ? t.historial : []).filter(function (x) { return x && ["distinguido", "competente", "basico", "no_aprobado"].indexOf(x.calif) >= 0; });
       });
     });
   });
@@ -412,6 +417,10 @@ function vistaInicio() {
   s += '<div class="cifras">' + cifra(datos.alumnos.length, "Alumnos") + cifra(tot.ab, "Cursos abiertos") +
     cifra(tot.comp, "Cursos completados") + cifra(tot.act, "Actividades completadas") + "</div>";
   s += avisoRespaldo();
+  var recordar = cobrosPorRecordar();
+  if (recordar.length && pestana !== "cobros") s += '<div class="banner info" style="background:var(--ambar-f);color:var(--ambar)">' + ic("campana", 20) + "<span>" +
+    (recordar.length === 1 ? "Toca recordarle el pago a " + h(recordar[0].a.nombre) : "Toca recordar el pago a " + recordar.length + " alumnos") + ".</span>" +
+    '<button data-a="pestana" data-p="cobros">Ver</button></div>';
   s += '<div class="pestanas"><button data-a="pestana" data-p="alumnos" class="' + (pestana === "alumnos" ? "on" : "") + '">Alumnos</button>' +
     '<button data-a="pestana" data-p="pendientes" class="' + (pestana === "pendientes" ? "on" : "") + '">Pendientes' +
     (pen.length ? ' <span class="globo num">' + pen.length + "</span>" : "") + "</button>" +
@@ -608,7 +617,7 @@ function planificar() {
       c.actividades.forEach(function (t) {
         if (t.estado === "completada") return;
         if (t.estado === "pendiente" && !t.fecha && (c.tipo === "completado" || (c.tipo === "por_hacer" && !a.fin && !c.fin))) return;
-        var it = { a: a, c: c, t: t, lim: t.fecha, real: !!t.fecha, peso: t.estado === "pendiente" ? 1 : 0.5, orden: orden++ };
+        var it = { a: a, c: c, t: t, lim: t.fecha, real: !!t.fecha, peso: t.estado === "pendiente" || (t.intento > 1 && t.estado === "revisar") ? 1 : 0.5, orden: orden++ };
         if (!t.fecha) (c.fin ? sinFecha : delPlazo).push(it);
         items.push(it);
       });
@@ -737,6 +746,7 @@ function syncNativo() {
     var hm = datos.ajustes.hora.split(":");
     AndroidBridge.setRecordatorio(JSON.stringify({
       activo: datos.ajustes.recordar, hora: +hm[0], minuto: +hm[1], finde: !!datos.ajustes.findes, pc: datos.ajustes.pc,
+      cobros: cobrosPorRecordar().map(function (x) { return { a: x.a.nombre, debe: usd(x.k.pendiente) }; }),
       items: planificar().items.map(function (it) { return { t: it.t.nombre, a: it.a.nombre, f: it.t.fecha || "", p: it.plan }; })
     }));
   } catch (e) {}
@@ -1041,7 +1051,7 @@ var PROGRAMAS = [["lic", "Licenciatura"], ["maestria", "Maestría"]];
 function cambiarEstado(a, t, nuevo) {
   var hoy = hoyISO(), antes = t.estado, eraCobrable = cobrable(t);
   if (nuevo === antes) return;
-  if (nuevo === "pendiente") t.hecha = "";
+  if (nuevo === "pendiente") { t.hecha = ""; t.cobrada = false; }
   else if (antes === "pendiente" && !t.hecha) t.hecha = hoy;
   t.completadaEl = nuevo === "completada" ? (antes === "completada" ? t.completadaEl : hoy) : "";
   t.estado = nuevo;
@@ -1093,7 +1103,8 @@ function precioDe(a) {
   if (a.precioEspecial != null) return a.precioEspecial;
   return a.programa === "maestria" ? datos.ajustes.precioMaestria : datos.ajustes.precioLic;
 }
-function cobrable(t) { return datos.ajustes.cobrarAl === "hecha" ? t.estado !== "pendiente" : t.estado === "completada"; }
+/* Una actividad cobrada que vuelve por un reenvío sigue cobrada (t.cobrada); solo deja de serlo si vuelve a "falta por hacer". */
+function cobrable(t) { return t.cobrada || (datos.ajustes.cobrarAl === "hecha" ? t.estado !== "pendiente" : t.estado === "completada"); }
 function importe(a, t) { return t.precioFijo != null ? t.precioFijo : t.precio != null ? t.precio : precioDe(a); }
 function fechaCobro(t) { return datos.ajustes.cobrarAl === "hecha" ? t.hecha : t.completadaEl; }
 function cuentaCobros(a) {
@@ -1110,6 +1121,24 @@ function cuentaCobros(a) {
   var ps = Object.keys(r.precios);
   r.detalle = r.actividades + (ps.length === 1 ? " × " + usd(+ps[0]) : "");   // "3 × 12 USD", o solo "3" si hubo precios distintos
   return r;
+}
+/* Toca recordar el pago si debe al menos el mínimo y pasaron los días elegidos desde su último pago o recordatorio. */
+function ultimaGestion(a) {
+  var f = a.cobroRecordado || "";
+  a.pagos.forEach(function (p) { if (p.fecha > f) f = p.fecha; });
+  if (f) return f;
+  a.cursos.forEach(function (c) { c.actividades.forEach(function (t) { var x = cobrable(t) && fechaCobro(t); if (x && (!f || x < f)) f = x; }); });
+  return f;
+}
+function porRecordarCobro(a) {
+  var k = cuentaCobros(a);
+  if (!(k.pendiente > 0) || k.pendiente < datos.ajustes.cobroMinimo) return null;
+  var f = ultimaGestion(a), dias = f ? diasEntre(f, hoyISO()) : null;
+  if (dias !== null && dias < datos.ajustes.cobroDias) return null;
+  return { a: a, k: k, dias: dias };
+}
+function cobrosPorRecordar() {
+  return datos.alumnos.map(porRecordarCobro).filter(Boolean).sort(function (x, y) { return y.k.pendiente - x.k.pendiente; });
 }
 function chipSaldo(k) {
   if (!k.generado && !k.pagado) return "";
@@ -1139,13 +1168,23 @@ function vistaCobros() {
     tot.pendiente += Math.max(k.pendiente, 0); tot.mesGenerado += k.mesGenerado; tot.mesPagado += k.mesPagado;
     if (k.generado || k.pagado) filas.push({ a: a, k: k });
   });
-  var mes = new Date().toLocaleDateString("es", { month: "long" });
+  var mes = new Date().toLocaleDateString("es", { month: "long" }), recordar = cobrosPorRecordar();
   var s = '<div class="cifras" style="margin:0 0 14px;grid-template-columns:repeat(3,1fr)">' + cifra(usd(tot.pendiente), "Por cobrar") +
     cifra(usd(tot.mesGenerado), "Generado en " + mes) + cifra(usd(tot.mesPagado), "Cobrado en " + mes) + "</div>";
   if (!filas.length) return s + '<div class="vacio"><div class="dib">' + ic("check", 36) + "</div><b>Sin cobros todavía</b>Cuando completes actividades, aquí verás lo que te debe cada alumno.<br>Precio: " +
     usd(datos.ajustes.precioLic) + " por actividad (" + usd(datos.ajustes.precioMaestria) + " en maestría). Se cambia en Ajustes.</div>";
+  if (recordar.length) {
+    s += '<h3 class="seccion">Para recordar el pago <span class="globo num">' + recordar.length + '</span></h3><div class="tarjeta">';
+    recordar.forEach(function (x) {
+      s += '<div class="pend">' + avatar(x.a.nombre, "p") + '<div class="medio"><button class="ir" data-a="ir-cobros" data-al="' + x.a.id + '"><b>' + h(x.a.nombre) + " debe " + usd(x.k.pendiente) + "</b><small>" +
+        (x.dias === null ? "Sin pagos ni recordatorios registrados" : "Hace " + plural(x.dias, "día", "días") + " de su último pago o recordatorio") + "</small></button>" +
+        '<div class="fila-p"><button class="chip-wa" data-a="wa-cuenta" data-al="' + x.a.id + '">' + ic("enviar", 13) + "Enviar estado de cuenta</button>" +
+        '<button class="fecha" data-a="nuevo-pago" data-al="' + x.a.id + '">' + ic("mas", 12) + "Registrar pago</button></div></div></div>";
+    });
+    s += "</div>";
+  }
   filas.sort(function (x, y) { return y.k.pendiente - x.k.pendiente; });
-  s += '<div class="tarjeta">';
+  s += '<h3 class="seccion">Todos</h3><div class="tarjeta">';
   filas.forEach(function (f) {
     s += '<button class="pend ritmo" data-a="ir-cobros" data-al="' + f.a.id + '">' + avatar(f.a.nombre, "p") + '<span class="medio"><b>' + h(f.a.nombre) + "</b><small>" +
       plural(f.k.actividades, "actividad", "actividades") + " · " + usd(f.k.generado) + " · pagado " + usd(f.k.pagado) + "</small></span>" + chipSaldo(f.k) + "</button>";
@@ -1163,9 +1202,18 @@ function chipsConSaldo(chips, saldo) {
   if (!saldo) return chips;
   return chips ? chips.replace('<div class="chips">', '<div class="chips">' + saldo) : '<div class="chips">' + saldo + "</div>";
 }
+/* Básico o No aprobado: queda el intento en el historial y la actividad vuelve al plan como un nuevo intento. */
+function prepararReenvio(a, t, calif) {
+  t.historial = t.historial || [];   // actividades recién creadas aún no lo tienen
+  t.historial.push({ intento: t.intento || 1, calif: calif, fecha: hoyISO() });
+  if (cobrable(t)) { t.cobrada = true; if (t.precio == null) t.precio = precioDe(a); }
+  t.intento = (t.intento || 1) + 1; t.calif = "";
+  cambiarEstado(a, t, "revisar");
+}
 function chipsRegistro(t) {
   var s = "";
-  if (t.intento > 1) s += '<span class="fecha pronto">Intento ' + t.intento + "</span>";
+  var previo = (t.historial || [])[(t.historial || []).length - 1];
+  if (t.intento > 1) s += '<span class="fecha pronto">' + (t.estado !== "completada" ? "Reenvío · " : "") + "Intento " + t.intento + (previo ? " (antes: " + CALIF_NOMBRE[previo.calif] + ")" : "") + "</span>";
   if (t.calif) s += '<span class="fecha calif-' + t.calif + '">' + CALIF_NOMBRE[t.calif] + "</span>";
   if (t.estado === "completada" && t.completadaEl) s += '<span class="fecha">' + ic("check", 12) + fechaCorta(t.completadaEl) + "</span>";
   return s;
@@ -1348,6 +1396,7 @@ var ACCION = {
       { n: "fecha", t: "Fecha de entrega (opcional)", tipo: "date", v: t.fecha },
       { n: "intento", t: "Intento (1 = primera entrega; súbelo en cada reenvío)", tipo: "number", v: t.intento },
       { n: "calif", t: "Calificación", tipo: "lista", ops: CALIFICACIONES, v: t.calif },
+      { n: "reenvio", t: "Si es Básico o No aprobado, prepararla para reenviar (intento +1 y vuelve al plan)", tipo: "marca", v: true },
       { n: "precio", t: "Precio de esta actividad (USD)", tipo: "number", paso: 0.01, min: 0, v: t.precioFijo != null ? t.precioFijo : "",
         p: "Normal: " + usd(precioDe(a)), ayuda: "Déjalo vacío para usar el precio normal del alumno; 0 si no se cobra." },
       { n: "nota", t: "Nota (opcional): qué falta", tipo: "area", filas: 2, v: t.nota },
@@ -1355,11 +1404,14 @@ var ACCION = {
     ], function (v) {
       if (!v.nombre) return toast("Escribe el nombre");
       t.nombre = v.nombre; cambiarEstado(a, t, v.estado); t.nota = v.nota; t.fecha = fechaValida(v.fecha);
-      t.intento = Math.max(1, parseInt(v.intento, 10) || 1); t.calif = v.calif;
+      t.intento = Math.max(1, parseInt(v.intento, 10) || 1);
+      var reenviar = v.reenvio && (v.calif === "basico" || v.calif === "no_aprobado") && v.calif !== t.calif;
+      if (reenviar) prepararReenvio(a, t, v.calif); else t.calif = v.calif;
       var pf = v.precio === "" ? null : numero(v.precio); t.precioFijo = pf != null && pf >= 0 ? pf : null;
       var p = Math.min(Math.max(parseInt(v.pos, 10) || 1, 1), c.actividades.length) - 1;
       c.actividades.splice(c.actividades.indexOf(t), 1); c.actividades.splice(p, 0, t);
       listo(); revisarAviso(a);
+      if (reenviar) toast("Reenvío: vuelve al plan como intento " + t.intento);
     }, "Borrar", function () {
       confirmar("Se borrará la actividad " + t.nombre + ".", function () {
         c.actividades = c.actividades.filter(function (y) { return y !== t; });
@@ -1458,6 +1510,7 @@ var ACCION = {
     ], function (v) {
       var tel = v.tel.replace(/\D/g, "");
       if (tel) a.telefono = tel;
+      a.cobroRecordado = hoyISO();   // no se vuelve a recordar hasta pasados los días elegidos
       listo();
       abrirEnlace("https://wa.me/" + tel + "?text=" + encodeURIComponent(v.msg));
     }, null, null, [["wa", ic("enviar", 18) + "Abrir WhatsApp", "wa"]]);
@@ -1519,6 +1572,8 @@ var ACCION = {
       { n: "precioMaestria", t: "Precio por actividad, maestría (USD)", tipo: "number", paso: 0.01, min: 0, v: datos.ajustes.precioMaestria },
       { n: "cobrarAl", t: "Una actividad se cobra cuando está", tipo: "lista", v: datos.ajustes.cobrarAl,
         ops: [["completada", "Completada"], ["hecha", "Hecha (aunque falte revisar o entregar algo)"]], ayuda: "Lo ya cobrado mantiene su precio aunque cambies la tarifa." },
+      { n: "cobroMinimo", t: "Recordarme cobrar cuando un alumno deba al menos (USD)", tipo: "number", paso: 0.01, min: 0, v: datos.ajustes.cobroMinimo },
+      { n: "cobroDias", t: "…y hayan pasado estos días desde su último pago o recordatorio", tipo: "number", v: datos.ajustes.cobroDias },
     ].concat(avisos, [
       { n: "findes", t: "Planificar también sábados y domingos", tipo: "marca", v: datos.ajustes.findes },
       { n: "ritmo", t: "Cómo repartir el plan", tipo: "lista", v: datos.ajustes.ritmo, ops: [["repartido", "Repartido hasta el cierre de cada curso"], ["pronto", "Todo lo antes posible"]] },
@@ -1537,6 +1592,8 @@ var ACCION = {
       datos.ajustes.capacidadAuto = v.capacidadAuto;
       [["precioLic", 12], ["precioMaestria", 14]].forEach(function (x) { var n = numero(v[x[0]]); datos.ajustes[x[0]] = n != null && n >= 0 ? n : x[1]; });
       datos.ajustes.cobrarAl = v.cobrarAl;
+      var cm = numero(v.cobroMinimo); datos.ajustes.cobroMinimo = cm != null && cm >= 0 ? cm : 12;
+      datos.ajustes.cobroDias = Math.max(1, parseInt(v.cobroDias, 10) || 7);
       datos.ajustes.recordar = v.recordar;
       if (/^\d\d:\d\d/.test(v.hora)) datos.ajustes.hora = v.hora.slice(0, 5);
       if (esEscritorio()) { if (datos.ajustes.pc.activo) AndroidBridge.pedirPermisoNotificaciones(); }
@@ -1670,7 +1727,7 @@ function crearDocx(a, cursos, op) {
         if (op.estados) txt.push({ t: "  —  " + ESTADO_NOMBRE[t.estado], suave: true });
         if (op.calif) {
           var extra = [];
-          if (t.intento > 1) extra.push("intento " + t.intento);
+          if (t.intento > 1) extra.push("intento " + t.intento + (t.historial && t.historial.length ? " (antes: " + t.historial.map(function (x) { return CALIF_NOMBRE[x.calif]; }).join(", ") + ")" : ""));
           if (t.calif) extra.push(CALIF_NOMBRE[t.calif]);
           if (t.completadaEl) extra.push("completada el " + aFecha(t.completadaEl).toLocaleDateString("es", { day: "numeric", month: "long" }));
           if (extra.length) txt.push({ t: "  —  " + extra.join(" · "), suave: true });
