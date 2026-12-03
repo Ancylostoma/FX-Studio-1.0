@@ -20,3 +20,7 @@ App Android (WebView, sin internet) para llevar el control de alumnos, sus curso
 
 GitHub → Actions → **Build Mis Tutorías APK** → descargar el artefacto `mis-tutorias-apk`.
 Toda la pantalla está en `app/src/main/assets/www/index.html`.
+
+## Versión para la computadora
+
+La misma página funciona en Windows con recordatorios cada hora: ver [`tutor-desktop`](../tutor-desktop/README.md).

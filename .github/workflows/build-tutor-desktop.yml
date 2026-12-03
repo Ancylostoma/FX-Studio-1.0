@@ -1,0 +1,43 @@
+name: Build Mis Tutorías Escritorio
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "tutor-desktop/**"
+      - "tutor-android/app/src/main/assets/www/**"
+      - ".github/workflows/build-tutor-desktop.yml"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: tutor-desktop
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Dependencias
+        run: npm install --no-audit --no-fund
+
+      - name: Pruebas de los recordatorios
+        run: npm test
+
+      # Sin certificado de firma: Windows mostrará el aviso de SmartScreen la primera vez.
+      - name: Instalador y versión portable para Windows
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npx electron-builder --win nsis portable --publish never
+
+      - name: Subir instaladores
+        uses: actions/upload-artifact@v4
+        with:
+          name: mis-tutorias-windows
+          path: tutor-desktop/dist/*.exe

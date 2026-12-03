@@ -177,6 +177,8 @@ h3.seccion .globo{background:#D5DEEA;color:var(--suave)}
 .opcion svg{margin-left:auto}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#0F1B2D;color:#fff;padding:11px 18px;border-radius:13px;z-index:30;font-size:14.5px;max-width:90vw;animation:sube .2s;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 @media(min-width:620px){.velo{align-items:center}.modal{border-radius:24px}.modal::before{display:none}}
+/* Pantallas anchas (computadora, tableta): la cabecera se alinea con el contenido. */
+@media(min-width:760px){.heroe{padding-left:calc(50% - 346px);padding-right:calc(50% - 346px)}}
 @media(max-width:350px){.cifra b{font-size:19px}.cifra span{font-size:10px}}
 </style>
 </head>
@@ -219,6 +221,9 @@ function normalizar(d) {
   d.ajustes.recordar = !!d.ajustes.recordar;
   d.ajustes.findes = !!d.ajustes.findes;
   if (d.ajustes.ritmo !== "pronto") d.ajustes.ritmo = "repartido";
+  var pc = d.ajustes.pc || {};
+  d.ajustes.pc = { activo: pc.activo !== false, cada: Math.max(15, parseInt(pc.cada, 10) || 60),
+    desde: /^\d\d:\d\d$/.test(pc.desde || "") ? pc.desde : "08:00", hasta: /^\d\d:\d\d$/.test(pc.hasta || "") ? pc.hasta : "21:00" };
   d.ajustes.firma = String(d.ajustes.firma || ""); d.ajustes.mensajeVideo = String(d.ajustes.mensajeVideo || "");
   if (!/^\d\d:\d\d$/.test(d.ajustes.hora || "")) d.ajustes.hora = "08:00";
   var versionCat = d.catalogoVersion || (Array.isArray(d.catalogo) ? 1 : 0);
@@ -618,7 +623,7 @@ function planificar() {
 function num(n) { return String(n).replace(".", ","); }
 function vistaPlan() {
   var p = planificar(), hoy = hoyISO(), s = "";
-  if (!datos.ajustes.recordar) s += '<div class="banner info" style="margin:0 0 12px">' + ic("campana", 20) + "<span>Activa el aviso diario para recibir en el teléfono lo que toca cada día.</span>" +
+  if (!datos.ajustes.recordar && !esEscritorio()) s += '<div class="banner info" style="margin:0 0 12px">' + ic("campana", 20) + "<span>Activa el aviso diario para recibir en el teléfono lo que toca cada día.</span>" +
     '<button data-a="activar-aviso">Activar</button></div>';
   if (!p.items.length) return '<div class="vacio"><div class="dib">' + ic("check", 36) + "</div><b>Nada que planificar</b>No hay actividades pendientes en los cursos abiertos.</div>";
   var conFecha = p.items.filter(function (it) { return it.lim; }).length;
@@ -678,12 +683,14 @@ function vistaPlan() {
   return s;
 }
 /* Entrega a Android lo necesario para el aviso diario (funciona con la app cerrada). */
+/* La versión de computadora (tutor-desktop) usa esta misma página con su propio puente. */
+function esEscritorio() { return !!(window.AndroidBridge && AndroidBridge.escritorio); }
 function syncNativo() {
   if (!window.AndroidBridge || !AndroidBridge.setRecordatorio) return;
   try {
     var hm = datos.ajustes.hora.split(":");
     AndroidBridge.setRecordatorio(JSON.stringify({
-      activo: datos.ajustes.recordar, hora: +hm[0], minuto: +hm[1], finde: !!datos.ajustes.findes,
+      activo: datos.ajustes.recordar, hora: +hm[0], minuto: +hm[1], finde: !!datos.ajustes.findes, pc: datos.ajustes.pc,
       items: planificar().items.map(function (it) { return { t: it.t.nombre, a: it.a.nombre, f: it.t.fecha || "", p: it.plan }; })
     }));
   } catch (e) {}
@@ -1164,24 +1171,38 @@ var ACCION = {
     }, null, null, [["guardar", "Guardar", "sec"], ["whatsapp", ic("enviar", 18) + "WhatsApp", "wa"]]);
   },
   ajustes: function () {
+    var pc = datos.ajustes.pc, avisos = esEscritorio() ? [
+      { n: "pcActivo", t: "Recordarme lo pendiente en la computadora", tipo: "marca", v: pc.activo },
+      { n: "pcCada", t: "Cada cuántos minutos", tipo: "number", v: pc.cada, ayuda: "60 = cada hora. Mínimo 15." },
+      { n: "pcDesde", t: "Desde las", tipo: "time", v: pc.desde },
+      { n: "pcHasta", t: "Hasta las", tipo: "time", v: pc.hasta }
+    ] : [
+      { n: "recordar", t: "Aviso diario con lo que toca y lo vencido", tipo: "marca", v: datos.ajustes.recordar },
+      { n: "hora", t: "Hora del aviso diario", tipo: "time", v: datos.ajustes.hora }
+    ];
     formulario("Ajustes", [
       { n: "umbral", t: "Avisarme cada cuántas actividades por alumno", tipo: "number", v: datos.ajustes.umbral },
       { n: "contar", t: "Qué actividades cuentan para el aviso", tipo: "lista", v: datos.ajustes.contar, ops: [["completadas", "Solo las completadas"], ["hechas", "Todas las hechas (aunque falte revisar o entregar)"]] },
       { n: "capacidad", t: "Cuántas actividades puedes hacer por día (para el plan)", tipo: "number", paso: 0.5, v: datos.ajustes.capacidad },
-      { n: "recordar", t: "Aviso diario con lo que toca y lo vencido", tipo: "marca", v: datos.ajustes.recordar },
-      { n: "hora", t: "Hora del aviso diario", tipo: "time", v: datos.ajustes.hora },
+    ].concat(avisos, [
       { n: "findes", t: "Planificar también sábados y domingos", tipo: "marca", v: datos.ajustes.findes },
       { n: "ritmo", t: "Cómo repartir el plan", tipo: "lista", v: datos.ajustes.ritmo, ops: [["repartido", "Repartido hasta el cierre de cada curso"], ["pronto", "Todo lo antes posible"]] },
       { n: "firma", t: "Tu firma en los mensajes de WhatsApp", v: datos.ajustes.firma, p: "Ej. Prof. Pérez" },
       { n: "mensaje", t: "Mensaje para recordar el video o los audios", tipo: "area", filas: 8, v: datos.ajustes.mensajeVideo || mensajeVideoBase(),
         ayuda: "{alumno}, {actividad}, {curso}, {fecha} y {tutor} se cambian solos al enviar." }
-    ], function (v) {
+    ]), function (v) {
+      if (esEscritorio()) {
+        datos.ajustes.pc = { activo: v.pcActivo, cada: Math.max(15, parseInt(v.pcCada, 10) || 60),
+          desde: /^\d\d:\d\d/.test(v.pcDesde) ? v.pcDesde.slice(0, 5) : pc.desde, hasta: /^\d\d:\d\d/.test(v.pcHasta) ? v.pcHasta.slice(0, 5) : pc.hasta };
+        v.recordar = datos.ajustes.recordar; v.hora = datos.ajustes.hora;
+      }
       datos.ajustes.findes = v.findes; datos.ajustes.ritmo = v.ritmo; datos.ajustes.firma = v.firma;
       datos.ajustes.mensajeVideo = v.mensaje === mensajeVideoBase() ? "" : v.mensaje;
       datos.ajustes.capacidad = Math.max(0.5, parseFloat(v.capacidad.replace(",", ".")) || 2);
       datos.ajustes.recordar = v.recordar;
       if (/^\d\d:\d\d/.test(v.hora)) datos.ajustes.hora = v.hora.slice(0, 5);
-      if (v.recordar) {
+      if (esEscritorio()) { if (datos.ajustes.pc.activo) AndroidBridge.pedirPermisoNotificaciones(); }
+      else if (v.recordar) {
         if (window.AndroidBridge && AndroidBridge.pedirPermisoNotificaciones) AndroidBridge.pedirPermisoNotificaciones();
         else toast("El aviso diario solo funciona en la app instalada");
       }
