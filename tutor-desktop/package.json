@@ -1,0 +1,57 @@
+{
+  "name": "mis-tutorias",
+  "productName": "Mis Tutorías",
+  "version": "1.0.0",
+  "description": "Mis Tutorías para la computadora: alumnos, cursos, plan diario y recordatorios cada hora.",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/recordatorio.test.js",
+    "dist": "electron-builder --win nsis portable --publish never"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.ancylostoma.mistutorias",
+    "productName": "Mis Tutorías",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "recordatorio.js",
+      "build/icon.png",
+      "build/bandeja.png",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../tutor-android/app/src/main/assets/www",
+        "to": "www"
+      }
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Mis Tutorías",
+      "artifactName": "Mis-Tutorias-Instalador-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "Mis-Tutorias-Portable-${version}.exe"
+    }
+  }
+}
