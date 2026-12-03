@@ -63,4 +63,17 @@ function resumen(datos, ahora) {
   };
 }
 
-module.exports = { debeAvisar, resumen, ajustesPC, iso };
+/* Aviso de cobros (una vez al día): alumnos a los que toca recordarles el pago. */
+function resumenCobros(datos) {
+  const cobros = (datos && datos.cobros) || [];
+  if (!cobros.length) return null;
+  const lineas = cobros.slice(0, 3).map(c => c.a + ' debe ' + c.debe);
+  if (cobros.length > 3) lineas.push('y ' + (cobros.length - 3) + ' más');
+  return {
+    total: cobros.length,
+    titulo: cobros.length === 1 ? 'Cobro pendiente' : cobros.length + ' cobros pendientes',
+    cuerpo: lineas.join('\n')
+  };
+}
+
+module.exports = { debeAvisar, resumen, resumenCobros, ajustesPC, iso };

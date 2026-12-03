@@ -43,3 +43,11 @@ test('avisa cada hora dentro del horario', () => {
   assert.strictEqual(debeAvisar({ pc: { activo: false } }, jueves, 0), false);
   assert.strictEqual(debeAvisar(null, jueves, 0), true);   // por defecto: activo, cada 60 min, 8 a 21
 });
+
+test('los cobros se resumen aparte', () => {
+  const { resumenCobros } = require('../recordatorio');
+  assert.strictEqual(resumenCobros({ cobros: [] }), null);
+  const r = resumenCobros({ cobros: [{ a: 'Gina Fuentes', debe: '48 USD' }, { a: 'Luis Soto', debe: '28 USD' }] });
+  assert.strictEqual(r.titulo, '2 cobros pendientes');
+  assert.strictEqual(r.cuerpo, 'Gina Fuentes debe 48 USD\nLuis Soto debe 28 USD');
+});
