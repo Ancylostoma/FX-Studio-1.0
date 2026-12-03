@@ -16,6 +16,9 @@ App Android (WebView, sin internet) para llevar el control de alumnos, sus curso
 - **Aviso diario** a la hora que elijas con lo vencido, lo que vence hoy y lo que toca según el plan (Ajustes ⚙).
 - Aviso cuando un alumno llega a 10 actividades (el número se cambia en Ajustes ⚙).
 - **Reporte Word**: genera un `.docx` con cada curso y sus actividades enumeradas.
+- **Registro real**: cada actividad guarda cuándo se hizo y cuándo se completó. La pestaña Plan muestra las hechas esta semana y este mes y tu ritmo real por día; en Ajustes el plan puede usar ese ritmo en vez de un número fijo.
+- **Intentos y calificación** por actividad (Distinguido, Competente, Básico, No aprobado), visibles en el curso y, si se elige, en el reporte Word.
+- **Cobros**: precio por actividad de licenciatura (12 USD) y de maestría (14 USD), editables en Ajustes, con precio especial por alumno o por actividad. Cada actividad fija su precio al volverse cobrable. Por alumno: total, pagos registrados, saldo y estado de cuenta por WhatsApp o en el reporte Word. Pestaña **Cobros** con lo que falta por cobrar.
 - **Copia automática** (Ajustes ⚙): se elige una vez un archivo, por ejemplo en Google Drive, y la app lo reescribe sola cada vez que cambia algo.
 - Respaldo manual: Ajustes ⚙ → Guardar / Restaurar respaldo. Antes de restaurar, la app compara el respaldo con los datos actuales y avisa si es más antiguo; **Deshacer restauración** recupera lo que había.
 

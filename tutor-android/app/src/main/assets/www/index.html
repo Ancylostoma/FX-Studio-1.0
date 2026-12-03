@@ -85,6 +85,26 @@ main{padding:0 14px 110px;max-width:720px;margin:0 auto}
 .comparar{width:100%;border-collapse:collapse;margin:0 0 14px;font-size:14.5px}
 .comparar th,.comparar td{padding:7px 6px;border-bottom:1px solid var(--linea);text-align:right}
 .comparar th:first-child,.comparar td:first-child{text-align:left;color:var(--suave)}
+.saldo-debe{background:var(--ambar-f);color:var(--ambar)}
+.saldo-ok{background:var(--verde-f);color:var(--verde)}
+.cobros-cab{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:13px 14px 4px;flex-wrap:wrap}
+.cobros-cab b{font-size:16px}
+.cobros-cab small{color:var(--suave);font-size:13px}
+.cobros-cifras,.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:6px 12px 2px}
+.stats{padding:12px;margin:12px 0 4px}
+.cobros-cifras div,.stats div{background:var(--gris-f);border-radius:12px;padding:9px 4px;text-align:center}
+.cobros-cifras b,.stats b{display:block;font-size:16px;color:var(--azul)}
+.cobros-cifras span,.stats span{font-size:11px;color:var(--suave);display:block;line-height:1.2}
+.cobros-cifras .debe{background:var(--ambar-f)} .cobros-cifras .debe b{color:var(--ambar)}
+.cobros-cifras .ok b{color:var(--verde)}
+.pagos{padding:6px 14px 0}
+.pago{display:flex;width:100%;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--linea);font-size:14px;text-align:left}
+.pago span{color:var(--suave);overflow-wrap:anywhere}
+.fecha.calif-distinguido{background:var(--verde-f);color:var(--verde)}
+.fecha.calif-competente{background:#E0ECFB;color:var(--azul2)}
+.fecha.calif-basico{background:var(--ambar-f);color:var(--ambar)}
+.fecha.calif-no_aprobado{background:var(--rojo-f);color:var(--rojo)}
+.pestanas button{font-size:13.5px}
 .btn.ancho{width:100%;margin-top:8px}
 .acciones .btn{flex:1}
 h3.seccion{font-size:12.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--suave);margin:22px 6px 9px;display:flex;align-items:center;gap:8px;font-weight:700}
@@ -221,6 +241,10 @@ function normalizar(d) {
   if (!(d.ajustes.capacidad > 0)) d.ajustes.capacidad = 2;
   d.ajustes.recordar = !!d.ajustes.recordar;
   d.ajustes.findes = !!d.ajustes.findes;
+  if (!(d.ajustes.precioLic >= 0)) d.ajustes.precioLic = 12;
+  if (!(d.ajustes.precioMaestria >= 0)) d.ajustes.precioMaestria = 14;
+  if (d.ajustes.cobrarAl !== "hecha") d.ajustes.cobrarAl = "completada";
+  d.ajustes.capacidadAuto = !!d.ajustes.capacidadAuto;
   if (d.ajustes.ritmo !== "pronto") d.ajustes.ritmo = "repartido";
   var pc = d.ajustes.pc || {};
   d.ajustes.pc = { activo: pc.activo !== false, cada: Math.max(15, parseInt(pc.cada, 10) || 60),
@@ -237,6 +261,11 @@ function normalizar(d) {
   d.alumnos.forEach(function (a) {
     a.id = a.id || uid(); a.nombre = String(a.nombre || "Sin nombre"); a.avisado = a.avisado || 0;
     a.telefono = String(a.telefono || "").replace(/\D/g, ""); a.fin = fechaValida(a.fin);
+    if (a.programa !== "maestria") a.programa = "lic";
+    a.precioEspecial = typeof a.precioEspecial === "number" && a.precioEspecial >= 0 ? a.precioEspecial : null;
+    a.pagos = (Array.isArray(a.pagos) ? a.pagos : []).filter(function (p) { return p && p.monto > 0; }).map(function (p) {
+      return { id: p.id || uid(), fecha: fechaValida(p.fecha) || hoyISO(), monto: +p.monto, nota: String(p.nota || "") };
+    });
     a.cursos = Array.isArray(a.cursos) ? a.cursos : [];
     a.cursos.forEach(function (c) {
       c.id = c.id || uid(); c.nombre = String(c.nombre || "Curso");
@@ -248,6 +277,11 @@ function normalizar(d) {
         // Un estado que esta versión no tiene (por ejemplo, de un respaldo de otra versión) pasa a "falta algo por revisar".
         if (!ESTADO_NOMBRE[t.estado]) t.estado = t.estado ? "revisar" : "pendiente";
         t.nota = String(t.nota || ""); t.fecha = fechaValida(t.fecha);
+        t.hecha = fechaValida(t.hecha); t.completadaEl = fechaValida(t.completadaEl);
+        t.intento = Math.max(1, parseInt(t.intento, 10) || 1);
+        if (["distinguido", "competente", "basico", "no_aprobado"].indexOf(t.calif) < 0) t.calif = "";
+        t.precio = typeof t.precio === "number" && t.precio >= 0 ? t.precio : null;
+        t.precioFijo = typeof t.precioFijo === "number" && t.precioFijo >= 0 ? t.precioFijo : null;
       });
     });
   });
@@ -381,8 +415,9 @@ function vistaInicio() {
   s += '<div class="pestanas"><button data-a="pestana" data-p="alumnos" class="' + (pestana === "alumnos" ? "on" : "") + '">Alumnos</button>' +
     '<button data-a="pestana" data-p="pendientes" class="' + (pestana === "pendientes" ? "on" : "") + '">Pendientes' +
     (pen.length ? ' <span class="globo num">' + pen.length + "</span>" : "") + "</button>" +
-    '<button data-a="pestana" data-p="plan" class="' + (pestana === "plan" ? "on" : "") + '">Plan' + (plan.estado !== "bien" ? ' <span class="punto p-' + plan.estado + '"></span>' : "") + "</button></div>";
-  s += pestana === "pendientes" ? listaPendientes(pen) : pestana === "plan" ? vistaPlan() : listaAlumnos();
+    '<button data-a="pestana" data-p="plan" class="' + (pestana === "plan" ? "on" : "") + '">Plan' + (plan.estado !== "bien" ? ' <span class="punto p-' + plan.estado + '"></span>' : "") + "</button>" +
+    '<button data-a="pestana" data-p="cobros" class="' + (pestana === "cobros" ? "on" : "") + '">Cobros</button></div>';
+  s += pestana === "pendientes" ? listaPendientes(pen) : pestana === "plan" ? vistaPlan() : pestana === "cobros" ? vistaCobros() : listaAlumnos();
   return s + "</main>" + (pestana === "alumnos" ? '<button class="fab" data-a="nuevo-alumno">' + ic("mas", 20) + "Alumno</button>" : "");
 }
 function avisoRespaldo() {
@@ -409,7 +444,7 @@ function listaAlumnos() {
     s += '<button class="tarjeta alumno" data-a="abrir" data-al="' + a.id + '">' + avatar(a.nombre) + '<span class="info"><h2>' + h(a.nombre) +
       (c.paraAviso >= datos.ajustes.umbral ? ' <span class="campana num">' + ic("campana", 12) + c.paraAviso + "</span>" : "") + "</h2>" +
       '<div class="linea">' + plural(c.abierto, "curso abierto", "cursos abiertos") + " · " + plural(c.completado, "completado", "completados") +
-      (c.por_hacer ? " · " + c.por_hacer + " por hacer" : "") + "</div>" + chipsEstados(c, true) + "</span>" +
+      (c.por_hacer ? " · " + c.por_hacer + " por hacer" : "") + "</div>" + chipsConSaldo(chipsEstados(c, true), chipSaldo(cuentaCobros(a))) + "</span>" +
       anillo(c.estados.completada, c.total) + "</button>";
   });
   return s;
@@ -477,7 +512,7 @@ function vistaAlumno(a) {
   if (c.paraAviso >= datos.ajustes.umbral) s += '<div class="banner">' + ic("campana", 20) + "<span>Llevas " + textoAviso(c.paraAviso) + " con este alumno.</span></div>";
   s += chipsEstados(c, false).replace('class="chips"', 'class="chips" style="margin-top:12px"');
   s += '<div class="acciones"><button class="btn" data-a="nuevo-curso" data-al="' + a.id + '">' + ic("mas", 18) + "Curso</button>" +
-    '<button class="btn sec" data-a="reporte" data-al="' + a.id + '">' + ic("doc", 18) + "Reporte Word</button></div>";
+    '<button class="btn sec" data-a="reporte" data-al="' + a.id + '">' + ic("doc", 18) + "Reporte Word</button></div>" + tarjetaCobros(a);
   if (!a.cursos.length) s += '<div class="vacio"><div class="dib">' + ic("libro", 36) + "</div><b>Sin cursos todavía</b>Agrega el primero con el botón + Curso.</div>";
   TIPOS_CURSO.forEach(function (tp) {
     var cs = a.cursos.filter(function (x) { return x.tipo === tp[0]; });
@@ -501,7 +536,7 @@ function tarjetaCurso(a, cu) {
   cu.actividades.forEach(function (t, i) {
     var it = ids + ' data-ac="' + t.id + '"';
     s += '<div class="act' + (t.estado === "completada" ? " ok" : "") + '" id="a-' + t.id + '"><span class="n num">' + (t.estado === "completada" ? ic("check", 13) : i + 1) + '</span><div class="medio">' +
-      '<button class="nombre" data-a="editar-act"' + it + ">" + h(t.nombre) + "</button>" + (t.nota ? '<div class="nota">' + h(t.nota) + "</div>" : "") + '<div class="fila-p">' + pildora(t, it) + (t.estado === "completada" ? "" : chipFecha(t.fecha, true) + chipPlan(planActual[t.id])) + botonWA(t, it) + "</div></div>" +
+      '<button class="nombre" data-a="editar-act"' + it + ">" + h(t.nombre) + "</button>" + (t.nota ? '<div class="nota">' + h(t.nota) + "</div>" : "") + '<div class="fila-p">' + pildora(t, it) + (t.estado === "completada" ? "" : chipFecha(t.fecha, true) + chipPlan(planActual[t.id])) + chipsRegistro(t) + botonWA(t, it) + "</div></div>" +
       '<button class="cuadro" style="background:none" data-a="editar-act"' + it + ' aria-label="Editar actividad">' + ic("lapiz", 16) + "</button></div>";
   });
   var cat = delCatalogo(cu.nombre);
@@ -554,7 +589,7 @@ function habiles(desde, hasta) { var r = []; for (var s = desde; s <= hasta; s =
  *  - "pronto": todo lo antes posible, empezando por lo que vence antes.
  */
 function planificar() {
-  var hoy = hoyISO(), inicio = proximoHabil(hoy), cap = datos.ajustes.capacidad, items = [], orden = 0;
+  var hoy = hoyISO(), inicio = proximoHabil(hoy), cap = capacidadPlan(), items = [], orden = 0;
   /* Metas parejas hasta "fin", dejando 2 días hábiles de margen por si algo se atrasa. */
   function repartir(lista, fin) {
     var dias = habiles(inicio, fin);
@@ -644,8 +679,11 @@ function vistaPlan() {
   if (!datos.ajustes.findes) texto += " Sin contar sábados ni domingos.";
   s += '<div class="veredicto v-' + p.estado + '"><div class="vt">' + ic(p.estado === "bien" ? "check" : "reloj", 22) + titulo + "</div><p>" + texto + "</p>" +
     '<div class="vn"><div><b class="num">' + p.hoy + "</b><span>" + p.textoHoy + "</span></div><div><b class=\"num\">" + num(p.necesario || 0) + "</b><span>por día necesitas</span></div>" +
-    '<div><b class="num">' + num(p.cap) + '</b><span>por día haces</span></div></div></div>';
+    '<div><b class="num">' + num(p.cap) + '</b><span>' + (datos.ajustes.capacidadAuto && ritmoReal() ? "por día (tu ritmo real)" : "por día haces") + '</span></div></div></div>';
 
+  var est = estadisticas();
+  s += '<div class="tarjeta stats"><div><b class="num">' + est.semana + "</b><span>hechas esta semana</span></div><div><b class=\"num\">" + est.mes + "</b><span>hechas este mes</span></div>" +
+    '<div><b class="num">' + (est.ritmo ? num(Math.round(est.ritmo.porDia * 10) / 10) : "–") + "</b><span>" + (est.ritmo ? "por día (tu ritmo real)" : "ritmo real: faltan datos") + "</span></div></div>";
   var ritmos = "";
   function textoRitmo(fin, faltan) {
     var cerrado = fin < hoy, d = cerrado ? diasEntre(fin, hoy) : habiles(p.inicio, fin).length;
@@ -989,6 +1027,150 @@ function confirmarRestaurar(nuevo) {
   } };
 }
 function hayDeshacer() { try { return !!localStorage.getItem(CLAVE + "-antes"); } catch (e) { return false; } }
+/* ============ Registro: fechas reales, ritmo, calificaciones y cobros ============ */
+var CALIFICACIONES = [["", "Sin calificar"], ["distinguido", "Distinguido"], ["competente", "Competente"], ["basico", "Básico"], ["no_aprobado", "No aprobado"]];
+var CALIF_NOMBRE = {};
+CALIFICACIONES.forEach(function (c) { CALIF_NOMBRE[c[0]] = c[1]; });
+var PROGRAMAS = [["lic", "Licenciatura"], ["maestria", "Maestría"]];
+
+/*
+ * Único lugar donde cambia el estado de una actividad: guarda cuándo se hizo (salió de "falta por hacer"),
+ * cuándo se completó, y fija su precio en el momento en que se vuelve cobrable (si luego subes la
+ * tarifa, lo ya hecho no cambia).
+ */
+function cambiarEstado(a, t, nuevo) {
+  var hoy = hoyISO(), antes = t.estado, eraCobrable = cobrable(t);
+  if (nuevo === antes) return;
+  if (nuevo === "pendiente") t.hecha = "";
+  else if (antes === "pendiente" && !t.hecha) t.hecha = hoy;
+  t.completadaEl = nuevo === "completada" ? (antes === "completada" ? t.completadaEl : hoy) : "";
+  t.estado = nuevo;
+  if (cobrable(t) && !eraCobrable && t.precio == null) t.precio = precioDe(a);
+  if (!cobrable(t)) t.precio = null;
+}
+
+/* ---- Ritmo real: actividades hechas por día hábil en los últimos 10 días hábiles ---- */
+function diasHabilesHasta(hoy, n) {
+  var r = [], s = hoy;
+  while (r.length < n) { if (esHabil(s)) r.push(s); s = sumarDias(s, -1); }
+  return r;
+}
+function ritmoReal() {
+  var hoy = hoyISO(), fechas = [];
+  datos.alumnos.forEach(function (a) { a.cursos.forEach(function (c) { c.actividades.forEach(function (t) { if (t.hecha) fechas.push(t.hecha); }); }); });
+  if (!fechas.length) return null;
+  var primera = fechas.reduce(function (m, f) { return f < m ? f : m; });
+  var ventana = Math.min(10, habiles(primera, hoy).length);
+  if (ventana < 3) return null;
+  var dias = diasHabilesHasta(hoy, ventana), desde = dias[dias.length - 1];
+  var n = fechas.filter(function (f) { return f >= desde && f <= hoy; }).length;
+  if (n < 3) return null;
+  return { porDia: n / ventana, dias: ventana, hechas: n };
+}
+function inicioSemana(hoy) { var d = aFecha(hoy).getDay(); return sumarDias(hoy, d === 0 ? -6 : 1 - d); }
+function estadisticas() {
+  var hoy = hoyISO(), lunes = inicioSemana(hoy), mes = hoy.slice(0, 7), r = { semana: 0, mes: 0 };
+  datos.alumnos.forEach(function (a) { a.cursos.forEach(function (c) { c.actividades.forEach(function (t) {
+    if (!t.hecha) return;
+    if (t.hecha >= lunes) r.semana++;
+    if (t.hecha.slice(0, 7) === mes) r.mes++;
+  }); }); });
+  r.ritmo = ritmoReal();
+  return r;
+}
+/* Capacidad diaria que usa el plan: la de Ajustes, o el ritmo real si así se eligió y ya hay datos. */
+function capacidadPlan() {
+  var r = datos.ajustes.capacidadAuto && ritmoReal();
+  return r ? Math.max(0.5, Math.round(r.porDia * 2) / 2) : datos.ajustes.capacidad;
+}
+
+/* ---- Cobros ---- */
+function usd(n) {
+  var r = Math.round(n * 100) / 100;
+  return (r % 1 ? r.toFixed(2).replace(".", ",") : String(r)) + " USD";
+}
+function precioDe(a) {
+  if (a.precioEspecial != null) return a.precioEspecial;
+  return a.programa === "maestria" ? datos.ajustes.precioMaestria : datos.ajustes.precioLic;
+}
+function cobrable(t) { return datos.ajustes.cobrarAl === "hecha" ? t.estado !== "pendiente" : t.estado === "completada"; }
+function importe(a, t) { return t.precioFijo != null ? t.precioFijo : t.precio != null ? t.precio : precioDe(a); }
+function fechaCobro(t) { return datos.ajustes.cobrarAl === "hecha" ? t.hecha : t.completadaEl; }
+function cuentaCobros(a) {
+  var r = { actividades: 0, generado: 0, pagado: 0, mesGenerado: 0, mesPagado: 0, precios: {} }, mes = hoyISO().slice(0, 7);
+  a.cursos.forEach(function (c) { c.actividades.forEach(function (t) {
+    if (!cobrable(t)) return;
+    var p = importe(a, t);
+    if (!(p > 0)) return;   // las de precio 0 no se cobran
+    r.actividades++; r.generado += p; r.precios[p] = 1;
+    if ((fechaCobro(t) || "").slice(0, 7) === mes) r.mesGenerado += p;
+  }); });
+  a.pagos.forEach(function (p) { r.pagado += p.monto; if (p.fecha.slice(0, 7) === mes) r.mesPagado += p.monto; });
+  r.pendiente = Math.round((r.generado - r.pagado) * 100) / 100;
+  var ps = Object.keys(r.precios);
+  r.detalle = r.actividades + (ps.length === 1 ? " × " + usd(+ps[0]) : "");   // "3 × 12 USD", o solo "3" si hubo precios distintos
+  return r;
+}
+function chipSaldo(k) {
+  if (!k.generado && !k.pagado) return "";
+  return k.pendiente > 0 ? '<span class="chip saldo-debe">Debe ' + usd(k.pendiente) + "</span>"
+    : k.pendiente < 0 ? '<span class="chip saldo-ok">A favor ' + usd(-k.pendiente) + "</span>" : '<span class="chip saldo-ok">Al día</span>';
+}
+function tarjetaCobros(a) {
+  var k = cuentaCobros(a), ids = ' data-al="' + a.id + '"';
+  var s = '<div class="tarjeta cobros" id="cobros"><div class="cobros-cab"><b>Cobros</b><small>' + (a.programa === "maestria" ? "Maestría" : "Licenciatura") + " · " + usd(precioDe(a)) + " por actividad" +
+    (a.precioEspecial != null ? " (precio especial)" : "") + "</small></div>" +
+    '<div class="cobros-cifras"><div><b class="num">' + usd(k.generado) + "</b><span>" + plural(k.actividades, "actividad", "actividades") + "</span></div>" +
+    '<div><b class="num">' + usd(k.pagado) + "</b><span>pagado</span></div>" +
+    '<div class="' + (k.pendiente > 0 ? "debe" : "ok") + '"><b class="num">' + usd(Math.abs(k.pendiente)) + "</b><span>" + (k.pendiente < 0 ? "a favor" : "por cobrar") + "</span></div></div>";
+  if (a.pagos.length) {
+    s += '<div class="pagos">' + a.pagos.slice().sort(function (x, y) { return x.fecha < y.fecha ? 1 : -1; }).map(function (p) {
+      return '<button class="pago" data-a="editar-pago"' + ids + ' data-pg="' + p.id + '"><span>' + fechaCorta(p.fecha) + (p.nota ? " · " + h(p.nota) : "") + '</span><b class="num">' + usd(p.monto) + "</b></button>";
+    }).join("") + "</div>";
+  }
+  s += '<div class="acciones" style="margin:10px 12px 12px"><button class="btn sec" data-a="nuevo-pago"' + ids + ">" + ic("mas", 18) + "Registrar pago</button>" +
+    '<button class="btn wa" data-a="wa-cuenta"' + ids + ">" + ic("enviar", 18) + "Estado de cuenta</button></div></div>";
+  return s;
+}
+function vistaCobros() {
+  var tot = { pendiente: 0, mesGenerado: 0, mesPagado: 0 }, filas = [];
+  datos.alumnos.forEach(function (a) {
+    var k = cuentaCobros(a);
+    tot.pendiente += Math.max(k.pendiente, 0); tot.mesGenerado += k.mesGenerado; tot.mesPagado += k.mesPagado;
+    if (k.generado || k.pagado) filas.push({ a: a, k: k });
+  });
+  var mes = new Date().toLocaleDateString("es", { month: "long" });
+  var s = '<div class="cifras" style="margin:0 0 14px;grid-template-columns:repeat(3,1fr)">' + cifra(usd(tot.pendiente), "Por cobrar") +
+    cifra(usd(tot.mesGenerado), "Generado en " + mes) + cifra(usd(tot.mesPagado), "Cobrado en " + mes) + "</div>";
+  if (!filas.length) return s + '<div class="vacio"><div class="dib">' + ic("check", 36) + "</div><b>Sin cobros todavía</b>Cuando completes actividades, aquí verás lo que te debe cada alumno.<br>Precio: " +
+    usd(datos.ajustes.precioLic) + " por actividad (" + usd(datos.ajustes.precioMaestria) + " en maestría). Se cambia en Ajustes.</div>";
+  filas.sort(function (x, y) { return y.k.pendiente - x.k.pendiente; });
+  s += '<div class="tarjeta">';
+  filas.forEach(function (f) {
+    s += '<button class="pend ritmo" data-a="ir-cobros" data-al="' + f.a.id + '">' + avatar(f.a.nombre, "p") + '<span class="medio"><b>' + h(f.a.nombre) + "</b><small>" +
+      plural(f.k.actividades, "actividad", "actividades") + " · " + usd(f.k.generado) + " · pagado " + usd(f.k.pagado) + "</small></span>" + chipSaldo(f.k) + "</button>";
+  });
+  return s + "</div>";
+}
+function mensajeCuenta(a) {
+  var k = cuentaCobros(a);
+  return "Estimado/a " + a.nombre + ":\n\nReciba un cordial saludo. Le comparto el estado de cuenta de sus actividades:\n\n" +
+    "• Actividades: " + k.detalle + "\n• Total: " + usd(k.generado) + "\n• Pagado: " + usd(k.pagado) +
+    (k.pendiente < 0 ? "\n• Saldo a favor: " + usd(-k.pendiente) : "\n• Saldo pendiente: " + usd(k.pendiente)) +
+    (k.pendiente > 0 ? "\n\nQuedo atento/a a su pago. Muchas gracias." : "\n\nMuchas gracias.") + "\n\nAtentamente,\n" + (datos.ajustes.firma || "Su tutor");
+}
+function chipsConSaldo(chips, saldo) {
+  if (!saldo) return chips;
+  return chips ? chips.replace('<div class="chips">', '<div class="chips">' + saldo) : '<div class="chips">' + saldo + "</div>";
+}
+function chipsRegistro(t) {
+  var s = "";
+  if (t.intento > 1) s += '<span class="fecha pronto">Intento ' + t.intento + "</span>";
+  if (t.calif) s += '<span class="fecha calif-' + t.calif + '">' + CALIF_NOMBRE[t.calif] + "</span>";
+  if (t.estado === "completada" && t.completadaEl) s += '<span class="fecha">' + ic("check", 12) + fechaCorta(t.completadaEl) + "</span>";
+  return s;
+}
+function numero(x) { var n = parseFloat(String(x).replace(",", ".")); return isFinite(n) ? n : null; }
 /* ============ Ventanas ============ */
 var alCerrar = null;
 function modal(html, sinFoco) {
@@ -1017,7 +1199,7 @@ function formulario(titulo, campos, alGuardar, borrar, alBorrar, textoGuardar) {
     if (c.tipo === "marca") s += '<label class="marca"><input type="checkbox" name="' + c.n + '"' + (c.v ? " checked" : "") + "><span>" + h(c.t) + "</span></label>";
     else if (c.tipo === "lista") s += '<label class="campo"><span>' + h(c.t) + '</span><select name="' + c.n + '">' + opciones(c.ops, c.v) + "</select></label>";
     else if (c.tipo === "area") s += '<label class="campo"><span>' + h(c.t) + '</span><textarea name="' + c.n + '" rows="' + (c.filas || 4) + '" placeholder="' + h(c.p || "") + '">' + h(c.v || "") + "</textarea></label>";
-    else s += '<label class="campo"><span>' + h(c.t) + '</span><input type="' + (c.tipo || "text") + '" name="' + c.n + '"' + (c.sug ? ' list="sug-' + c.n + '"' : "") + ' value="' + h(c.v == null ? "" : c.v) + '" placeholder="' + h(c.p || "") + '" autocomplete="off"' + (c.tipo === "number" ?  ' min="' + (c.paso || 1) + '" step="' + (c.paso || 1) + '" inputmode="decimal"' : "") + ">" +
+    else s += '<label class="campo"><span>' + h(c.t) + '</span><input type="' + (c.tipo || "text") + '" name="' + c.n + '"' + (c.sug ? ' list="sug-' + c.n + '"' : "") + ' value="' + h(c.v == null ? "" : c.v) + '" placeholder="' + h(c.p || "") + '" autocomplete="off"' + (c.tipo === "number" ?  ' min="' + (c.min != null ? c.min : c.paso || 1) + '" step="' + (c.paso || 1) + '" inputmode="decimal"' : "") + ">" +
       (c.sug ? '<datalist id="sug-' + c.n + '">' + c.sug.map(function (x) { return '<option value="' + h(x) + '">'; }).join("") + "</datalist>" : "") + "</label>";
     if (c.ayuda) s += '<p class="linea" style="margin:-6px 2px 12px">' + h(c.ayuda) + "</p>";
   });
@@ -1031,6 +1213,9 @@ function formulario(titulo, campos, alGuardar, borrar, alBorrar, textoGuardar) {
 function confirmar(texto, alAceptar) {
   modal("<h2>¿Seguro?</h2><p>" + h(texto) + '</p><div class="pie"><button class="btn sec" data-a="cerrar">Cancelar</button><button class="btn rojo" data-a="confirmar">Sí, borrar</button></div>');
   alCerrar = { confirmar: alAceptar };
+}
+function opsPrograma() {
+  return [["lic", "Licenciatura (" + usd(datos.ajustes.precioLic) + " por actividad)"], ["maestria", "Maestría (" + usd(datos.ajustes.precioMaestria) + " por actividad)"]];
 }
 /* Fecha límite a partir de "días para terminar" (si se escribió) o de la fecha elegida (alumno o curso). */
 function finDelCurso(v) {
@@ -1068,7 +1253,7 @@ var ACCION = {
     }).join(""), true);
   },
   "poner-estado": function (d) {
-    var x = actividad(d); x.t.estado = d.e; listo(); revisarAviso(x.a);
+    var x = actividad(d); cambiarEstado(x.a, x.t, d.e); listo(); revisarAviso(x.a);
   },
 
   "nuevo-alumno": function () {
@@ -1076,9 +1261,10 @@ var ACCION = {
       { n: "dias", t: "Días que tiene para terminar todos sus cursos", tipo: "number", p: "Ej. 80",
         ayuda: "Por ejemplo, todo Enfermería en 80 días. La app reparte las actividades de todos sus cursos en días hábiles hasta esa fecha." },
       { n: "fin", t: "…o la fecha en que debe terminar", tipo: "date" },
-      { n: "tel", t: "WhatsApp del alumno (opcional, con código de país)", tipo: "tel", p: "Ej. 1 555 123 4567" }], function (v) {
+      { n: "tel", t: "WhatsApp del alumno (opcional, con código de país)", tipo: "tel", p: "Ej. 1 555 123 4567" },
+      { n: "programa", t: "Programa (para el precio)", tipo: "lista", v: "lic", ops: opsPrograma() }], function (v) {
       if (!v.nombre) return toast("Escribe el nombre");
-      var a = { id: uid(), nombre: v.nombre, telefono: v.tel.replace(/\D/g, ""), fin: finDelCurso(v), avisado: 0, cursos: [] };
+      var a = { id: uid(), nombre: v.nombre, telefono: v.tel.replace(/\D/g, ""), fin: finDelCurso(v), programa: v.programa, precioEspecial: null, pagos: [], avisado: 0, cursos: [] };
       datos.alumnos.push(a); guardar(); window.cerrarModal(); location.hash = "#/alumno/" + a.id;
     });
   },
@@ -1087,8 +1273,12 @@ var ACCION = {
     formulario("Editar alumno", [{ n: "nombre", t: "Nombre del alumno", v: a.nombre },
       { n: "dias", t: "Días que le quedan para terminar todos sus cursos (desde hoy)", tipo: "number", p: a.fin ? "Ahora: " + Math.max(diasEntre(hoyISO(), a.fin), 0) : "Ej. 80" },
       { n: "fin", t: "…o la fecha en que debe terminar", tipo: "date", v: a.fin },
-      { n: "tel", t: "WhatsApp del alumno (con código de país)", tipo: "tel", v: a.telefono, p: "Ej. 1 555 123 4567" }], function (v) {
-      a.telefono = v.tel.replace(/\D/g, "");
+      { n: "tel", t: "WhatsApp del alumno (con código de país)", tipo: "tel", v: a.telefono, p: "Ej. 1 555 123 4567" },
+      { n: "programa", t: "Programa (para el precio)", tipo: "lista", v: a.programa, ops: opsPrograma() },
+      { n: "especial", t: "Precio especial por actividad (opcional, USD)", tipo: "number", paso: 0.01, min: 0, v: a.precioEspecial != null ? a.precioEspecial : "",
+        ayuda: "Solo si a este alumno le cobras distinto. Lo ya cobrado no cambia." }], function (v) {
+      a.telefono = v.tel.replace(/\D/g, ""); a.programa = v.programa;
+      var pe = v.especial === "" ? null : numero(v.especial); a.precioEspecial = pe != null && pe >= 0 ? pe : null;
       a.fin = finDelCurso(v);
       if (!v.nombre) return toast("Escribe el nombre");
       // Las actividades que llevan el nombre del alumno (ej. "Sentinel: Ana Ruiz SC_CarePlan") se actualizan también.
@@ -1156,11 +1346,17 @@ var ACCION = {
       { n: "nombre", t: "Nombre de la actividad", v: t.nombre },
       { n: "estado", t: "Estado", tipo: "lista", ops: ESTADOS, v: t.estado },
       { n: "fecha", t: "Fecha de entrega (opcional)", tipo: "date", v: t.fecha },
+      { n: "intento", t: "Intento (1 = primera entrega; súbelo en cada reenvío)", tipo: "number", v: t.intento },
+      { n: "calif", t: "Calificación", tipo: "lista", ops: CALIFICACIONES, v: t.calif },
+      { n: "precio", t: "Precio de esta actividad (USD)", tipo: "number", paso: 0.01, min: 0, v: t.precioFijo != null ? t.precioFijo : "",
+        p: "Normal: " + usd(precioDe(a)), ayuda: "Déjalo vacío para usar el precio normal del alumno; 0 si no se cobra." },
       { n: "nota", t: "Nota (opcional): qué falta", tipo: "area", filas: 2, v: t.nota },
       { n: "pos", t: "Posición en la lista (1 a " + c.actividades.length + ")", tipo: "number", v: c.actividades.indexOf(t) + 1 }
     ], function (v) {
       if (!v.nombre) return toast("Escribe el nombre");
-      t.nombre = v.nombre; t.estado = v.estado; t.nota = v.nota; t.fecha = fechaValida(v.fecha);
+      t.nombre = v.nombre; cambiarEstado(a, t, v.estado); t.nota = v.nota; t.fecha = fechaValida(v.fecha);
+      t.intento = Math.max(1, parseInt(v.intento, 10) || 1); t.calif = v.calif;
+      var pf = v.precio === "" ? null : numero(v.precio); t.precioFijo = pf != null && pf >= 0 ? pf : null;
       var p = Math.min(Math.max(parseInt(v.pos, 10) || 1, 1), c.actividades.length) - 1;
       c.actividades.splice(c.actividades.indexOf(t), 1); c.actividades.splice(p, 0, t);
       listo(); revisarAviso(a);
@@ -1221,6 +1417,51 @@ var ACCION = {
     var conf = alCerrar.confirmar;
     alCerrar.confirmar = function () { conf(); try { localStorage.removeItem(CLAVE + "-antes"); } catch (e) {} };
   },
+  "ir-cobros": function (d) {
+    location.hash = "#/alumno/" + d.al;
+    setTimeout(function () { var e = document.getElementById("cobros"); if (e) e.scrollIntoView({ block: "start" }); }, 60);
+  },
+  "nuevo-pago": function (d) {
+    var a = alumno(d.al), k = cuentaCobros(a);
+    formulario("Pago de " + a.nombre, [
+      { n: "monto", t: "Monto (USD)", tipo: "number", paso: 0.01, v: k.pendiente > 0 ? k.pendiente : "" },
+      { n: "fecha", t: "Fecha", tipo: "date", v: hoyISO() },
+      { n: "nota", t: "Nota (opcional)", p: "Ej. Zelle, efectivo, adelanto…" }
+    ], function (v) {
+      var m = numero(v.monto);
+      if (!(m > 0)) return toast("Escribe el monto");
+      a.pagos.push({ id: uid(), fecha: fechaValida(v.fecha) || hoyISO(), monto: m, nota: v.nota });
+      listo(); toast("Pago registrado: " + usd(m));
+    });
+  },
+  "editar-pago": function (d) {
+    var a = alumno(d.al), pg = a.pagos.filter(function (p) { return p.id === d.pg; })[0];
+    formulario("Editar pago", [
+      { n: "monto", t: "Monto (USD)", tipo: "number", paso: 0.01, v: pg.monto },
+      { n: "fecha", t: "Fecha", tipo: "date", v: pg.fecha },
+      { n: "nota", t: "Nota (opcional)", v: pg.nota }
+    ], function (v) {
+      var m = numero(v.monto);
+      if (!(m > 0)) return toast("Escribe el monto");
+      pg.monto = m; pg.fecha = fechaValida(v.fecha) || pg.fecha; pg.nota = v.nota; listo();
+    }, "Borrar", function () {
+      confirmar("Se borrará el pago de " + usd(pg.monto) + " del " + fechaCorta(pg.fecha) + ".", function () {
+        a.pagos = a.pagos.filter(function (p) { return p !== pg; }); guardar(); pintar();
+      });
+    });
+  },
+  "wa-cuenta": function (d) {
+    var a = alumno(d.al);
+    formulario("Estado de cuenta para " + a.nombre, [
+      { n: "tel", t: "WhatsApp del alumno (con código de país)", tipo: "tel", v: a.telefono, p: "Ej. 1 555 123 4567" },
+      { n: "msg", t: "Mensaje (puedes cambiarlo antes de enviar)", tipo: "area", filas: 11, v: mensajeCuenta(a) }
+    ], function (v) {
+      var tel = v.tel.replace(/\D/g, "");
+      if (tel) a.telefono = tel;
+      listo();
+      abrirEnlace("https://wa.me/" + tel + "?text=" + encodeURIComponent(v.msg));
+    }, null, null, [["wa", ic("enviar", 18) + "Abrir WhatsApp", "wa"]]);
+  },
   "activar-aviso": function () {
     datos.ajustes.recordar = true;
     if (window.AndroidBridge && AndroidBridge.pedirPermisoNotificaciones) AndroidBridge.pedirPermisoNotificaciones();
@@ -1247,7 +1488,9 @@ var ACCION = {
     formulario("Reporte en Word", [
       { n: "cuales", t: "Cursos a incluir", tipo: "lista", v: "todos", ops: [["todos", "Todos los cursos"], ["completado", "Solo completados"], ["abierto", "Solo abiertos"], ["por_hacer", "Solo por hacer"]] },
       { n: "estados", t: "Mostrar el estado de cada actividad", tipo: "marca", v: false },
-      { n: "resumen", t: "Incluir resumen con totales", tipo: "marca", v: true }
+      { n: "resumen", t: "Incluir resumen con totales", tipo: "marca", v: true },
+      { n: "calif", t: "Incluir intento, calificación y fecha de completado", tipo: "marca", v: false },
+      { n: "cuenta", t: "Incluir estado de cuenta (cobros y pagos)", tipo: "marca", v: false }
     ], function (v) {
       var cs = a.cursos.filter(function (c) { return v.cuales === "todos" || c.tipo === v.cuales; });
       if (!cs.length) return toast("No hay cursos de ese tipo");
@@ -1271,6 +1514,11 @@ var ACCION = {
       { n: "umbral", t: "Avisarme cada cuántas actividades por alumno", tipo: "number", v: datos.ajustes.umbral },
       { n: "contar", t: "Qué actividades cuentan para el aviso", tipo: "lista", v: datos.ajustes.contar, ops: [["completadas", "Solo las completadas"], ["hechas", "Todas las hechas (aunque falte revisar o entregar)"]] },
       { n: "capacidad", t: "Cuántas actividades puedes hacer por día (para el plan)", tipo: "number", paso: 0.5, v: datos.ajustes.capacidad },
+      { n: "capacidadAuto", t: "Usar mi ritmo real en el plan cuando haya datos" + (ritmoReal() ? " (ahora: " + num(Math.round(ritmoReal().porDia * 10) / 10) + " por día)" : ""), tipo: "marca", v: datos.ajustes.capacidadAuto },
+      { n: "precioLic", t: "Precio por actividad, licenciatura (USD)", tipo: "number", paso: 0.01, min: 0, v: datos.ajustes.precioLic },
+      { n: "precioMaestria", t: "Precio por actividad, maestría (USD)", tipo: "number", paso: 0.01, min: 0, v: datos.ajustes.precioMaestria },
+      { n: "cobrarAl", t: "Una actividad se cobra cuando está", tipo: "lista", v: datos.ajustes.cobrarAl,
+        ops: [["completada", "Completada"], ["hecha", "Hecha (aunque falte revisar o entregar algo)"]], ayuda: "Lo ya cobrado mantiene su precio aunque cambies la tarifa." },
     ].concat(avisos, [
       { n: "findes", t: "Planificar también sábados y domingos", tipo: "marca", v: datos.ajustes.findes },
       { n: "ritmo", t: "Cómo repartir el plan", tipo: "lista", v: datos.ajustes.ritmo, ops: [["repartido", "Repartido hasta el cierre de cada curso"], ["pronto", "Todo lo antes posible"]] },
@@ -1286,6 +1534,9 @@ var ACCION = {
       datos.ajustes.findes = v.findes; datos.ajustes.ritmo = v.ritmo; datos.ajustes.firma = v.firma;
       datos.ajustes.mensajeVideo = v.mensaje === mensajeVideoBase() ? "" : v.mensaje;
       datos.ajustes.capacidad = Math.max(0.5, parseFloat(v.capacidad.replace(",", ".")) || 2);
+      datos.ajustes.capacidadAuto = v.capacidadAuto;
+      [["precioLic", 12], ["precioMaestria", 14]].forEach(function (x) { var n = numero(v[x[0]]); datos.ajustes[x[0]] = n != null && n >= 0 ? n : x[1]; });
+      datos.ajustes.cobrarAl = v.cobrarAl;
       datos.ajustes.recordar = v.recordar;
       if (/^\d\d:\d\d/.test(v.hora)) datos.ajustes.hora = v.hora.slice(0, 5);
       if (esEscritorio()) { if (datos.ajustes.pc.activo) AndroidBridge.pedirPermisoNotificaciones(); }
@@ -1417,10 +1668,28 @@ function crearDocx(a, cursos, op) {
       cu.actividades.forEach(function (t, i) {
         var txt = [(i + 1) + ".  " + t.nombre];
         if (op.estados) txt.push({ t: "  —  " + ESTADO_NOMBRE[t.estado], suave: true });
+        if (op.calif) {
+          var extra = [];
+          if (t.intento > 1) extra.push("intento " + t.intento);
+          if (t.calif) extra.push(CALIF_NOMBRE[t.calif]);
+          if (t.completadaEl) extra.push("completada el " + aFecha(t.completadaEl).toLocaleDateString("es", { day: "numeric", month: "long" }));
+          if (extra.length) txt.push({ t: "  —  " + extra.join(" · "), suave: true });
+        }
         b += par(txt, { sangria: 720, colgante: 360 });
       });
     });
   });
+  if (op.cuenta) {
+    var k = cuentaCobros(a);
+    b += par("Estado de cuenta", { tam: 14, negrita: true, color: "1F3A5F", antes: 360, borde: true, junto: true });
+    b += par("Actividades cobradas: " + k.detalle, { sangria: 360 });
+    b += par("Total: " + usd(k.generado), { sangria: 360 });
+    a.pagos.slice().sort(function (x, y) { return x.fecha < y.fecha ? -1 : 1; }).forEach(function (p) {
+      b += par("Pago del " + aFecha(p.fecha).toLocaleDateString("es", { day: "numeric", month: "long", year: "numeric" }) + ": " + usd(p.monto) + (p.nota ? " (" + p.nota + ")" : ""), { sangria: 720, color: "64748B" });
+    });
+    b += par("Pagado: " + usd(k.pagado), { sangria: 360 });
+    b += par((k.pendiente < 0 ? "Saldo a favor: " : "Saldo pendiente: ") + usd(Math.abs(k.pendiente)), { sangria: 360, negrita: true });
+  }
   var doc = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + b +
     '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>';
   return zip([
