@@ -48,6 +48,7 @@ main{padding:0 14px 110px;max-width:720px;margin:0 auto}
 .globo{background:var(--azul2);color:#fff;border-radius:99px;font-size:11.5px;padding:1px 7px;min-width:20px}
 .pestanas button:not(.on) .globo{background:var(--tenue)}
 .buscar{position:relative;margin-bottom:12px}
+.buscar input::-webkit-search-cancel-button{cursor:pointer}
 .buscar input{width:100%;padding:12px 14px 12px 42px;border:1px solid var(--linea);border-radius:14px;background:#fff;outline:0}
 .buscar input:focus{border-color:var(--acento);box-shadow:0 0 0 3px rgba(59,130,246,.15)}
 .buscar svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--tenue)}
@@ -442,12 +443,16 @@ function avisoRespaldo() {
     '</span><button data-a="exportar">Guardar</button></div>';
 }
 function listaAlumnos() {
-  var f = filtro.trim().toLowerCase(), s = "";
+  var f = sinAcentos(filtro.trim()), s = "";
   var lista = datos.alumnos.slice().sort(function (x, y) { return x.nombre.localeCompare(y.nombre, "es"); })
-    .filter(function (a) { return !f || a.nombre.toLowerCase().indexOf(f) >= 0; });
-  if (datos.alumnos.length > 4 || f) s += '<div class="buscar">' + ic("lupa", 19) + '<input id="buscar" placeholder="Buscar alumno…" value="' + h(filtro) + '"></div>';
+    .filter(function (a) { return !f || sinAcentos(a.nombre).indexOf(f) >= 0; });
+  if (datos.alumnos.length) s += '<div class="buscar">' + ic("lupa", 19) + '<input id="buscar" type="search" placeholder="Buscar alumno, curso o actividad…" value="' + h(filtro) + '"></div>';
+  // Al buscar: primero los alumnos que coinciden y debajo los cursos y actividades.
+  var otros = resultadosBusqueda(filtro);
+  if (f && otros && !lista.length) return s + otros;
+  if (f && otros) s += '<h3 class="seccion">Alumnos <span class="globo num">' + lista.length + "</span></h3>";
   if (!datos.alumnos.length) return '<div class="vacio"><div class="dib">' + ic("gente", 36) + "</div><b>Todavía no hay alumnos</b>Toca el botón <b style=\"display:inline;font-size:inherit\">+ Alumno</b> para agregar el primero.</div>";
-  if (!lista.length) return s + '<div class="vacio">Ningún alumno coincide con la búsqueda.</div>';
+  if (!lista.length) return s + '<div class="vacio">Nada coincide con «' + h(filtro.trim()) + '».</div>';
   lista.forEach(function (a) {
     var c = cuenta(a);
     s += '<button class="tarjeta alumno" data-a="abrir" data-al="' + a.id + '">' + avatar(a.nombre) + '<span class="info"><h2>' + h(a.nombre) +
@@ -456,7 +461,7 @@ function listaAlumnos() {
       (c.por_hacer ? " · " + c.por_hacer + " por hacer" : "") + "</div>" + chipsConSaldo(chipsEstados(c, true), chipSaldo(cuentaCobros(a))) + "</span>" +
       anillo(c.estados.completada, c.total) + "</button>";
   });
-  return s;
+  return s + (f ? otros : "");
 }
 function listaPendientes(pen) {
   if (!pen.length) return '<div class="vacio"><div class="dib">' + ic("check", 36) + "</div><b>Nada pendiente</b>No hay actividades por hacer, revisar ni entregar.</div>";
@@ -1169,8 +1174,9 @@ function vistaCobros() {
     if (k.generado || k.pagado) filas.push({ a: a, k: k });
   });
   var mes = new Date().toLocaleDateString("es", { month: "long" }), recordar = cobrosPorRecordar();
+  var botonMes = '<button class="btn sec ancho" style="margin:0 0 14px" data-a="resumen-mes">' + ic("doc", 18) + "Resumen del mes en Word</button>";
   var s = '<div class="cifras" style="margin:0 0 14px;grid-template-columns:repeat(3,1fr)">' + cifra(usd(tot.pendiente), "Por cobrar") +
-    cifra(usd(tot.mesGenerado), "Generado en " + mes) + cifra(usd(tot.mesPagado), "Cobrado en " + mes) + "</div>";
+    cifra(usd(tot.mesGenerado), "Generado en " + mes) + cifra(usd(tot.mesPagado), "Cobrado en " + mes) + "</div>" + botonMes;
   if (!filas.length) return s + '<div class="vacio"><div class="dib">' + ic("check", 36) + "</div><b>Sin cobros todavía</b>Cuando completes actividades, aquí verás lo que te debe cada alumno.<br>Precio: " +
     usd(datos.ajustes.precioLic) + " por actividad (" + usd(datos.ajustes.precioMaestria) + " en maestría). Se cambia en Ajustes.</div>";
   if (recordar.length) {
@@ -1219,6 +1225,133 @@ function chipsRegistro(t) {
   return s;
 }
 function numero(x) { var n = parseFloat(String(x).replace(",", ".")); return isFinite(n) ? n : null; }
+/* ============ Resumen mensual en Word ============ */
+function nombreMes(ym) {
+  var p = ym.split("-"), t = new Date(+p[0], +p[1] - 1, 1).toLocaleDateString("es", { month: "long", year: "numeric" });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+/* Meses con algo registrado (hechas, completadas o pagos), del más reciente al más antiguo; siempre incluye el actual. */
+function mesesConDatos() {
+  var m = {}; m[hoyISO().slice(0, 7)] = 1;
+  datos.alumnos.forEach(function (a) {
+    a.pagos.forEach(function (p) { m[p.fecha.slice(0, 7)] = 1; });
+    a.cursos.forEach(function (c) { c.actividades.forEach(function (t) {
+      if (t.hecha) m[t.hecha.slice(0, 7)] = 1;
+      if (t.completadaEl) m[t.completadaEl.slice(0, 7)] = 1;
+    }); });
+  });
+  return Object.keys(m).sort().reverse();
+}
+/* Lo de un alumno en un mes: actividades hechas y completadas, lo generado y lo cobrado. */
+function datosDelMes(a, ym) {
+  var r = { a: a, hechas: 0, completadas: 0, generado: 0, cobrado: 0, detalle: [], pagos: [] };
+  a.cursos.forEach(function (c) { c.actividades.forEach(function (t) {
+    if ((t.hecha || "").slice(0, 7) === ym) r.hechas++;
+    if ((t.completadaEl || "").slice(0, 7) === ym) r.completadas++;
+    if (cobrable(t) && (fechaCobro(t) || "").slice(0, 7) === ym) {
+      var p = importe(a, t);
+      if (p > 0) { r.generado += p; r.detalle.push({ c: c, t: t, p: p, f: fechaCobro(t) }); }
+    }
+  }); });
+  a.pagos.forEach(function (p) { if (p.fecha.slice(0, 7) === ym) { r.cobrado += p.monto; r.pagos.push(p); } });
+  r.saldo = cuentaCobros(a).pendiente;
+  r.detalle.sort(function (x, y) { return x.f < y.f ? -1 : 1; });
+  r.pagos.sort(function (x, y) { return x.fecha < y.fecha ? -1 : 1; });
+  return r;
+}
+/* Tabla de Word: filas[0] es el encabezado; "anchos" en twips (la página útil mide 9360). */
+function tablaDocx(filas, anchos, derecha) {
+  var borde = '<w:top w:val="single" w:sz="4" w:color="D5DEEA"/><w:left w:val="single" w:sz="4" w:color="D5DEEA"/><w:bottom w:val="single" w:sz="4" w:color="D5DEEA"/>' +
+    '<w:right w:val="single" w:sz="4" w:color="D5DEEA"/><w:insideH w:val="single" w:sz="4" w:color="D5DEEA"/><w:insideV w:val="single" w:sz="4" w:color="D5DEEA"/>';
+  var s = '<w:tbl><w:tblPr><w:tblW w:w="' + anchos.reduce(function (m, n) { return m + n; }, 0) + '" w:type="dxa"/><w:tblBorders>' + borde + "</w:tblBorders>" +
+    '<w:tblCellMar><w:left w:w="90" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>' +
+    anchos.map(function (n) { return '<w:gridCol w:w="' + n + '"/>'; }).join("") + "</w:tblGrid>";
+  filas.forEach(function (fila, i) {
+    var cab = i === 0, total = !cab && fila.total;
+    s += "<w:tr>" + (cab ? "<w:trPr><w:tblHeader/></w:trPr>" : "");
+    (fila.celdas || fila).forEach(function (txt, j) {
+      s += '<w:tc><w:tcPr><w:tcW w:w="' + anchos[j] + '" w:type="dxa"/>' + (cab ? '<w:shd w:val="clear" w:color="auto" w:fill="1F3A5F"/>' : total ? '<w:shd w:val="clear" w:color="auto" w:fill="EEF2F7"/>' : "") + "</w:tcPr>" +
+        '<w:p><w:pPr><w:spacing w:before="50" w:after="50"/>' + (j > 0 && derecha ? '<w:jc w:val="right"/>' : "") + "</w:pPr>" +
+        '<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>' + (cab || total ? "<w:b/>" : "") + (cab ? '<w:color w:val="FFFFFF"/>' : "") +
+        '<w:sz w:val="' + (cab ? 19 : 20) + '"/></w:rPr><w:t xml:space="preserve">' + x(txt) + "</w:t></w:r></w:p></w:tc>";
+    });
+    s += "</w:tr>";
+  });
+  return s + "</w:tbl>";
+}
+function crearResumenMes(ym, conDetalle) {
+  var filas = datos.alumnos.map(function (a) { return datosDelMes(a, ym); })
+    .filter(function (r) { return r.hechas || r.completadas || r.generado || r.cobrado || r.saldo; })
+    .sort(function (x, y) { return x.a.nombre.localeCompare(y.a.nombre, "es"); });
+  var t = { hechas: 0, completadas: 0, generado: 0, cobrado: 0, saldo: 0 };
+  filas.forEach(function (r) { t.hechas += r.hechas; t.completadas += r.completadas; t.generado += r.generado; t.cobrado += r.cobrado; t.saldo += Math.max(r.saldo, 0); });
+  var b = par("Resumen de " + nombreMes(ym), { tam: 22, negrita: true, color: "1F3A5F", despues: 40 });
+  b += par("Mis Tutorías · generado el " + new Date().toLocaleDateString("es", { day: "numeric", month: "long", year: "numeric" }), { color: "64748B", despues: 200, borde: true });
+  b += par("Totales del mes", { tam: 14, negrita: true, color: "1F3A5F", antes: 120 });
+  b += par("Actividades hechas: " + t.hechas + " · completadas: " + t.completadas, { sangria: 360 });
+  b += par("Generado: " + usd(t.generado) + " · cobrado: " + usd(t.cobrado), { sangria: 360 });
+  b += par("Pendiente por cobrar hoy (todos los meses): " + usd(t.saldo), { sangria: 360, despues: 200 });
+  if (!filas.length) b += par("No hay actividades ni pagos registrados en este mes.", { color: "64748B" });
+  else {
+    b += par("Por alumno", { tam: 14, negrita: true, color: "1F3A5F", antes: 120, despues: 100, junto: true });
+    var tabla = [["Alumno", "Hechas", "Completadas", "Generado", "Cobrado", "Saldo hoy"]];
+    filas.forEach(function (r) { tabla.push([r.a.nombre, String(r.hechas), String(r.completadas), usd(r.generado), usd(r.cobrado), usd(r.saldo)]); });
+    tabla.push({ total: true, celdas: ["Total", String(t.hechas), String(t.completadas), usd(t.generado), usd(t.cobrado), usd(t.saldo)] });
+    b += tablaDocx(tabla, [2960, 1000, 1300, 1400, 1350, 1350], true);
+  }
+  if (conDetalle) filas.forEach(function (r) {
+    if (!r.detalle.length && !r.pagos.length) return;
+    b += par(r.a.nombre, { tam: 13, negrita: true, color: "1F3A5F", antes: 320, despues: 60, junto: true });
+    if (r.detalle.length) {
+      var d = [["Fecha", "Curso", "Actividad", "Precio"]];
+      r.detalle.forEach(function (x) { d.push([fechaCorta(x.f), x.c.nombre.split(" ")[0], x.t.nombre, usd(x.p)]); });
+      b += tablaDocx(d, [1000, 1700, 5460, 1200], false);
+    }
+    r.pagos.forEach(function (p) {
+      b += par("Pago del " + fechaCorta(p.fecha) + ": " + usd(p.monto) + (p.nota ? " (" + p.nota + ")" : ""), { sangria: 360, color: "64748B", antes: 60 });
+    });
+  });
+  return empaquetarDocx(b);
+}
+
+/* ============ Buscador ============ */
+function sinAcentos(s) { return String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
+/* Busca en alumnos, cursos, actividades y notas. Devuelve los cursos y actividades que coinciden (los alumnos se filtran en su lista). */
+function buscar(q) {
+  var t = sinAcentos(q.trim()), r = { cursos: [], actividades: [] };
+  if (t.length < 2) return r;
+  datos.alumnos.forEach(function (a) { a.cursos.forEach(function (c) {
+    if (sinAcentos(c.nombre).indexOf(t) >= 0) r.cursos.push({ a: a, c: c });
+    c.actividades.forEach(function (x) {
+      if (sinAcentos(x.nombre + " " + (x.nota || "")).indexOf(t) >= 0) r.actividades.push({ a: a, c: c, t: x });
+    });
+  }); });
+  return r;
+}
+function resultadosBusqueda(q) {
+  var r = buscar(q), s = "";
+  if (r.cursos.length) {
+    s += '<h3 class="seccion">Cursos <span class="globo num">' + r.cursos.length + '</span></h3><div class="tarjeta">';
+    r.cursos.slice(0, 20).forEach(function (x) {
+      var k = cuentaCurso(x.c);
+      s += '<button class="pend ritmo" data-a="ir" data-al="' + x.a.id + '" data-cu="' + x.c.id + '">' + avatar(x.a.nombre, "p") + '<span class="medio"><b>' + h(x.c.nombre) + "</b><small>" +
+        h(x.a.nombre) + " · " + k.ok + " de " + k.total + " completadas</small></span></button>";
+    });
+    s += "</div>";
+  }
+  if (r.actividades.length) {
+    s += '<h3 class="seccion">Actividades <span class="globo num">' + r.actividades.length + '</span></h3><div class="tarjeta">';
+    r.actividades.slice(0, 30).forEach(function (x) {
+      var ids = ' data-al="' + x.a.id + '" data-cu="' + x.c.id + '" data-ac="' + x.t.id + '"';
+      s += '<div class="pend">' + avatar(x.a.nombre, "p") + '<div class="medio"><button class="ir" data-a="ir"' + ids + "><b>" + h(x.t.nombre) + "</b><small>" +
+        h(x.a.nombre) + " · " + h(x.c.nombre) + "</small></button>" + (x.t.nota ? '<div class="nota">' + h(x.t.nota) + "</div>" : "") +
+        '<div class="fila-p">' + pildora(x.t, ids) + chipsRegistro(x.t) + "</div></div></div>";
+    });
+    if (r.actividades.length > 30) s += '<div class="vacio" style="padding:12px">Y ' + (r.actividades.length - 30) + " más: escribe algo más preciso.</div>";
+    s += "</div>";
+  }
+  return s;
+}
 /* ============ Ventanas ============ */
 var alCerrar = null;
 function modal(html, sinFoco) {
@@ -1468,6 +1601,17 @@ var ACCION = {
     confirmarRestaurar(antes);
     var conf = alCerrar.confirmar;
     alCerrar.confirmar = function () { conf(); try { localStorage.removeItem(CLAVE + "-antes"); } catch (e) {} };
+  },
+  "resumen-mes": function () {
+    formulario("Resumen del mes", [
+      { n: "mes", t: "Mes", tipo: "lista", v: hoyISO().slice(0, 7), ops: mesesConDatos().map(function (m) { return [m, nombreMes(m)]; }) },
+      { n: "detalle", t: "Incluir el detalle de actividades y pagos de cada alumno", tipo: "marca", v: true }
+    ], function (v) {
+      window.cerrarModal();
+      var nombre = "Resumen " + nombreMes(v.mes) + ".docx", mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+      if (v._boton === "whatsapp") compartir(nombre, mime, crearResumenMes(v.mes, v.detalle), "whatsapp");
+      else entregar(nombre, mime, crearResumenMes(v.mes, v.detalle));
+    }, null, null, [["guardar", "Guardar", "sec"], ["whatsapp", ic("enviar", 18) + "WhatsApp", "wa"]]);
   },
   "ir-cobros": function (d) {
     location.hash = "#/alumno/" + d.al;
@@ -1747,6 +1891,10 @@ function crearDocx(a, cursos, op) {
     b += par("Pagado: " + usd(k.pagado), { sangria: 360 });
     b += par((k.pendiente < 0 ? "Saldo a favor: " : "Saldo pendiente: ") + usd(Math.abs(k.pendiente)), { sangria: 360, negrita: true });
   }
+  return empaquetarDocx(b);
+}
+/* Arma el .docx a partir del cuerpo (párrafos y tablas). */
+function empaquetarDocx(b) {
   var doc = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + b +
     '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>';
   return zip([
