@@ -19,6 +19,8 @@ App Android (WebView, sin internet) para llevar el control de alumnos, sus curso
 - **Reenvíos**: al poner Básico o No aprobado, la actividad guarda ese intento en su historial, sube el intento y vuelve al plan como trabajo completo; si ya estaba cobrada, no se cobra dos veces.
 - **Recordatorio de cobro**: si un alumno debe al menos el mínimo (12 USD) y pasaron los días elegidos (7) desde su último pago o recordatorio, aparece en Cobros y en la pantalla principal, y en el aviso diario del teléfono o una vez al día en la computadora. Enviar el estado de cuenta por WhatsApp o registrar un pago reinicia la cuenta.
 - **Cobros**: precio por actividad de licenciatura (12 USD) y de maestría (14 USD), editables en Ajustes, con precio especial por alumno o por actividad. Cada actividad fija su precio al volverse cobrable. Por alumno: total, pagos registrados, saldo y estado de cuenta por WhatsApp o en el reporte Word. Pestaña **Cobros** con lo que falta por cobrar.
+- **Resumen del mes en Word** (pestaña Cobros): totales del mes, tabla por alumno (hechas, completadas, generado, cobrado y saldo) y, si se elige, el detalle de actividades y pagos de cada uno. Se guarda o se envía por WhatsApp.
+- **Buscador** en la pestaña Alumnos: busca alumnos, cursos, actividades y notas, sin importar acentos ni mayúsculas.
 - **Copia automática** (Ajustes ⚙): se elige una vez un archivo, por ejemplo en Google Drive, y la app lo reescribe sola cada vez que cambia algo.
 - Respaldo manual: Ajustes ⚙ → Guardar / Restaurar respaldo. Antes de restaurar, la app compara el respaldo con los datos actuales y avisa si es más antiguo; **Deshacer restauración** recupera lo que había.
 
