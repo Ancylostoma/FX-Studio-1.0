@@ -86,7 +86,7 @@ class PhrasePicker(private val random: Random = Random.Default) {
     if (p.masculine && !rules.caregiverIsDad) return false
     // `seguridad` phrases talk about crisis; the app is about growth, so they are never shown (DECISIONS.md).
     if (p.safety) return false
-    if (target == PhraseTarget.WALLPAPER && rules.discreet && p.category in DISCREET_EXCLUDED) return false
+    if (target in SEEN_LOCKED && rules.discreet && p.category in DISCREET_EXCLUDED) return false
     return true
   }
 
@@ -111,9 +111,12 @@ class PhrasePicker(private val random: Random = Random.Default) {
     const val RECENT_LIMIT = 20
 
     /**
-     * Categories hidden from the wallpaper in discreet mode (SPEC 7.4): anyone can see a lock
-     * screen. With frases.json v2 these are the marriage and the temper ones.
+     * Categories hidden in discreet mode (SPEC 7.4) where anyone can read them on a locked
+     * phone: the wallpaper and the notifications. With frases.json v2 these are the marriage
+     * and the temper ones.
      */
     val DISCREET_EXCLUDED = setOf("esposo", "calma")
+
+    private val SEEN_LOCKED = setOf(PhraseTarget.WALLPAPER, PhraseTarget.NOTIFICATION)
   }
 }

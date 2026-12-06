@@ -9,6 +9,9 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,6 +29,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
+import androidx.compose.material3.Switch
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -39,7 +43,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -56,6 +63,7 @@ import com.ancylostoma.raiz.R
 import com.ancylostoma.raiz.data.assets.ContentRepository
 import com.ancylostoma.raiz.data.prefs.Caregiver
 import com.ancylostoma.raiz.data.prefs.NotificationSettings
+import com.ancylostoma.raiz.data.prefs.PhraseSlot
 import com.ancylostoma.raiz.data.prefs.RotationSettings
 import com.ancylostoma.raiz.data.prefs.ScreenPrefsRepository
 import com.ancylostoma.raiz.data.prefs.WallpaperSettings
@@ -70,6 +78,7 @@ import com.ancylostoma.raiz.ui.common.SectionCard
 import com.ancylostoma.raiz.ui.common.SwitchRow
 import com.ancylostoma.raiz.ui.common.TimePickerDialog
 import com.ancylostoma.raiz.ui.common.TimeRow
+import com.ancylostoma.raiz.ui.common.formatTime
 import com.ancylostoma.raiz.ui.common.SectionTitle
 import com.ancylostoma.raiz.ui.common.ScreenTitle
 import com.ancylostoma.raiz.ui.common.formatDate
@@ -106,8 +115,13 @@ class SettingsViewModel(
     rescheduleDaily(screen.notifications.first())
   }
 
-  fun setDailyTime(time: LocalTime) = viewModelScope.launch {
-    screen.setNotificationTime(time)
+  fun setSlotTime(slot: PhraseSlot, time: LocalTime) = viewModelScope.launch {
+    screen.setSlotTime(slot, time)
+    rescheduleDaily(screen.notifications.first())
+  }
+
+  fun setSlotEnabled(slot: PhraseSlot, value: Boolean) = viewModelScope.launch {
+    screen.setSlotEnabled(slot, value)
     rescheduleDaily(screen.notifications.first())
   }
 
@@ -126,9 +140,9 @@ class SettingsViewModel(
   fun setDiscreet(value: Boolean) = viewModelScope.launch { screen.setDiscreet(value) }
 }
 
-/** Settings (SPEC 6.10): child, who uses the app, phrases on the phone's screens, About. */
+/** Settings (SPEC 6.10): child, who uses the app, phrases on the phone's screens, your data, About. */
 @Composable
-fun SettingsScreen(vm: SettingsViewModel, onOpenWallpaper: () -> Unit, modifier: Modifier = Modifier) {
+fun SettingsScreen(vm: SettingsViewModel, data: DataViewModel, onOpenWallpaper: () -> Unit, modifier: Modifier = Modifier) {
   val settings by vm.settings.collectAsStateWithLifecycle()
   val rotation by vm.rotation.collectAsStateWithLifecycle()
   val notifications by vm.notifications.collectAsStateWithLifecycle()
@@ -153,7 +167,8 @@ fun SettingsScreen(vm: SettingsViewModel, onOpenWallpaper: () -> Unit, modifier:
       DailyPhraseCard(
         notifications,
         onEnabled = vm::setDailyEnabled,
-        onTime = vm::setDailyTime,
+        onSlotTime = vm::setSlotTime,
+        onSlotEnabled = vm::setSlotEnabled,
         onQuiet = vm::setQuietHours,
       )
     }
@@ -179,6 +194,7 @@ fun SettingsScreen(vm: SettingsViewModel, onOpenWallpaper: () -> Unit, modifier:
         onDiscreet = vm::setDiscreet,
       )
     }
+    item { DataCard(data) }
     item {
       SectionCard {
         SectionTitle(stringResource(R.string.settings_about), icon = Icons.Filled.Info)
@@ -249,14 +265,27 @@ private fun ChildCard(s: UserSettings, onSave: (LocalDate, String) -> Unit) {
   }
 }
 
-private enum class TimeField { DAILY, QUIET_START, QUIET_END }
+private enum class TimeField { MORNING, MIDDAY, NIGHT, QUIET_START, QUIET_END }
 
-/** Daily phrase (SPEC 7.5): one a day at a chosen time, never in quiet hours. */
+private val PhraseSlot.label get() = when (this) {
+  PhraseSlot.MORNING -> R.string.settings_slot_morning
+  PhraseSlot.MIDDAY -> R.string.settings_slot_midday
+  PhraseSlot.NIGHT -> R.string.settings_slot_night
+}
+
+private val PhraseSlot.field get() = when (this) {
+  PhraseSlot.MORNING -> TimeField.MORNING
+  PhraseSlot.MIDDAY -> TimeField.MIDDAY
+  PhraseSlot.NIGHT -> TimeField.NIGHT
+}
+
+/** Phrase notifications (SPEC 7.5, three a day by the owner's choice), never in quiet hours. */
 @Composable
 private fun DailyPhraseCard(
   n: NotificationSettings,
   onEnabled: (Boolean) -> Unit,
-  onTime: (LocalTime) -> Unit,
+  onSlotTime: (PhraseSlot, LocalTime) -> Unit,
+  onSlotEnabled: (PhraseSlot, Boolean) -> Unit,
   onQuiet: (LocalTime, LocalTime) -> Unit,
 ) {
   val context = LocalContext.current
@@ -280,7 +309,9 @@ private fun DailyPhraseCard(
       onCheckedChange = onEnabled,
     )
     if (n.enabled) {
-      TimeRow(stringResource(R.string.settings_daily_time), n.time, { editing = TimeField.DAILY })
+      n.slots.forEach { s ->
+        SlotRow(stringResource(s.slot.label), s.time, s.enabled, onTime = { editing = s.slot.field }, onToggle = { onSlotEnabled(s.slot, it) })
+      }
       TimeRow(stringResource(R.string.settings_quiet_start), n.quietStart, { editing = TimeField.QUIET_START })
       TimeRow(stringResource(R.string.settings_quiet_end), n.quietEnd, { editing = TimeField.QUIET_END })
       Text(
@@ -309,10 +340,24 @@ private fun DailyPhraseCard(
   }
 
   when (editing) {
-    TimeField.DAILY -> TimePickerDialog(stringResource(R.string.settings_daily_time), n.time, onTime) { editing = null }
+    TimeField.MORNING, TimeField.MIDDAY, TimeField.NIGHT -> {
+      val s = n.slots.first { it.slot.field == editing }
+      TimePickerDialog(stringResource(s.slot.label), s.time, { onSlotTime(s.slot, it) }) { editing = null }
+    }
     TimeField.QUIET_START -> TimePickerDialog(stringResource(R.string.settings_quiet_start), n.quietStart, { onQuiet(it, n.quietEnd) }) { editing = null }
     TimeField.QUIET_END -> TimePickerDialog(stringResource(R.string.settings_quiet_end), n.quietEnd, { onQuiet(n.quietStart, it) }) { editing = null }
     null -> Unit
+  }
+}
+
+/** A time slot: tap the time to change it, the switch turns that slot on or off. */
+@Composable
+private fun SlotRow(label: String, time: LocalTime, enabled: Boolean, onTime: () -> Unit, onToggle: (Boolean) -> Unit) {
+  val cd = stringResource(R.string.settings_slot_cd, label, formatTime(time))
+  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    TimeRow(label, time, onTime, Modifier.weight(1f).semantics { contentDescription = cd })
+    Spacer(Modifier.width(16.dp))
+    Switch(checked = enabled, onCheckedChange = onToggle, modifier = Modifier.semantics { contentDescription = label })
   }
 }
 

@@ -110,8 +110,9 @@ class WallpaperController(
 
   fun hasPhoto(): Boolean = photoFile.exists()
 
-  private companion object {
+  companion object {
+    /** In app storage; "Borrar todos mis datos" deletes it too. */
     const val PHOTO_FILE = "wallpaper_photo.jpg"
-    const val MAX_PHOTO_SIDE = 2400
+    private const val MAX_PHOTO_SIDE = 2400
   }
 }

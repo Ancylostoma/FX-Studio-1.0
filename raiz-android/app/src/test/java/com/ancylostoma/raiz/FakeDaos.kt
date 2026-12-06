@@ -1,13 +1,17 @@
 package com.ancylostoma.raiz
 
+import com.ancylostoma.raiz.data.db.ChoreDao
 import com.ancylostoma.raiz.data.db.CustomPhrase
 import com.ancylostoma.raiz.data.db.FavoritePhrase
 import com.ancylostoma.raiz.data.db.HabitDao
 import com.ancylostoma.raiz.data.db.HabitLog
 import com.ancylostoma.raiz.data.db.PhraseDao
+import com.ancylostoma.raiz.data.db.Review
+import com.ancylostoma.raiz.data.db.ReviewDao
 import com.ancylostoma.raiz.data.db.ShownPhrase
 import com.ancylostoma.raiz.data.db.TaskDao
 import com.ancylostoma.raiz.data.db.TaskState
+import com.ancylostoma.raiz.data.db.WeeklyChore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -26,7 +30,17 @@ class FakeHabitDao : HabitDao {
   override fun observeForDate(date: LocalDate): Flow<List<HabitLog>> = rows.map { m -> m.values.filter { it.date == date } }
   override fun observeRange(from: LocalDate, to: LocalDate): Flow<List<HabitLog>> =
     rows.map { m -> m.values.filter { !it.date.isBefore(from) && !it.date.isAfter(to) } }
+  override fun observeFirstDoneDate(): Flow<LocalDate?> = rows.map { m -> m.values.filter { it.done }.minOfOrNull { it.date } }
   override suspend fun upsert(log: HabitLog) = rows.update { it + ((log.date to log.habitId) to log) }
+}
+
+class FakeChoreDao : ChoreDao {
+  val rows = MutableStateFlow<Map<LocalDate, WeeklyChore>>(emptyMap())
+  override fun observePending(): Flow<WeeklyChore?> =
+    rows.map { m -> m.values.filter { !it.done }.maxByOrNull { it.weekStart } }
+  override fun observeWeek(weekStart: LocalDate): Flow<WeeklyChore?> = rows.map { it[weekStart] }
+  override suspend fun upsert(chore: WeeklyChore) = rows.update { it + (chore.weekStart to chore) }
+  override suspend fun deletePending() = rows.update { m -> m.filterValues { it.done } }
 }
 
 class FakePhraseDao : PhraseDao {
@@ -54,3 +68,14 @@ class FakePhraseDao : PhraseDao {
     shown.retainAll(kept.toSet())
   }
 }
+
+class FakeReviewDao : ReviewDao {
+  val rows = MutableStateFlow<List<Review>>(emptyList())
+  override fun observeAll(): Flow<List<Review>> = rows.map { list -> list.sortedWith(compareByDescending<Review> { it.date }.thenByDescending { it.id }) }
+  override suspend fun insert(review: Review): Long {
+    val id = (rows.value.maxOfOrNull { it.id } ?: 0) + 1
+    rows.update { it + review.copy(id = id) }
+    return id
+  }
+}
+

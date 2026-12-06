@@ -3,18 +3,24 @@ package com.ancylostoma.raiz
 import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
+import com.ancylostoma.raiz.data.CoupleRepository
 import com.ancylostoma.raiz.data.PhraseRepository
 import com.ancylostoma.raiz.data.ProgressRepository
+import com.ancylostoma.raiz.data.ReviewRepository
 import com.ancylostoma.raiz.data.ScreenPhraseRepository
 import com.ancylostoma.raiz.data.assets.ContentRepository
+import com.ancylostoma.raiz.data.backup.BackupRepository
 import com.ancylostoma.raiz.data.db.RaizDatabase
+import com.ancylostoma.raiz.data.prefs.ReminderPrefs
 import com.ancylostoma.raiz.data.prefs.ScreenPrefsRepository
 import com.ancylostoma.raiz.data.prefs.UserPrefsRepository
 import com.ancylostoma.raiz.domain.PhrasePicker
 import com.ancylostoma.raiz.domain.StageResolver
 import com.ancylostoma.raiz.wallpaper.WallpaperController
 import com.ancylostoma.raiz.work.DailyPhraseNotifier
+import com.ancylostoma.raiz.work.ReminderNotifier
 import com.ancylostoma.raiz.work.WorkScheduler
+import java.io.File
 import java.time.Clock
 
 /** Manual dependency injection (SPEC 2): one instance per process, built by [RaizApplication]. */
@@ -29,12 +35,16 @@ class AppContainer(context: Context) {
   private val store = PreferenceDataStoreFactory.create { appContext.preferencesDataStoreFile("settings") }
   val prefs = UserPrefsRepository(store)
   val screenPrefs = ScreenPrefsRepository(store)
+  val reminderPrefs = ReminderPrefs(store)
 
   val stageResolver: StageResolver by lazy { StageResolver(content.plan) }
 
   val progress: ProgressRepository by lazy {
     ProgressRepository(database.taskDao(), database.habitDao(), clock)
   }
+
+  val couple: CoupleRepository by lazy { CoupleRepository(database.choreDao()) }
+  val reviews: ReviewRepository by lazy { ReviewRepository(database.reviewDao(), reminderPrefs, clock) }
 
   val phrases: PhraseRepository by lazy {
     PhraseRepository(content, database.phraseDao(), prefs, screenPrefs, PhrasePicker(), clock)
@@ -44,5 +54,12 @@ class AppContainer(context: Context) {
   val wallpaper: WallpaperController by lazy { WallpaperController(appContext, screenPhrases, screenPrefs) }
   val notifier: DailyPhraseNotifier by lazy { DailyPhraseNotifier(appContext, phrases, screenPrefs, clock) }
   val work: WorkScheduler by lazy { WorkScheduler(appContext, clock) }
+  val reminderNotifier: ReminderNotifier by lazy {
+    ReminderNotifier(appContext, prefs, reminderPrefs, screenPrefs, progress, { stageResolver }, clock)
+  }
   val screenActions: ScreenActions by lazy { ScreenActions(appContext, screenPhrases, wallpaper) }
+  val backup: BackupRepository by lazy {
+    BackupRepository(database.backupDao(), store, File(appContext.filesDir, WallpaperController.PHOTO_FILE), clock)
+  }
+  val dataActions: DataActions by lazy { DataActions(appContext, backup, screenPrefs, reminderPrefs, work, clock) }
 }

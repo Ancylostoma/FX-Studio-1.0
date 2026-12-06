@@ -36,6 +36,9 @@ abstract class RaizDatabase : RoomDatabase() {
   abstract fun taskDao(): TaskDao
   abstract fun habitDao(): HabitDao
   abstract fun phraseDao(): PhraseDao
+  abstract fun choreDao(): ChoreDao
+  abstract fun reviewDao(): ReviewDao
+  abstract fun backupDao(): BackupDao
 
   /** Version 2: the Sunday check was removed, together with its answers. */
   @DeleteTable(tableName = "weekly_check")

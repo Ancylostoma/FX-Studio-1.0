@@ -1,6 +1,9 @@
 package com.ancylostoma.raiz.ui
 
+import android.app.Activity
 import android.app.WallpaperManager
+import android.content.Intent
+import android.net.Uri
 import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -10,7 +13,12 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isNotEnabled
+import androidx.compose.ui.test.isNotSelected
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -23,6 +31,7 @@ import androidx.compose.ui.test.performTextInput
 import com.ancylostoma.raiz.MainActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,6 +39,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowToast
 import java.io.File
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -50,9 +60,28 @@ class AppFlowTest {
   private fun waitForText(text: String) =
     compose.waitUntil(10_000) { compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
 
-  private fun shot(name: String) {
+  /**
+   * For results of work on another thread (export, import, delete): they come back to a
+   * coroutine that the test clock runs, and waitUntil alone does not move that clock.
+   */
+  private fun waitAfterWork(what: String, condition: () -> Boolean) {
+    repeat(200) {
+      compose.waitForIdle()
+      if (condition()) return
+      Thread.sleep(25)
+      compose.mainClock.advanceTimeBy(50)
+    }
+    throw AssertionError("still waiting for $what; last toast: ${ShadowToast.getTextOfLatestToast()}")
+  }
+
+  private fun waitForTextAfterWork(text: String) =
+    waitAfterWork(text) { compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+  /** [dialog]: a dialog is its own window, so it is captured on its own. */
+  private fun shot(name: String, dialog: Boolean = false) {
     compose.waitForIdle()
-    val bitmap = compose.onAllNodes(isRoot())[0].captureToImage().asAndroidBitmap()
+    val root = if (dialog) compose.onNode(isDialog()) else compose.onAllNodes(isRoot())[0]
+    val bitmap = root.captureToImage().asAndroidBitmap()
     val dir = File("build/screenshots").apply { mkdirs() }
     File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
   }
@@ -214,5 +243,111 @@ class AppFlowTest {
     compose.onNodeWithText("Empezar").performScrollTo().performClick()
     waitForText("FRASE DEL DÍA")
     shot("14_today_dark")
+  }
+
+  /** The system file picker, as the app sees it: it asked, and the person chose [file]. */
+  private fun answerFilePicker(action: String, file: File) {
+    compose.waitForIdle()
+    val asked = shadowOf(compose.activity).nextStartedActivityForResult
+    assertEquals(action, asked.intent.action)
+    shadowOf(compose.activity).receiveResult(asked.intent, Activity.RESULT_OK, Intent().setData(Uri.fromFile(file)))
+  }
+
+  private fun waitForToast(text: String) = waitAfterWork("toast \"$text\"") { ShadowToast.getTextOfLatestToast() == text }
+
+
+  /** Phase 3 acceptance (SPEC 6.10): a copy exported here comes back whole in an empty app. */
+  @Test fun exportDeleteEverythingAndImportTheCopy() {
+    waitForText("Elegir fecha de nacimiento")
+    pickBirthDate(LocalDate.now().minusMonths(15))
+    compose.onNode(hasSetTextAction() and hasText("Nombre (opcional)")).performScrollTo().performTextInput("Sofía")
+    compose.onNodeWithText("Siguiente").performScrollTo().performClick()
+    waitForText("Antes de empezar")
+    compose.onNodeWithText("Empezar").performScrollTo().performClick()
+    waitForText("Hábitos de hoy")
+    scrollTo("Fijar hora de dormir").performClick()
+    waitForText("Empezar los 10 min diarios de juego especial")
+
+    // Ajustes → Tus datos → Exportar: the copy is written to the file the person chose.
+    compose.onNodeWithText("Ajustes").performClick()
+    waitForText("Quién usa la app")
+    scrollTo("Borrar todos mis datos")
+    shot("21_settings_data")
+    val copy = File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "raiz-copia.json")
+    copy.writeText("")
+    compose.onNodeWithText("Exportar una copia").performClick()
+    answerFilePicker(Intent.ACTION_CREATE_DOCUMENT, copy)
+    waitForToast("Copia guardada.")
+    assertTrue(copy.readText().contains("\"child_name\": \"Sofía\""))
+
+    // Borrar todos mis datos, after a confirmation: back to the welcome screen, empty.
+    compose.onNodeWithText("Borrar todos mis datos").performClick()
+    waitForText("¿Borrar todos tus datos?")
+    shot("22_delete_confirm", dialog = true)
+    compose.onNodeWithText("Borrar todo").performClick()
+    waitForTextAfterWork("Te damos la bienvenida a Raíz")
+    assertEquals(0, compose.onAllNodesWithText("Nació el", substring = true).fetchSemanticsNodes().size)
+
+    // The welcome screen takes the copy back, after showing what is in it.
+    compose.onNodeWithText("¿Ya usabas Raíz? Importar una copia").performScrollTo().performClick()
+    answerFilePicker(Intent.ACTION_OPEN_DOCUMENT, copy)
+    waitForTextAfterWork("¿Importar esta copia?")
+    compose.onNodeWithText("Sofía", substring = true).assertExists()
+    compose.onNodeWithText("Tareas hechas: 1", substring = true).assertExists()
+    shot("23_import_confirm", dialog = true)
+    compose.onNodeWithText("Importar").performClick()
+
+    waitForTextAfterWork("Hábitos de hoy")
+    compose.onNodeWithText("Sofía").assertExists()
+    compose.onNodeWithText("1 año y 3 meses").assertExists()
+    scrollTo("Empezar los 10 min diarios de juego especial").assertExists() // the checked task stayed checked
+  }
+
+  /** Phase 3: the phrase read in big letters, and the quarterly review from Plan. */
+  @Test fun bigPhraseAndQuarterlyReview() {
+    waitForText("Elegir fecha de nacimiento")
+    pickBirthDate(LocalDate.now().minusMonths(15))
+    compose.onNodeWithText("Siguiente").performScrollTo().performClick()
+    waitForText("Antes de empezar")
+    compose.onNodeWithText("Empezar").performScrollTo().performClick()
+    waitForText("FRASE DEL DÍA")
+
+    // Tapping the phrase opens it full screen, as a tapped notification does.
+    val readable = SemanticsMatcher("opens the reading screen") {
+      SemanticsActions.OnClick in it.config && it.config[SemanticsActions.OnClick].label == "Leer en pantalla completa"
+    }
+    compose.onNode(readable).performClick()
+    waitForText("Otra frase")
+    shot("24_read_phrase")
+    compose.onNodeWithContentDescription("Cerrar").performClick()
+    waitForText("Hábitos de hoy")
+    // The weekly summary starts with the first checked habit.
+    scrollTo("Sueño a hora fija").performClick()
+    waitForTextAfterWork("Esta semana: 0 de 1 día con")
+
+    // Plan → "Hacer la revisión": eight areas, saved only when all are answered.
+    compose.onNodeWithText("Plan").performClick()
+    waitForText("Hacer la revisión")
+    compose.onNodeWithText("Hacer la revisión").performClick()
+    waitForText("Ocho preguntas")
+    shot("25_review")
+    scrollTo("Guardar la revisión")
+    compose.onNode(hasText("Guardar la revisión") and isNotEnabled()).assertExists()
+    repeat(8) {
+      val unanswered = hasText("Sí") and isNotSelected()
+      compose.onNode(hasScrollAction()).performScrollToNode(unanswered)
+      compose.onAllNodes(unanswered)[0].performClick()
+    }
+    // A "No" shows what to do about it.
+    compose.onAllNodesWithText("No")[0].performClick()
+    waitForText("Qué hacer:")
+    shot("26_review_no")
+    scrollTo("Guardar la revisión").performClick()
+    waitAfterWork("the review saved") { ShadowToast.getTextOfLatestToast()?.startsWith("Guardada. La próxima, el ") == true }
+    waitForTextAfterWork("Hacer la revisión") // back on Plan
+
+    compose.onNodeWithText("Hacer la revisión").performClick()
+    waitForText("Ocho preguntas")
+    scrollTo("Revisiones anteriores (1)").assertExists()
   }
 }

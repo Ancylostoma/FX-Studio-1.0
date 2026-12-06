@@ -12,7 +12,7 @@ import com.ancylostoma.raiz.domain.PickRules
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 /** Which phrases rotate on the phone (SPEC 6.6). Null categories means all of them. */
@@ -36,13 +36,26 @@ data class WallpaperSettings(
   val phraseId: String? = null,
 )
 
+/** The three moments of the day a phrase can arrive (owner's choice: three a day). */
+enum class PhraseSlot(val defaultTime: LocalTime) {
+  MORNING(LocalTime.of(8, 0)),
+  MIDDAY(LocalTime.of(13, 30)),
+  NIGHT(LocalTime.of(20, 30)),
+}
+
+data class SlotSetting(val slot: PhraseSlot, val time: LocalTime, val enabled: Boolean = true)
+
 data class NotificationSettings(
   val enabled: Boolean = true,
-  val time: LocalTime = LocalTime.of(20, 30),
+  val slots: List<SlotSetting> = PhraseSlot.entries.map { SlotSetting(it, it.defaultTime) },
   val quietStart: LocalTime = LocalTime.of(22, 0),
   val quietEnd: LocalTime = LocalTime.of(7, 0),
-  val lastSent: LocalDate? = null,
-)
+  /** Date and time of the last slot that went out. */
+  val lastSent: LocalDateTime? = null,
+) {
+  /** Times that send a phrase; empty if the whole thing is off. */
+  val activeTimes: List<LocalTime> get() = if (enabled) slots.filter { it.enabled }.map { it.time } else emptyList()
+}
 
 /** The widget phrase. A pinned phrase stays until "otra" or another pin. */
 data class WidgetState(val phraseId: String? = null, val pinned: Boolean = false)
@@ -73,10 +86,16 @@ class ScreenPrefsRepository(private val store: DataStore<Preferences>) {
     val d = NotificationSettings()
     NotificationSettings(
       enabled = p[NOTIF_ENABLED] ?: d.enabled,
-      time = p[NOTIF_TIME]?.let(::minutesToTime) ?: d.time,
+      slots = PhraseSlot.entries.map { slot ->
+        SlotSetting(
+          slot,
+          time = p[slotTimeKey(slot)]?.let(::minutesToTime) ?: slot.defaultTime,
+          enabled = p[slotOnKey(slot)] ?: true,
+        )
+      },
       quietStart = p[QUIET_START]?.let(::minutesToTime) ?: d.quietStart,
       quietEnd = p[QUIET_END]?.let(::minutesToTime) ?: d.quietEnd,
-      lastSent = p[NOTIF_LAST_SENT]?.let(LocalDate::parse),
+      lastSent = p[NOTIF_LAST_SLOT]?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() },
     )
   }
 
@@ -117,12 +136,16 @@ class ScreenPrefsRepository(private val store: DataStore<Preferences>) {
   suspend fun setWallpaperPhrase(id: String) = store.edit { it[WP_PHRASE] = id }
 
   suspend fun setNotificationsEnabled(value: Boolean) = store.edit { it[NOTIF_ENABLED] = value }
-  suspend fun setNotificationTime(time: LocalTime) = store.edit { it[NOTIF_TIME] = timeToMinutes(time) }
+  suspend fun setSlotTime(slot: PhraseSlot, time: LocalTime) = store.edit { it[slotTimeKey(slot)] = timeToMinutes(time) }
+  suspend fun setSlotEnabled(slot: PhraseSlot, value: Boolean) = store.edit { it[slotOnKey(slot)] = value }
   suspend fun setQuietHours(start: LocalTime, end: LocalTime) = store.edit {
     it[QUIET_START] = timeToMinutes(start)
     it[QUIET_END] = timeToMinutes(end)
   }
-  suspend fun setNotificationSent(date: LocalDate) = store.edit { it[NOTIF_LAST_SENT] = date.toString() }
+  suspend fun setNotificationSent(slot: LocalDateTime) = store.edit {
+    it[NOTIF_LAST_SLOT] = slot.toString()
+    it.remove(NOTIF_LAST_SENT)
+  }
 
   suspend fun setWidgetPhrase(id: String, pinned: Boolean) = store.edit {
     it[WIDGET_PHRASE] = id
@@ -144,10 +167,23 @@ class ScreenPrefsRepository(private val store: DataStore<Preferences>) {
     val WP_PHRASE = stringPreferencesKey("wallpaper_phrase_id")
 
     val NOTIF_ENABLED = booleanPreferencesKey("notif_enabled")
+    /** The night slot keeps the phase 2 key, so a time chosen then is kept. */
     val NOTIF_TIME = intPreferencesKey("notif_time_minutes")
+    val NOTIF_TIME_MORNING = intPreferencesKey("notif_time_morning_minutes")
+    val NOTIF_TIME_MIDDAY = intPreferencesKey("notif_time_midday_minutes")
     val QUIET_START = intPreferencesKey("quiet_start_minutes")
     val QUIET_END = intPreferencesKey("quiet_end_minutes")
+    /** Phase 2 (one a day): replaced by [NOTIF_LAST_SLOT]. */
     val NOTIF_LAST_SENT = stringPreferencesKey("notif_last_sent")
+    val NOTIF_LAST_SLOT = stringPreferencesKey("notif_last_slot")
+
+    fun slotTimeKey(slot: PhraseSlot) = when (slot) {
+      PhraseSlot.MORNING -> NOTIF_TIME_MORNING
+      PhraseSlot.MIDDAY -> NOTIF_TIME_MIDDAY
+      PhraseSlot.NIGHT -> NOTIF_TIME
+    }
+
+    fun slotOnKey(slot: PhraseSlot) = booleanPreferencesKey("notif_slot_${slot.name.lowercase()}_on")
 
     val WIDGET_PHRASE = stringPreferencesKey("widget_phrase_id")
     val WIDGET_PINNED = booleanPreferencesKey("widget_pinned")

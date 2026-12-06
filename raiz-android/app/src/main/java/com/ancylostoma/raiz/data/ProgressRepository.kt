@@ -28,4 +28,12 @@ class ProgressRepository(
   suspend fun setHabitDone(date: LocalDate, habitId: String, done: Boolean) {
     habits.upsert(HabitLog(date, habitId, done))
   }
+
+  /** Checked habit ids per day, from [from] to [to] (weekly summary). */
+  fun doneHabitsByDay(from: LocalDate, to: LocalDate): Flow<Map<LocalDate, Set<String>>> =
+    habits.observeRange(from, to)
+      .map { logs -> logs.filter { it.done }.groupBy({ it.date }, { it.habitId }).mapValues { it.value.toSet() } }
+      .distinctUntilChanged()
+
+  val firstHabitDay: Flow<LocalDate?> = habits.observeFirstDoneDate().distinctUntilChanged()
 }

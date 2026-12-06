@@ -41,10 +41,14 @@ import com.ancylostoma.raiz.ui.common.SectionTitle
 import com.ancylostoma.raiz.ui.common.SwitchRow
 import com.ancylostoma.raiz.ui.common.formatDateRange
 import java.time.LocalDate
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.heightIn
 
 /** Plan (SPEC 6.3): emphasis chart, stages with real dates and tasks, and the reference sections. */
 @Composable
-fun PlanScreen(vm: PlanViewModel, modifier: Modifier = Modifier) {
+fun PlanScreen(vm: PlanViewModel, onOpenReview: () -> Unit, modifier: Modifier = Modifier) {
   val state by vm.state.collectAsStateWithLifecycle()
   val plan = state.plan ?: return
   val resolver = state.resolver ?: return
@@ -56,6 +60,14 @@ fun PlanScreen(vm: PlanViewModel, modifier: Modifier = Modifier) {
     verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
     item { ScreenTitle(stringResource(R.string.tab_plan), subtitle = stringResource(R.string.plan_subtitle)) }
+    item {
+      // SPEC 6.5: the quarterly review is reached from Plan (and from its reminder).
+      SectionCard {
+        SectionTitle(stringResource(R.string.review_title), icon = Icons.Filled.DateRange)
+        Text(stringResource(R.string.plan_review_body), style = MaterialTheme.typography.bodyLarge)
+        Button(onClick = onOpenReview, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.plan_review_open)) }
+      }
+    }
     item {
       SectionCard {
         SectionTitle(stringResource(R.string.plan_emphasis_title))

@@ -13,7 +13,7 @@ El texto del plan y de las frases vive en `app/src/main/assets/` y no se copia a
 | --- | --- | --- |
 | 1 | Base: assets, onboarding, Hoy, Plan con casillas que persisten | Hecha |
 | 2 | Frases en pantalla: widget, fondo, notificación diaria, mis frases, 123 frases nuevas | Hecha |
-| 3 | Pareja (solo lo de esposo), revisión trimestral, exportar/importar | Pendiente |
+| 3 | Frases en notificación grande (3 al día), resumen semanal, "Para ella", revisión trimestral con recordatorios, exportar/importar/borrar | Hecha |
 | 4 | Opcional: fondo animado, inglés, Play Store | Pendiente |
 
 ## Conseguir la APK sin compilar
@@ -83,10 +83,11 @@ La prueba instrumentada de Room necesita un teléfono o emulador conectado:
 ## Privacidad
 
 - No declara el permiso `INTERNET` (el manifiesto lo elimina de forma explícita).
-- Sin cuentas, analítica, informes de fallos ni anuncios. Sin copia en la nube ni entre dispositivos.
+- Sin cuentas, analítica, informes de fallos ni anuncios. Sin copia automática en la nube ni entre dispositivos: la única copia es la
+  que exportas tú en Ajustes → Tus datos, un archivo JSON que guardas donde quieras. Ahí mismo está "Borrar todos mis datos".
 - No hace llamadas ni lee contactos: nunca `CALL_PHONE` ni `READ_CONTACTS`.
 - Las fuentes del plan se abren en el navegador del teléfono; la app en sí no se conecta a nada.
-- Permisos: notificaciones (la frase del día, Android pregunta) y cambiar el fondo de pantalla (sin diálogo). La foto del fondo se elige con el
+- Permisos: notificaciones (las frases y los recordatorios, Android pregunta) y cambiar el fondo de pantalla (sin diálogo). La foto del fondo se elige con el
   selector del sistema, sin permiso de almacenamiento, y se guarda solo dentro de la app.
 
 Esta app no reemplaza a tu pediatra.

@@ -4,6 +4,7 @@
 > Se quitaron Momento difícil (911, 988, líneas, contactos, pasos de llanto y de "explotar"), el chequeo del domingo,
 > "Ella también", `ayuda.json` y las frases de `seguridad`. De la fase 3 queda solo lo de esposo.
 > En la fase 2 el dueño pidió reescribir `frases.json` (versión 2, 123 frases); eso manda sobre la sección 15.
+> En la fase 3 pidió tres frases al día en una notificación grande; eso manda sobre "1 frase al día" de la sección 7.5.
 > Donde este documento diga otra cosa, manda "Cambio de alcance" en `DECISIONS.md`. El resto del texto se deja como se entregó.
 
 Especificación para Claude Code. Nombre de trabajo: **Raíz** (cámbialo si quieres).

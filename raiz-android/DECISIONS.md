@@ -98,7 +98,7 @@ Se mantiene, para la fase 3, solo lo de esposo: "Pregúntale hoy: ¿cómo estás
   Hoy saluda según la hora ("Buenos días" de 5 a 11, "Buenas tardes" de 12 a 19, "Buenas noches" el resto) y muestra la fecha.
 - **Temporizador de juego especial:** cuenta mientras la pantalla está abierta (la mantiene encendida); no es un temporizador en segundo plano.
 - **Ajustes:** datos de la niña o el niño, quién usa la app, frase del día (hora y horas de silencio), widget, fondo de pantalla, qué frases salen,
-  "Acerca de", fuentes del plan y licencias de las tipografías. Exportar, importar y borrar llegan en la fase 3.
+  "Tus datos" (exportar, importar y borrar, fase 3), "Acerca de", fuentes del plan y licencias de las tipografías.
 
 ## Fase 2: frases en la pantalla del teléfono
 
@@ -118,7 +118,8 @@ Se mantiene, para la fase 3, solo lo de esposo: "Pregúntale hoy: ¿cómo estás
 - **Mis frases:** máximo 140 caracteres; se recortan los espacios de más. Entran en la rotación si "Incluir mis frases" está encendido (por defecto sí).
   Siempre las ve quien las escribió, sin importar el filtro de `voz`.
 - **Modo discreto (por defecto encendido):** en el fondo de pantalla no salen "Esposo y compañero" ni "Calma y paciencia", porque cualquiera ve la
-  pantalla de bloqueo. El widget y la notificación no cambian, porque solo se ven con el teléfono desbloqueado.
+  pantalla de bloqueo. Desde la fase 3 tampoco en las notificaciones: ahora son grandes y se leen completas en la pantalla de bloqueo
+  (antes este punto decía que la notificación no cambiaba). El widget no cambia, porque solo se ve con el teléfono desbloqueado.
 - **Si no queda ninguna frase** (por ejemplo, solo "Mis frases" y ninguna escrita), se usan todas las categorías antes que dejar la pantalla vacía.
 
 ### Widget
@@ -143,6 +144,8 @@ Se mantiene, para la fase 3, solo lo de esposo: "Pregúntale hoy: ¿cómo estás
 
 ### Frase del día (notificación)
 
+> En la fase 3 pasó a tres al día con letra grande; ver "Fase 3". Lo de abajo es cómo quedó en la fase 2.
+
 - Por defecto encendida a las 20:30, con horas de silencio de 22:00 a 07:00. Máximo una al día. Si WorkManager la ejecuta dentro de las horas
   de silencio (Android puede retrasarla), no se envía nada ese día.
 - Se programa como un trabajo único con la espera hasta la próxima hora elegida; al ejecutarse, programa el siguiente. WorkManager sobrevive
@@ -153,4 +156,80 @@ Se mantiene, para la fase 3, solo lo de esposo: "Pregúntale hoy: ¿cómo estás
   Así no gasta nada al abrir la app y funciona igual en las pruebas con Robolectric.
 - **Permisos que agrega WorkManager:** `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE` y `ACCESS_NETWORK_STATE`. Son permisos normales
   (sin diálogo) y ninguno da acceso a internet: `INTERNET` sigue quitado. Se dejan porque quitarlos puede romper WorkManager en algunos teléfonos.
+
+## Fase 3: crecer en casa
+
+Del alcance original de la fase 3 queda lo que no es de crisis (ver "Cambio de alcance"): resumen semanal de hábitos, la parte de esposo,
+revisión trimestral con recordatorios y exportar, importar y borrar.
+
+### Frases en notificación: tres al día y con letra grande
+
+- **Pedido del dueño:** "más que un fondo, notificaciones que ocupen la mitad de la pantalla, grandes para leerlas bien", tres al día.
+  Esto manda sobre la sección 7.5 ("como máximo 1 frase al día").
+- **Por qué no media pantalla fija:** Android no deja que una app dibuje una notificación de ese tamaño. Lo que se ve encima de todo es la
+  notificación emergente, unos segundos. Las otras vías son una ventana sobre otras apps (permiso especial que el usuario activa a mano
+  y que Google Play revisa con lupa) o la "pantalla completa" de llamadas y alarmas (Play solo la permite para eso). Ninguna vale para una frase.
+- **Lo que se hizo:** notificación con diseño propio. Plegada: la frase en Lora 17 sp, 2 líneas. Desplegada: Lora 24 sp, hasta 6 líneas,
+  y debajo "Toca para leerla en grande". Al tocarla se abre una pantalla de lectura a pantalla completa (letra de 26 a 40 sp según el largo,
+  con favorita y "Otra frase"). Tocar la frase de Hoy abre la misma pantalla.
+- **Horas:** mañana 08:00, mediodía 13:30 y noche 20:30, cada una con su hora y su interruptor. La de la noche usa la clave de la fase 2,
+  así que quien ya había cambiado la hora la conserva.
+- **Una por momento, nunca de más:** se guarda el último momento enviado. Si el teléfono estuvo apagado y WorkManager corre tarde, se envía
+  solo el último momento pendiente, no todos los atrasados. Dentro de las horas de silencio no se envía nada.
+- **Canal "Frases" con prioridad alta**, para que salga como emergente. Reemplaza al canal "Frase del día", que se borra: Android no deja subir
+  la importancia de un canal ya creado. Se usa siempre el mismo id de notificación, así una frase nueva reemplaza a la anterior.
+- **Visible en la pantalla de bloqueo** (la idea es leerla sin desbloquear). Por eso el modo discreto ahora también cubre las notificaciones.
+- **No se envía nada antes de terminar la bienvenida.**
+
+### Resumen semanal (6.4)
+
+- Una línea dentro de la tarjeta de hábitos: "Esta semana: X de Y días con la mayoría de hábitos."
+- Un día cuenta si se marcó al menos el 60 % (redondeando hacia arriba) de los hábitos que tocan hoy.
+- La ventana es de 7 días contando hoy, pero no empieza antes del primer hábito marcado: el primer día dice "0 de 1", no "0 de 7".
+- **"Semana dura"** solo con la ventana completa (7 días de uso) y menos de 3 días buenos, para no decirlo en la primera semana.
+- Sin rachas ni gráficos.
+
+### Para ella (6.9, solo lo de esposo)
+
+- Los miércoles aparece en Hoy una sección plegada: "Para ella" si usa la app papá, "Para tu pareja" si no.
+- Dentro: "Pregúntale hoy: ¿cómo estás de verdad?" con "Escucha sin arreglar. No hace falta tener la respuesta." y "Esta semana, de esto me
+  encargo yo": sugerencias (las de la SPEC) u "Otra cosa" con texto libre de hasta 80 caracteres.
+- El encargo es de la semana (de lunes a domingo). Se muestra en Hoy todos los días hasta marcarlo como hecho, aunque pase la semana.
+  Elegir uno nuevo reemplaza al pendiente. Sin recordatorios.
+- No están las señales a vigilar ni la línea de ayuda (ver "Cambio de alcance").
+
+### Revisión de cada 3 meses (6.5)
+
+- Desde Plan ("Hacer la revisión") y desde su recordatorio. Las 8 áreas de `revision_trimestral`, cada una con "Sí / A medias / No" y nota
+  opcional (hasta 280 caracteres). Con "No" aparece "Qué hacer:" con la `accion` del área. Se guarda solo cuando las 8 tienen respuesta.
+- Se guarda con la fecha; las respuestas van en JSON con el nombre del área, así una revisión vieja se sigue leyendo aunque cambie el plan.
+  El historial está plegado al final de la misma pantalla.
+- **Próxima revisión:** 90 días después de guardar. La primera vez, 90 días después de abrir la app con esta versión.
+
+### Recordatorios (7.5)
+
+- Una revisión al día, hacia las 10:00 (WorkManager puede atrasarla). Canal propio, "Recordatorios", aparte del de frases.
+- **Revisión:** cuando llega la fecha, un aviso que abre la revisión. Una vez por fecha: si no se hace, no insiste.
+- **Consulta con el pediatra:** si el bloque actual tiene una tarea sin marcar que empieza por "Consulta", un aviso con su texto que abre Hoy.
+  Una vez por tarea, y solo con el plan en curso (de 15 meses en adelante, antes de terminar).
+- Nada en horas de silencio ni antes de terminar la bienvenida.
+
+### Tus datos: exportar, importar y borrar (6.10)
+
+- **Exportar:** el selector de archivos del sistema (Storage Access Framework) crea `raiz-copia-AAAA-MM-DD.json` donde la persona elija
+  (Descargas, Drive, etc.). La app sigue sin internet: si la copia termina en la nube, es porque la persona la guardó ahí.
+- **Formato** (`formato: 1`): JSON legible, campos en español (`tareas`, `habitos`, `revisiones`, `encargos`, `favoritas`, `mis_frases`),
+  fechas ISO. Los ajustes van en `ajustes` con su nombre interno. Las frases propias conservan su id, porque una favorita o el widget
+  pueden apuntar a ellas. Sin cifrar: una contraseña olvidada dejaría la copia inútil, y así se puede leer.
+- **No va en la copia:** la foto del fondo, si la rotación del fondo está encendida (encenderla cambia el fondo del teléfono, así que se hace
+  a mano), cuándo salió la última frase y el historial de frases mostradas. Al importar, esos ajustes del teléfono se quedan como estaban.
+- **Importar:** desde Ajustes y desde la primera pantalla ("¿Ya usabas Raíz? Importar una copia"), para una instalación limpia.
+  Primero se lee y se revisa toda la copia (tipos, fechas, rangos, largos, sin fecha de nacimiento no vale). Si algo está mal no se cambia
+  nada y se explica: no es una copia de Raíz, es de una versión más nueva, está dañada o es demasiado grande (más de 5 MB). Si está bien,
+  se muestra de cuándo es y qué trae, y se importa solo al confirmar. Importar reemplaza los datos; las tablas cambian en una sola transacción.
+  Un ajuste desconocido (de una versión posterior con el mismo formato) se ignora.
+- **Borrar todos mis datos:** con confirmación. Borra las tablas, todos los ajustes y la foto del fondo, quita las notificaciones y detiene
+  la rotación del fondo. La app vuelve a la bienvenida, vacía. El fondo que esté puesto en el teléfono se queda (Android no deja quitarlo).
+- **Bienvenida vacía después de borrar:** el borrador de la bienvenida vive mientras la app está abierta; ahora se vacía al terminarla.
+  Antes de este arreglo, después de borrar se volvía a ver el nombre y la fecha anteriores.
 

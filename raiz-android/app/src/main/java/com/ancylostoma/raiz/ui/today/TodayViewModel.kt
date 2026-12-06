@@ -2,8 +2,11 @@ package com.ancylostoma.raiz.ui.today
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ancylostoma.raiz.data.CoupleRepository
 import com.ancylostoma.raiz.data.PhraseRepository
 import com.ancylostoma.raiz.data.ProgressRepository
+import com.ancylostoma.raiz.data.db.WeeklyChore
+import com.ancylostoma.raiz.data.prefs.Caregiver
 import com.ancylostoma.raiz.data.prefs.UserPrefsRepository
 import com.ancylostoma.raiz.domain.Age
 import com.ancylostoma.raiz.domain.AgeCalculator
@@ -12,6 +15,8 @@ import com.ancylostoma.raiz.domain.DailyHabit
 import com.ancylostoma.raiz.domain.PhraseCandidate
 import com.ancylostoma.raiz.domain.PlanPosition
 import com.ancylostoma.raiz.domain.StageResolver
+import com.ancylostoma.raiz.domain.WeekSummary
+import com.ancylostoma.raiz.domain.WeeklySummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +46,18 @@ enum class Greeting {
   }
 }
 
+/** The husband part (SPEC 6.9, reduced): Wednesday section and the weekly chore. */
+data class CoupleState(
+  /** Wednesday: show the folded "Para ella" section. */
+  val coupleDay: Boolean = false,
+  /** "Papá" reads "ella"; anyone else reads "tu pareja". */
+  val partnerIsShe: Boolean = true,
+  /** Chore not done yet, from this week or an earlier one. */
+  val pending: WeeklyChore? = null,
+  /** This week's chore if it is already done. */
+  val doneThisWeek: WeeklyChore? = null,
+)
+
 data class TodayUiState(
   val loading: Boolean = true,
   val date: LocalDate? = null,
@@ -56,6 +73,8 @@ data class TodayUiState(
   val nextTasks: List<BlockTask> = emptyList(),
   val todayBlocksComplete: Boolean = false,
   val earlierTasks: List<BlockTask> = emptyList(),
+  val week: WeekSummary? = null,
+  val couple: CoupleState = CoupleState(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -63,6 +82,7 @@ class TodayViewModel(
   private val prefs: UserPrefsRepository,
   private val progress: ProgressRepository,
   private val phrases: PhraseRepository,
+  private val couple: CoupleRepository,
   private val resolverProvider: () -> StageResolver,
   private val clock: Clock,
 ) : ViewModel() {
@@ -110,7 +130,29 @@ class TodayViewModel(
 
   private val header = combine(today, greeting) { d, g -> d to g }
 
-  val state: StateFlow<TodayUiState> = combine(planPart, doneHabits, phrasePart, header) { plan, habitsDone, (p, fav), (day, greet) ->
+  private val weekPart = combine(
+    today.flatMapLatest { progress.doneHabitsByDay(it.minusDays(WeeklySummary.WINDOW - 1L), it) },
+    progress.firstHabitDay,
+  ) { byDay, first -> byDay to first }
+
+  private val couplePart = combine(
+    today.flatMapLatest { day -> couple.week(day).map { day to it } },
+    couple.pending,
+    prefs.settings.map { it.caregiver }.distinctUntilChanged(),
+  ) { (day, week), pending, caregiver ->
+    CoupleState(
+      coupleDay = CoupleRepository.isCoupleDay(day),
+      partnerIsShe = caregiver == Caregiver.DAD,
+      pending = pending,
+      doneThisWeek = week?.takeIf { it.done },
+    )
+  }
+
+  private val extras = combine(weekPart, couplePart) { w, c -> w to c }
+
+  val state: StateFlow<TodayUiState> = combine(planPart, doneHabits, phrasePart, header, extras) { plan, habitsDone, (p, fav), (day, greet), extra ->
+    val (week, coupleState) = extra
+    val (byDay, firstUse) = week
     TodayUiState(
       loading = false,
       date = day,
@@ -126,6 +168,8 @@ class TodayViewModel(
       nextTasks = plan.nextTasks,
       todayBlocksComplete = plan.complete,
       earlierTasks = plan.earlier,
+      week = WeeklySummary.compute(day, plan.habits.map { it.id }, byDay, firstUse),
+      couple = coupleState,
     )
   }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUiState())
 
@@ -158,5 +202,14 @@ class TodayViewModel(
 
   fun setTask(taskId: String, done: Boolean) {
     viewModelScope.launch { progress.setTaskDone(taskId, done) }
+  }
+
+  /** Picks this week's chore; [onDone] gets false if the text is blank or too long. */
+  fun chooseChore(text: String, onDone: (Boolean) -> Unit = {}) {
+    viewModelScope.launch { onDone(couple.choose(text, today.value)) }
+  }
+
+  fun setChoreDone(chore: WeeklyChore, done: Boolean) {
+    viewModelScope.launch { couple.setDone(chore, done) }
   }
 }

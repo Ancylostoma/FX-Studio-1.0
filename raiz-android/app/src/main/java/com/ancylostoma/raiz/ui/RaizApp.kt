@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -37,6 +38,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.ancylostoma.raiz.R
 import com.ancylostoma.raiz.data.prefs.UserSettings
 import com.ancylostoma.raiz.ui.common.appViewModel
@@ -46,6 +48,11 @@ import com.ancylostoma.raiz.ui.phrases.PhrasesScreen
 import com.ancylostoma.raiz.ui.phrases.PhrasesViewModel
 import com.ancylostoma.raiz.ui.plan.PlanScreen
 import com.ancylostoma.raiz.ui.plan.PlanViewModel
+import com.ancylostoma.raiz.ui.read.ReadScreen
+import com.ancylostoma.raiz.ui.read.ReadViewModel
+import com.ancylostoma.raiz.ui.review.ReviewScreen
+import com.ancylostoma.raiz.ui.review.ReviewViewModel
+import com.ancylostoma.raiz.ui.settings.DataViewModel
 import com.ancylostoma.raiz.ui.settings.SettingsScreen
 import com.ancylostoma.raiz.ui.settings.SettingsViewModel
 import com.ancylostoma.raiz.ui.today.SpecialPlayScreen
@@ -54,6 +61,7 @@ import com.ancylostoma.raiz.ui.today.TodayViewModel
 import com.ancylostoma.raiz.ui.wallpaper.WallpaperScreen
 import com.ancylostoma.raiz.ui.wallpaper.WallpaperViewModel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 
 // Routes must stay public: navigation reads their serializers by reflection.
@@ -64,6 +72,14 @@ import kotlinx.serialization.Serializable
 @Serializable object SettingsRoute
 @Serializable object SpecialPlayRoute
 @Serializable object WallpaperRoute
+@Serializable data class ReadRoute(val phraseId: String)
+@Serializable object ReviewRoute
+
+/** Where a tapped notification opens the app. */
+sealed interface OpenTarget {
+  data class Phrase(val id: String) : OpenTarget
+  data object Review : OpenTarget
+}
 
 /** Quote marks, for the Frases tab. */
 private val QuoteIcon: ImageVector by lazy {
@@ -89,13 +105,14 @@ private val tabs = listOf(
 /** Toolbar title for screens reached from a tab. */
 private fun NavDestination?.title(): Int = when {
   this?.hasRoute(WallpaperRoute::class) == true -> R.string.wallpaper_title
+  this?.hasRoute(ReviewRoute::class) == true -> R.string.review_title
   else -> R.string.play_title
 }
 
 private fun NavDestination?.isTab(): Boolean = tabs.any { tab -> this?.hierarchy?.any { it.hasRoute(tab.route::class) } == true }
 
 @Composable
-fun RaizApp(settingsFlow: Flow<UserSettings>) {
+fun RaizApp(settingsFlow: Flow<UserSettings>, openTarget: StateFlow<OpenTarget?>, onOpened: () -> Unit) {
   val settings by settingsFlow.collectAsStateWithLifecycle(initialValue = null)
   val s = settings ?: run {
     Surface(Modifier.fillMaxSize()) {}
@@ -103,28 +120,44 @@ fun RaizApp(settingsFlow: Flow<UserSettings>) {
   }
   if (!s.onboardingDone) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
-      OnboardingScreen(appViewModel { c, h -> OnboardingViewModel(c.prefs, h) }, Modifier.padding(padding))
+      OnboardingScreen(
+        appViewModel { c, h -> OnboardingViewModel(c.prefs, h) },
+        appViewModel { c, _ -> DataViewModel(c.dataActions, c.clock) },
+        Modifier.padding(padding),
+      )
     }
     return
   }
 
   val nav = rememberNavController()
+  // A tapped notification opens its screen over whatever was open.
+  val target by openTarget.collectAsStateWithLifecycle()
+  LaunchedEffect(target) {
+    when (val t = target) {
+      is OpenTarget.Phrase -> nav.navigate(ReadRoute(t.id)) { launchSingleTop = true }
+      OpenTarget.Review -> nav.navigate(ReviewRoute) { launchSingleTop = true }
+      null -> return@LaunchedEffect
+    }
+    onOpened()
+  }
   AppScaffold(nav) { padding ->
     NavHost(nav, startDestination = TodayRoute) {
       composable<TodayRoute> {
         TodayScreen(
           vm = appViewModel { c, _ ->
-            TodayViewModel(c.prefs, c.progress, c.phrases, { c.stageResolver }, c.clock)
+            TodayViewModel(c.prefs, c.progress, c.phrases, c.couple, { c.stageResolver }, c.clock)
           },
           onSpecialPlay = { nav.navigate(SpecialPlayRoute) },
           onSeeAllTasks = { nav.navigateToTab(PlanRoute) },
+          onReadPhrase = { nav.navigate(ReadRoute(it)) },
           modifier = Modifier.padding(padding),
         )
       }
       composable<PlanRoute> {
         PlanScreen(
           appViewModel { c, h -> PlanViewModel(c.prefs, c.progress, { c.stageResolver }, { c.content.plan }, c.clock, h) },
-          Modifier.padding(padding),
+          onOpenReview = { nav.navigate(ReviewRoute) },
+          modifier = Modifier.padding(padding),
         )
       }
       composable<PhrasesRoute> {
@@ -138,12 +171,27 @@ fun RaizApp(settingsFlow: Flow<UserSettings>) {
           appViewModel { c, _ ->
             SettingsViewModel(c.prefs, c.content, c.screenPrefs) { c.work.scheduleDailyPhrase(it, replace = true) }
           },
+          data = appViewModel { c, _ -> DataViewModel(c.dataActions, c.clock) },
           onOpenWallpaper = { nav.navigate(WallpaperRoute) },
           modifier = Modifier.padding(padding),
         )
       }
       composable<SpecialPlayRoute> {
         SpecialPlayScreen(childName = s.childName, modifier = Modifier.padding(padding))
+      }
+      composable<ReadRoute> { entry ->
+        val id = entry.toRoute<ReadRoute>().phraseId
+        ReadScreen(
+          appViewModel { c, _ -> ReadViewModel(c.phrases, id) },
+          onClose = { if (!nav.popBackStack()) nav.navigateToTab(TodayRoute) },
+        )
+      }
+      composable<ReviewRoute> {
+        ReviewScreen(
+          appViewModel { c, h -> ReviewViewModel(c.content.plan.quarterlyReview, c.reviews, h) },
+          onDone = { if (!nav.popBackStack()) nav.navigateToTab(TodayRoute) },
+          modifier = Modifier.padding(padding),
+        )
       }
       composable<WallpaperRoute> {
         WallpaperScreen(
@@ -173,11 +221,13 @@ private fun AppScaffold(nav: NavHostController, content: @Composable (PaddingVal
   val entry by nav.currentBackStackEntryAsState()
   val destination = entry?.destination
   val onTab = destination.isTab() || destination == null
+  // Reading a phrase is full screen: no bars at all.
+  val immersive = destination?.hasRoute(ReadRoute::class) == true
 
   Scaffold(
     containerColor = MaterialTheme.colorScheme.background,
     topBar = {
-      if (!onTab) {
+      if (!onTab && !immersive) {
         TopAppBar(
           title = { Text(stringResource(destination.title()), style = MaterialTheme.typography.titleLarge) },
           navigationIcon = {

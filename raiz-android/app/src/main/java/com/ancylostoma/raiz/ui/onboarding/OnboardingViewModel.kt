@@ -47,7 +47,22 @@ class OnboardingViewModel(
   fun finish() {
     val d = draft.value
     val birth = d.birthDate ?: return
-    viewModelScope.launch { prefs.completeOnboarding(birth, d.childName, d.caregiver) }
+    viewModelScope.launch {
+      prefs.completeOnboarding(birth, d.childName, d.caregiver)
+      clearDraft()
+    }
+  }
+
+  /**
+   * This view model outlives the first screen (it belongs to the activity): after
+   * "Borrar todos mis datos" the first screen must start empty, not with the old name.
+   */
+  private fun clearDraft() {
+    // Set back, not removed: removing a key also detaches the state flows [draft] reads.
+    handle[STEP] = 0
+    handle[BIRTH] = null
+    handle[NAME] = ""
+    handle[CAREGIVER] = Caregiver.DAD.name
   }
 
   companion object {

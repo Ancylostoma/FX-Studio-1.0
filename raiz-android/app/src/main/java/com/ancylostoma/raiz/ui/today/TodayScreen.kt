@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -58,6 +59,20 @@ import com.ancylostoma.raiz.ui.theme.Lora
 import com.ancylostoma.raiz.ui.theme.RaizTheme
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import com.ancylostoma.raiz.data.CoupleRepository
+import com.ancylostoma.raiz.data.db.WeeklyChore
 
 /** Today (SPEC 6.2): what matters is on the first screen, usable with one hand. */
 @Composable
@@ -65,6 +80,7 @@ fun TodayScreen(
   vm: TodayViewModel,
   onSpecialPlay: () -> Unit,
   onSeeAllTasks: () -> Unit,
+  onReadPhrase: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val state by vm.state.collectAsStateWithLifecycle()
@@ -80,7 +96,7 @@ fun TodayScreen(
     verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
     item { Header(state) }
-    item { PhraseCard(state, onOther = vm::otherPhrase, onSave = vm::toggleFavorite) }
+    item { PhraseCard(state, onOther = vm::otherPhrase, onSave = vm::toggleFavorite, onRead = onReadPhrase) }
     item { AgeStageCard(state, onSeeHistory = onSeeAllTasks) }
 
     if (state.habits.isNotEmpty()) {
@@ -109,11 +125,24 @@ fun TodayScreen(
               detail = h.detail,
             )
           }
+          state.week?.let { w ->
+            // SPEC 6.4: one line, no streaks, no chart.
+            Text(
+              if (w.hard) stringResource(R.string.today_week_hard) else pluralStringResource(R.plurals.today_week_summary, w.days, w.goodDays, w.days),
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.secondary,
+              modifier = Modifier.padding(top = 4.dp),
+            )
+          }
         }
       }
     }
 
     item { SpecialPlayCard(onSpecialPlay) }
+
+    if (state.couple.coupleDay || state.couple.pending != null) {
+      item { CoupleCard(state.couple, onChoose = vm::chooseChore, onDone = vm::setChoreDone) }
+    }
 
     if (state.position !is PlanPosition.Finished) {
       item {
@@ -192,7 +221,7 @@ private fun Header(state: TodayUiState) {
 private val PhraseHeroStyle = TextStyle(fontFamily = Lora, fontSize = 23.sp, lineHeight = 32.sp)
 
 @Composable
-private fun PhraseCard(state: TodayUiState, onOther: () -> Unit, onSave: () -> Unit) {
+private fun PhraseCard(state: TodayUiState, onOther: () -> Unit, onSave: () -> Unit, onRead: (String) -> Unit) {
   val phrase = state.phrase ?: return
   val extra = RaizTheme.extra
   Box(
@@ -215,7 +244,16 @@ private fun PhraseCard(state: TodayUiState, onOther: () -> Unit, onSave: () -> U
         color = extra.onHeroMuted,
       )
       Spacer(Modifier.padding(top = 10.dp))
-      Text(phrase.text, style = PhraseHeroStyle, color = extra.onHero)
+      // Tap the phrase to read it full screen.
+      val readCd = stringResource(R.string.phrase_read_cd)
+      Text(
+        phrase.text,
+        style = PhraseHeroStyle,
+        color = extra.onHero,
+        modifier = Modifier
+          .clip(MaterialTheme.shapes.small)
+          .clickable(onClickLabel = readCd) { onRead(phrase.id) },
+      )
       Spacer(Modifier.padding(top = 18.dp))
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val otherCd = stringResource(R.string.phrase_other_cd)
@@ -322,3 +360,70 @@ private fun SpecialPlayCard(onClick: () -> Unit) {
     }
   }
 }
+
+/**
+ * SPEC 6.9, husband part only: on Wednesdays a folded section with "Pregúntale hoy" and the
+ * weekly chore; other days only the chore, until it is done. No reminders.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CoupleCard(c: CoupleState, onChoose: (String, (Boolean) -> Unit) -> Unit, onDone: (WeeklyChore, Boolean) -> Unit) {
+  val choreTitle = stringResource(R.string.couple_chore_title)
+  if (!c.coupleDay) {
+    val chore = c.pending ?: return
+    SectionCard {
+      SectionTitle(choreTitle, icon = Icons.Filled.Home)
+      CheckRow(checked = false, onCheckedChange = { onDone(chore, it) }, title = chore.text)
+    }
+    return
+  }
+  ExpandableCard(
+    title = stringResource(if (c.partnerIsShe) R.string.couple_title_she else R.string.couple_title_partner),
+    icon = Icons.Filled.FavoriteBorder,
+  ) {
+    Text(stringResource(R.string.couple_ask), style = MaterialTheme.typography.titleMedium)
+    Text(
+      stringResource(R.string.couple_ask_body),
+      style = MaterialTheme.typography.bodyLarge,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    Text(choreTitle, style = MaterialTheme.typography.titleMedium)
+    when {
+      c.pending != null -> CheckRow(checked = false, onCheckedChange = { onDone(c.pending, it) }, title = c.pending.text)
+      c.doneThisWeek != null -> Text(
+        stringResource(R.string.couple_chore_done, c.doneThisWeek.text),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.primary,
+      )
+      else -> ChorePicker(onChoose)
+    }
+  }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChorePicker(onChoose: (String, (Boolean) -> Unit) -> Unit) {
+  var other by rememberSaveable { mutableStateOf("") }
+  val suggestions = stringArrayResource(R.array.chore_suggestions)
+  FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    suggestions.forEach { s ->
+      SuggestionChip(onClick = { onChoose(s) {} }, label = { Text(s) }, modifier = Modifier.heightIn(min = 48.dp))
+    }
+  }
+  OutlinedTextField(
+    value = other,
+    onValueChange = { if (it.length <= CoupleRepository.MAX_LENGTH) other = it },
+    label = { Text(stringResource(R.string.couple_chore_other)) },
+    singleLine = true,
+    shape = MaterialTheme.shapes.medium,
+    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+    modifier = Modifier.fillMaxWidth(),
+  )
+  Button(
+    onClick = { onChoose(other) { ok -> if (ok) other = "" } },
+    enabled = other.isNotBlank(),
+    modifier = Modifier.heightIn(min = 48.dp),
+  ) { Text(stringResource(R.string.couple_chore_save)) }
+}
+

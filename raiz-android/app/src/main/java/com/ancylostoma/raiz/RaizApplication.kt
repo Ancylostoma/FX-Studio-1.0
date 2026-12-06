@@ -7,6 +7,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import com.ancylostoma.raiz.data.ReviewRepository
+import java.time.LocalDate
 import com.ancylostoma.raiz.work.DailyPhraseNotifier
 
 /**
@@ -31,6 +33,9 @@ class RaizApplication : Application(), Configuration.Provider {
       // Keeps the daily phrase booked (KEEP: an existing booking is not moved).
       // WorkManager itself survives reboots, so no boot receiver is needed.
       container.work.scheduleDailyPhrase(container.screenPrefs.notifications.first(), replace = false)
+      container.work.scheduleReminders(replace = false)
+      // First quarterly review: 90 days after the app is first opened (SPEC 6.5).
+      container.reminderPrefs.ensureReviewDue(LocalDate.now(container.clock).plusDays(ReviewRepository.INTERVAL_DAYS))
     }
   }
 }

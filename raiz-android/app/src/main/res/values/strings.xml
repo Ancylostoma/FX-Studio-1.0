@@ -40,7 +40,7 @@
 
     <!-- Notifications -->
     <string name="notif_title">Notificaciones</string>
-    <string name="notif_body">Como máximo una frase al día, nunca en tus horas de silencio.</string>
+    <string name="notif_body">Hasta tres frases al día, con letra grande, nunca en tus horas de silencio.</string>
     <string name="notif_allow">Permitir notificaciones</string>
     <string name="notif_granted">Notificaciones permitidas.</string>
     <string name="notif_denied">Sin notificaciones. Puedes cambiarlo en los ajustes del teléfono.</string>
@@ -139,9 +139,12 @@
     <string name="widget_empty">Abre Raíz para ver tu frase.</string>
 
     <!-- Daily notification -->
-    <string name="notif_daily_title">Tu frase de hoy</string>
-    <string name="notif_channel_daily">Frase del día</string>
-    <string name="notif_channel_daily_body">Una frase al día, a la hora que elijas, nunca en tus horas de silencio.</string>
+    <string name="notif_daily_title">Una frase para ti</string>
+    <string name="notif_tap_to_read">Toca para leerla en pantalla completa</string>
+    <string name="notif_channel_phrases">Frases</string>
+    <string name="notif_channel_phrases_body">Hasta tres frases al día, a las horas que elijas, nunca en tus horas de silencio.</string>
+    <string name="notif_channel_reminders">Recordatorios</string>
+    <string name="notif_channel_reminders_body">La revisión cada tres meses y las consultas con el pediatra que tocan según la edad.</string>
 
     <!-- Settings -->
     <string name="settings_child">Tu hija o hijo</string>
@@ -202,10 +205,13 @@
     <string name="wallpaper_restore_hint">Para volver a tu fondo anterior, elígelo en los ajustes del teléfono.</string>
 
     <!-- Phase 2: settings -->
-    <string name="settings_daily">Frase del día</string>
-    <string name="settings_daily_switch">Recibir una frase al día</string>
-    <string name="settings_daily_switch_body">Una sola notificación, a la hora que elijas.</string>
-    <string name="settings_daily_time">Hora</string>
+    <string name="settings_daily">Frases en notificación</string>
+    <string name="settings_daily_switch">Recibir frases</string>
+    <string name="settings_daily_switch_body">Con letra grande. Tócala para leerla en pantalla completa.</string>
+    <string name="settings_slot_morning">Mañana</string>
+    <string name="settings_slot_midday">Mediodía</string>
+    <string name="settings_slot_night">Noche</string>
+    <string name="settings_slot_cd">%1$s, a las %2$s</string>
     <string name="settings_quiet_start">Silencio desde</string>
     <string name="settings_quiet_end">Silencio hasta</string>
     <string name="settings_quiet_body">En las horas de silencio no llega nada.</string>
@@ -221,5 +227,85 @@
     <string name="settings_rotation_body">En el widget, el fondo y la frase del día.</string>
     <string name="settings_include_mine">Incluir mis frases</string>
     <string name="settings_discreet">Modo discreto</string>
-    <string name="settings_discreet_body">En el fondo de pantalla no salen frases de pareja ni de calma: cualquiera puede ver tu pantalla de bloqueo.</string>
+    <string name="settings_discreet_body">En el fondo de pantalla y en las notificaciones no salen frases de pareja ni de calma: cualquiera puede ver tu pantalla de bloqueo.</string>
+
+    <!-- Phase 3: reading a phrase full screen -->
+    <string name="read_close">Cerrar</string>
+    <string name="phrase_read_cd">Leer en pantalla completa</string>
+    <string name="read_other">Otra frase</string>
+    <string name="read_missing">Esa frase ya no está. Aquí tienes otra.</string>
+
+    <!-- Phase 3: weekly habits summary (SPEC 6.4) -->
+    <plurals name="today_week_summary">
+        <item quantity="one">Esta semana: %1$d de %2$d día con la mayoría de hábitos.</item>
+        <item quantity="other">Esta semana: %1$d de %2$d días con la mayoría de hábitos.</item>
+    </plurals>
+    <string name="today_week_hard">Semana dura. Mañana, solo lectura y juego especial: con eso basta.</string>
+
+    <!-- Phase 3: husband part (SPEC 6.9, reduced) -->
+    <string name="couple_title_she">Para ella</string>
+    <string name="couple_title_partner">Para tu pareja</string>
+    <string name="couple_ask">Pregúntale hoy: ¿cómo estás de verdad?</string>
+    <string name="couple_ask_body">Escucha sin arreglar. No hace falta tener la respuesta.</string>
+    <string name="couple_chore_title">Esta semana, de esto me encargo yo</string>
+    <string name="couple_chore_other">Otra cosa</string>
+    <string name="couple_chore_save">Me encargo</string>
+    <string name="couple_chore_done">Hecho esta semana: %s.</string>
+    <string-array name="chore_suggestions">
+        <item>Las compras</item>
+        <item>Los baños de la noche</item>
+        <item>Lavar los biberones</item>
+        <item>La ropa</item>
+        <item>Una noche entera con el bebé</item>
+    </string-array>
+
+    <!-- Phase 3: quarterly review (SPEC 6.5) and reminders (SPEC 7.5) -->
+    <string name="review_title">Revisión de cada 3 meses</string>
+    <string name="review_intro">Ocho preguntas. Responde con lo que ves hoy; no hay respuestas malas.</string>
+    <string name="review_next">Próxima revisión: %s</string>
+    <string name="review_watch">Ojo si: %s</string>
+    <string name="review_yes">Sí</string>
+    <string name="review_partly">A medias</string>
+    <string name="review_no">No</string>
+    <string name="review_action">Qué hacer: %s</string>
+    <string name="review_note">Nota (opcional)</string>
+    <string name="review_save">Guardar la revisión</string>
+    <string name="review_answer_all">Responde las ocho para poder guardarla.</string>
+    <string name="review_saved">Guardada. La próxima, el %s.</string>
+    <string name="review_history">Revisiones anteriores (%d)</string>
+    <string name="review_past_line">%1$s: %2$s</string>
+    <string name="plan_review_body">Ocho preguntas para ver cómo va: desarrollo, sueño, vínculo, lenguaje… y tú.</string>
+    <string name="plan_review_open">Hacer la revisión</string>
+    <string name="reminder_review_title">Toca la revisión de cada 3 meses</string>
+    <string name="reminder_review_body">Ocho preguntas para ver cómo va. Unos minutos, cuando puedas.</string>
+    <string name="reminder_consult_title">Consulta con el pediatra</string>
+    <!-- Your data: export, import, delete (SPEC 6.10) -->
+    <string name="cancel">Cancelar</string>
+    <string name="data_title">Tus datos</string>
+    <string name="data_body">Todo se guarda solo en este teléfono. Para no perderlo si cambias de teléfono, guarda una copia en un archivo (por ejemplo, en Drive o en tu correo).</string>
+    <string name="data_export">Exportar una copia</string>
+    <string name="data_import">Importar una copia</string>
+    <string name="data_photo_note">La copia lleva el avance, los hábitos, las revisiones, tus frases y los ajustes. La foto del fondo de pantalla no va en la copia.</string>
+    <string name="data_delete">Borrar todos mis datos</string>
+    <string name="data_delete_title">¿Borrar todos tus datos?</string>
+    <string name="data_delete_body">Se borran de este teléfono la fecha de nacimiento y el nombre, el avance del plan, los hábitos, las revisiones, los encargos de la semana, tus frases y favoritas, y la foto del fondo. No se puede deshacer.\n\nSi quieres conservarlos, exporta antes una copia.\n\nEl fondo de pantalla que esté puesto se queda: cámbialo en los ajustes del teléfono.</string>
+    <string name="data_delete_confirm">Borrar todo</string>
+    <string name="data_import_title">¿Importar esta copia?</string>
+    <string name="data_import_from">Copia del %1$s.</string>
+    <string name="data_import_from_named">Copia del %1$s, de %2$s.</string>
+    <string name="data_import_counts">Tareas hechas: %1$d\nDías con hábitos: %2$d\nRevisiones: %3$d\nFrases tuyas: %4$d</string>
+    <string name="data_import_replaces">Reemplaza lo que hay ahora en la app. El fondo de pantalla de este teléfono no cambia.</string>
+    <string name="data_import_confirm">Importar</string>
+    <string name="data_import_onboarding">¿Ya usabas Raíz? Importar una copia</string>
+    <string name="data_exported">Copia guardada.</string>
+    <string name="data_export_failed">No se pudo guardar la copia. Prueba en otra carpeta.</string>
+    <string name="data_imported">Copia importada.</string>
+    <string name="data_import_failed">No se pudo importar la copia. Tus datos siguen como estaban.</string>
+    <string name="data_delete_failed">No se pudo borrar todo. Vuelve a intentarlo.</string>
+    <string name="data_no_files_app">No hay una app de archivos en este teléfono.</string>
+    <string name="data_problem_not_a_copy">Ese archivo no es una copia de Raíz.</string>
+    <string name="data_problem_newer">Esa copia es de una versión más nueva de Raíz. Actualiza la app y vuelve a intentarlo.</string>
+    <string name="data_problem_damaged">La copia está dañada o incompleta. No se cambió nada.</string>
+    <string name="data_problem_too_big">Ese archivo es demasiado grande para ser una copia de Raíz.</string>
+    <string name="data_problem_unreadable">No se pudo abrir el archivo.</string>
 </resources>

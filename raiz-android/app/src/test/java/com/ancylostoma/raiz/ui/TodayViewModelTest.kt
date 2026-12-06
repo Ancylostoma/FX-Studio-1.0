@@ -7,7 +7,11 @@ import com.ancylostoma.raiz.FakeHabitDao
 import com.ancylostoma.raiz.FakePhraseDao
 import com.ancylostoma.raiz.FakeTaskDao
 import com.ancylostoma.raiz.TestAssets
+import com.ancylostoma.raiz.FakeChoreDao
+import com.ancylostoma.raiz.data.CoupleRepository
 import com.ancylostoma.raiz.data.PhraseRepository
+import com.ancylostoma.raiz.data.db.HabitLog
+import com.ancylostoma.raiz.domain.WeekSummary
 import com.ancylostoma.raiz.data.ProgressRepository
 import com.ancylostoma.raiz.data.prefs.Caregiver
 import com.ancylostoma.raiz.data.prefs.ScreenPrefsRepository
@@ -49,25 +53,28 @@ class TodayViewModelTest {
 
   @get:Rule val tmp = TemporaryFolder()
 
-  private val today = LocalDate.parse("2026-12-06")
-  private val clock = Clock.fixed(LocalDateTime.of(today, java.time.LocalTime.of(9, 0)).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
+  private val today = LocalDate.parse("2026-12-06") // a Sunday
   private val tasks = FakeTaskDao()
   private val habits = FakeHabitDao()
   private val phraseDao = FakePhraseDao()
+  private val chores = FakeChoreDao()
+
+  private fun clockAt(day: LocalDate) = Clock.fixed(LocalDateTime.of(day, java.time.LocalTime.of(9, 0)).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
 
   @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
   @After fun tearDown() = Dispatchers.resetMain()
 
   /** Saves the onboarding first, as the app does: Today only exists after it. */
-  private suspend fun TestScope.build(name: String?, caregiver: Caregiver): TodayViewModel {
-    val store = PreferenceDataStoreFactory.create(scope = backgroundScope) { tmp.newFile("s.preferences_pb").also { it.delete() } }
+  private suspend fun TestScope.build(name: String?, caregiver: Caregiver, day: LocalDate = today): TodayViewModel {
+    val clock = clockAt(day)
+    val store = PreferenceDataStoreFactory.create(scope = backgroundScope) { java.io.File(tmp.newFolder(), "s.preferences_pb") }
     val prefs = UserPrefsRepository(store)
-    prefs.completeOnboarding(today.minusMonths(15), name, caregiver)
+    prefs.completeOnboarding(day.minusMonths(15), name, caregiver)
     val content = TestAssets.content()
     val resolver = StageResolver(content.plan)
     val progress = ProgressRepository(tasks, habits, clock)
     val phrases = PhraseRepository(content, phraseDao, prefs, ScreenPrefsRepository(store), PhrasePicker(Random(1)), clock)
-    return TodayViewModel(prefs, progress, phrases, { resolver }, clock)
+    return TodayViewModel(prefs, progress, phrases, CoupleRepository(chores), { resolver }, clock)
   }
 
   private suspend fun ReceiveTurbine<TodayUiState>.awaitUntil(predicate: (TodayUiState) -> Boolean): TodayUiState {
@@ -117,6 +124,47 @@ class TodayViewModelTest {
       cancelAndIgnoreRemainingEvents()
     }
     vm.viewModelScope.coroutineContext.job.cancelAndJoin()
+  }
+
+  @Test fun weeklySummaryCountsDaysWithMostHabits() = runTest(UnconfinedTestDispatcher()) {
+    // 6 of 10 habits (60 %) on 5 of the last 7 days; 5 of 10 on another day does not count.
+    (0L..4L).forEach { d -> (1..6).forEach { habits.upsert(HabitLog(today.minusDays(d), "h$it", true)) } }
+    (1..5).forEach { habits.upsert(HabitLog(today.minusDays(5), "h$it", true)) }
+    val vm = build(null, Caregiver.DAD)
+    vm.state.test {
+      val s = awaitUntil { it.week != null && it.habits.isNotEmpty() }
+      assertEquals(WeekSummary(goodDays = 5, days = 6), s.week) // first use was 5 days ago
+      cancelAndIgnoreRemainingEvents()
+    }
+    vm.viewModelScope.coroutineContext.job.cancelAndJoin()
+  }
+
+  @Test fun wednesdayAsksAndTheChoreStaysUntilDone() = runTest(UnconfinedTestDispatcher()) {
+    val wednesday = LocalDate.parse("2026-12-09")
+    val vm = build(null, Caregiver.DAD, day = wednesday)
+    vm.state.test {
+      val s = awaitUntil { !it.loading && it.couple.coupleDay }
+      assertTrue(s.couple.partnerIsShe)
+      assertEquals(null, s.couple.pending)
+      var saved: Boolean? = null
+      vm.chooseChore("  Los baños   de la noche ") { saved = it }
+      assertEquals("Los baños de la noche", awaitUntil { it.couple.pending != null }.couple.pending!!.text)
+      assertEquals(true, saved)
+      cancelAndIgnoreRemainingEvents()
+    }
+    vm.viewModelScope.coroutineContext.job.cancelAndJoin()
+
+    // Friday: no Wednesday section, but the chore is still there until it is marked done.
+    val friday = build(null, Caregiver.MOM, day = wednesday.plusDays(2))
+    friday.state.test {
+      val s = awaitUntil { !it.loading && it.couple.pending != null }
+      assertFalse(s.couple.coupleDay)
+      assertFalse("not Papá: 'tu pareja'", s.couple.partnerIsShe)
+      friday.setChoreDone(s.couple.pending!!, true)
+      awaitUntil { it.couple.pending == null }
+      cancelAndIgnoreRemainingEvents()
+    }
+    friday.viewModelScope.coroutineContext.job.cancelAndJoin()
   }
 
   @Test fun greetingByHour() {

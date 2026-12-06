@@ -57,6 +57,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ancylostoma.raiz.R
+import com.ancylostoma.raiz.ui.settings.DataViewModel
+import com.ancylostoma.raiz.ui.settings.ImportFromCopyButton
 import com.ancylostoma.raiz.ui.common.BirthDatePickerDialog
 import com.ancylostoma.raiz.ui.common.CaregiverSelector
 import com.ancylostoma.raiz.ui.common.SectionCard
@@ -66,7 +68,7 @@ import java.time.LocalDate
 
 /** Two steps; only the birth date is required (SPEC 6.1). */
 @Composable
-fun OnboardingScreen(vm: OnboardingViewModel, modifier: Modifier = Modifier) {
+fun OnboardingScreen(vm: OnboardingViewModel, data: DataViewModel, modifier: Modifier = Modifier) {
   val draft by vm.draft.collectAsStateWithLifecycle()
   val total = OnboardingViewModel.LAST_STEP + 1
 
@@ -92,7 +94,10 @@ fun OnboardingScreen(vm: OnboardingViewModel, modifier: Modifier = Modifier) {
       )
     }
     when (draft.step) {
-      0 -> StepChild(draft, vm)
+      0 -> {
+        StepChild(draft, vm)
+        ImportFromCopyButton(data)
+      }
       else -> StepFinal(vm)
     }
   }

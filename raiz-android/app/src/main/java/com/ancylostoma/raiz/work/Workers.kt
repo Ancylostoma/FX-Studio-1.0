@@ -17,6 +17,7 @@ import com.ancylostoma.raiz.widget.PhraseWidget
 import kotlinx.coroutines.flow.first
 import java.time.Clock
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.util.concurrent.TimeUnit
 
 private val Context.container get() = (applicationContext as RaizApplication).container
@@ -40,12 +41,23 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
   }
 }
 
-/** Daily phrase: posts if allowed, then books the next day (keeps the chosen time without drift). */
+/** Phrase notification: posts if a time slot is due, then books the next slot (no drift). */
 class DailyPhraseWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
   override suspend fun doWork(): Result {
     val c = applicationContext.container
-    c.notifier.maybeNotify()
+    // Nothing before onboarding: the phrases depend on who uses the app.
+    if (c.prefs.settings.first().onboardingDone) c.notifier.maybeNotify()
     WorkScheduler(applicationContext, c.clock).scheduleDailyPhrase(c.screenPrefs.notifications.first(), replace = true)
+    return Result.success()
+  }
+}
+
+/** Reminders once a day at 10:00 (review due, pediatric visit); then books the next day. */
+class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+  override suspend fun doWork(): Result {
+    val c = applicationContext.container
+    c.reminderNotifier.maybeRemind()
+    WorkScheduler(applicationContext, c.clock).scheduleReminders(replace = true)
     return Result.success()
   }
 }
@@ -78,22 +90,36 @@ class WorkScheduler(context: Context, private val clock: Clock = Clock.systemDef
   }
 
   /**
-   * Books the next daily phrase at the chosen time. WorkManager may run it a bit late
+   * Books the next phrase at the nearest chosen time. WorkManager may run it a bit late
    * (SPEC 14); a run that lands in quiet hours sends nothing.
    */
   fun scheduleDailyPhrase(settings: NotificationSettings, replace: Boolean) {
-    if (!settings.enabled) {
+    val now = LocalDateTime.now(clock)
+    val next = DailySchedule.nextRun(now, settings.activeTimes)
+    if (next == null) {
       work.cancelUniqueWork(DAILY)
       return
     }
-    val delay = DailySchedule.delayUntilNext(LocalDateTime.now(clock), settings.time)
+    val delay = DailySchedule.delayUntil(now, next)
     val request = OneTimeWorkRequestBuilder<DailyPhraseWorker>()
       .setInitialDelay(delay.toMillis(), TimeUnit.MILLISECONDS)
       .build()
     work.enqueueUniqueWork(DAILY, if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, request)
   }
 
+  /** Books the next reminders check at [REMINDER_TIME]. */
+  fun scheduleReminders(replace: Boolean) {
+    val now = LocalDateTime.now(clock)
+    val delay = DailySchedule.delayUntil(now, DailySchedule.nextRun(now, REMINDER_TIME))
+    val request = OneTimeWorkRequestBuilder<ReminderWorker>()
+      .setInitialDelay(delay.toMillis(), TimeUnit.MILLISECONDS)
+      .build()
+    work.enqueueUniqueWork(REMINDERS, if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, request)
+  }
+
   companion object {
+    val REMINDER_TIME: LocalTime = LocalTime.of(10, 0)
+    const val REMINDERS = "reminders"
     const val WALLPAPER = "wallpaper-rotation"
     const val WIDGET = "widget-refresh"
     const val DAILY = "daily-phrase"
