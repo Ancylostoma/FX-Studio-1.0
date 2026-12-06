@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Raíz</string>
+    <!-- Locale used to format dates; the English UI (phase 4) overrides it. -->
+    <string name="locale_tag" translatable="false">es</string>
+
+    <!-- Navigation -->
+    <string name="tab_today">Hoy</string>
+    <string name="tab_plan">Plan</string>
+    <string name="tab_phrases">Frases</string>
+    <string name="tab_settings">Ajustes</string>
+    <string name="sos_button">Momento difícil</string>
+    <string name="sos_button_cd">Momento difícil: llamar o pedir ayuda</string>
+    <string name="back">Volver</string>
+    <string name="show_more">Mostrar</string>
+    <string name="show_less">Ocultar</string>
+    <string name="no_app_for_action">No hay una app en el teléfono para hacer esto.</string>
+
+    <!-- Onboarding -->
+    <string name="onb_step">Paso %1$d de %2$d</string>
+    <string name="onb_birth_title">¿Cuándo nació tu hija o hijo?</string>
+    <string name="onb_birth_pick">Elegir fecha de nacimiento</string>
+    <string name="onb_birth_selected">Nació el %1$s</string>
+    <string name="onb_birth_change">Cambiar fecha</string>
+    <string name="onb_name_label">Nombre (opcional)</string>
+    <string name="onb_who_title">¿Quién usa la app?</string>
+    <string name="caregiver_dad">Papá</string>
+    <string name="caregiver_mom">Mamá</string>
+    <string name="caregiver_other">Otra persona que cuida</string>
+    <string name="onb_next">Siguiente</string>
+    <string name="onb_skip">Omitir</string>
+    <string name="onb_back">Atrás</string>
+    <string name="onb_start">Empezar</string>
+    <string name="onb_contacts_title">Contactos de confianza</string>
+    <string name="onb_contacts_body">Hasta 3 personas a las que puedas llamar cuando el día se pone difícil. Aparecen en Momento difícil.</string>
+    <string name="onb_final_title">Antes de empezar</string>
+    <string name="date_ok">Aceptar</string>
+    <string name="date_cancel">Cancelar</string>
+
+    <!-- Trusted contacts -->
+    <string name="contacts_pick">Elegir de mis contactos</string>
+    <string name="contacts_name">Nombre</string>
+    <string name="contacts_phone">Teléfono</string>
+    <string name="contacts_add">Añadir</string>
+    <string name="contacts_remove_cd">Quitar a %1$s</string>
+    <string name="contacts_max">Ya tienes 3 contactos.</string>
+
+    <!-- Medical notice and privacy -->
+    <string name="medical_notice">Esta app no reemplaza a tu pediatra ni a un profesional de salud mental. Ante cualquier duda de salud, consulta al pediatra.</string>
+    <string name="privacy_notice">Sin cuentas, sin internet y sin anuncios. Todo se guarda solo en este teléfono.</string>
+
+    <!-- Notifications and Sunday check -->
+    <string name="notif_title">Notificaciones</string>
+    <string name="notif_body">Como máximo una frase al día, nunca en tus horas de silencio.</string>
+    <string name="notif_allow">Permitir notificaciones</string>
+    <string name="notif_granted">Notificaciones permitidas.</string>
+    <string name="notif_denied">Sin notificaciones. Puedes cambiarlo en los ajustes del teléfono.</string>
+    <string name="sunday_title">Chequeo del domingo</string>
+    <string name="sunday_body">5 preguntas de sí o no, una vez por semana. Nadie más las ve.</string>
+
+    <!-- Today -->
+    <string name="phrase_other">Otra</string>
+    <string name="phrase_save">Guardar</string>
+    <string name="phrase_saved">Guardada</string>
+    <string name="phrase_other_cd">Mostrar otra frase</string>
+    <plurals name="age_years">
+        <item quantity="one">%d año</item>
+        <item quantity="many">%d años</item>
+        <item quantity="other">%d años</item>
+    </plurals>
+    <plurals name="age_months">
+        <item quantity="one">%d mes</item>
+        <item quantity="many">%d meses</item>
+        <item quantity="other">%d meses</item>
+    </plurals>
+    <string name="age_join">%1$s y %2$s</string>
+    <string name="age_under_one_month">Menos de 1 mes</string>
+    <string name="age_with_name">%1$s · %2$s</string>
+    <string name="stage_header">Etapa %1$d: %2$s</string>
+    <string name="stage_focus">Foco: %1$s</string>
+    <string name="plan_not_started">El plan empieza a los %1$d meses.</string>
+    <string name="plan_not_started_body">Mientras tanto, aquí tienes el primer bloque.</string>
+    <string name="plan_finished">El plan terminó.</string>
+    <string name="plan_finished_body">Tu historial sigue disponible en Plan.</string>
+    <string name="plan_see_history">Ver historial</string>
+    <string name="today_habits_title">Hábitos de hoy</string>
+    <string name="today_special_play">10 min de juego especial</string>
+    <string name="today_tasks_title">Tareas de la etapa</string>
+    <string name="today_tasks_see_all">Ver todas</string>
+    <string name="empty_nothing_pending">Nada pendiente. Disfruta el rato.</string>
+    <string name="block_complete">Bloque completo.</string>
+    <string name="earlier_title">De antes (opcional)</string>
+    <string name="earlier_title_count">De antes (opcional): %1$d</string>
+
+    <!-- Special play timer -->
+    <string name="play_title">Juego especial</string>
+    <string name="play_reminder_named">%1$s dirige. Tú imitas y describes. Teléfono abajo.</string>
+    <string name="play_reminder">Tu peque dirige. Tú imitas y describes. Teléfono abajo.</string>
+    <string name="play_start">Empezar</string>
+    <string name="play_pause">Pausa</string>
+    <string name="play_resume">Seguir</string>
+    <string name="play_again">Otra vez</string>
+    <string name="play_finished">Tiempo cumplido.</string>
+    <string name="play_time_left_cd">Quedan %1$s</string>
+
+    <!-- Confidence chips -->
+    <string name="conf_sure">Seguro</string>
+    <string name="conf_likely">Probable</string>
+    <string name="conf_assumption">Suposición</string>
+    <string name="conf_cd">Confianza: %1$s</string>
+
+    <!-- Plan -->
+    <string name="plan_filter_mine">Solo mi etapa</string>
+    <string name="plan_emphasis_title">Qué pesa en cada etapa</string>
+    <string name="plan_emphasis_legend">Punto grande: énfasis alto. Mediano: medio. Pequeño: base. La columna sombreada es tu etapa.</string>
+    <string name="emphasis_high">alto</string>
+    <string name="emphasis_medium">medio</string>
+    <string name="emphasis_base">base</string>
+    <string name="emphasis_stage_cd">etapa %1$d %2$s</string>
+    <string name="date_range">%1$s – %2$s</string>
+    <string name="your_stage">Tu etapa</string>
+    <string name="your_block">Ahora</string>
+    <string name="plan_principles">Principios</string>
+    <string name="plan_pillars">Pilares</string>
+    <string name="plan_mistakes">Errores a evitar</string>
+    <string name="plan_sources">Fuentes</string>
+    <string name="pillar_produces">Produce: %1$s</string>
+    <string name="pillar_how">Cómo se entrena: %1$s</string>
+    <string name="mistake_why">Por qué: %1$s</string>
+    <string name="mistake_instead">En su lugar: %1$s</string>
+    <string name="source_open_cd">Abrir en el navegador: %1$s</string>
+
+    <!-- Phrases -->
+    <string name="phrases_all">Todas</string>
+    <string name="phrases_favorites">Favoritas</string>
+    <string name="phrase_fav_add_cd">Guardar en favoritas</string>
+    <string name="phrase_fav_remove_cd">Quitar de favoritas</string>
+    <string name="phrases_empty_fav">Todavía no guardaste frases.</string>
+
+    <!-- Settings -->
+    <string name="settings_child">Tu hija o hijo</string>
+    <string name="settings_birth">Fecha de nacimiento: %1$s</string>
+    <string name="settings_save">Guardar</string>
+    <string name="settings_saved">Guardado.</string>
+    <string name="settings_who">Quién usa la app</string>
+    <string name="settings_contacts">Contactos de confianza</string>
+    <string name="settings_about">Acerca de</string>
+    <string name="settings_plan_sources">Fuentes del plan</string>
+    <string name="settings_help_sources">Fuentes de las líneas de ayuda</string>
+    <string name="settings_version">Versión %1$s</string>
+
+    <!-- Momento difícil -->
+    <string name="sos_title">Momento difícil</string>
+    <string name="sos_emergency">Si tú o tu bebé están en peligro:</string>
+    <string name="sos_call_number">Llamar al %1$s</string>
+    <string name="sos_talk">Hablar con alguien</string>
+    <string name="sos_lines">Líneas de ayuda</string>
+    <string name="sos_talk_none">Todavía no tienes contactos de confianza. Puedes añadirlos en Ajustes.</string>
+    <string name="sos_call">Llamar</string>
+    <string name="sos_message">Mensaje</string>
+    <string name="sos_call_cd">Llamar a %1$s</string>
+    <string name="sos_message_cd">Enviar mensaje a %1$s</string>
+    <string name="sos_contact_message">¿Puedes llamarme cuando puedas? Hoy me está costando.</string>
+    <string name="sos_line_hours">Horario: %1$s</string>
+</resources>

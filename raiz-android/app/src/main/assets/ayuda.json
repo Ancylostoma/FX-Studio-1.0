@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "pais": "US",
+  "verificado": "2026-12-05",
+  "nota": "Números de EE. UU. verificados en las páginas oficiales el 5 de diciembre de 2026. Volver a verificarlos antes de cada publicación.",
+  "emergencia": {
+    "nombre": "Emergencias",
+    "telefono": "911",
+    "texto": "Si tú o tu bebé están en peligro inmediato, llama al 911."
+  },
+  "lineas": [
+    {
+      "id": "988",
+      "nombre": "988 Línea de Prevención del Suicidio y Crisis",
+      "para": "Crisis emocional o pensamientos de hacerte daño.",
+      "llamar": "988",
+      "mostrar": "988",
+      "instruccion_llamada": "Marca 988 y luego 2 para español.",
+      "sms": {
+        "numero": "988",
+        "mensaje": "AYUDA"
+      },
+      "instruccion_sms": "Escribe AYUDA al 988 para hablar en español.",
+      "horario": "24 horas, todos los días",
+      "es_crisis": true,
+      "url": "https://988lifeline.org/get-help/"
+    },
+    {
+      "id": "tlc-mama",
+      "nombre": "Línea Nacional de Salud Mental Materna (HRSA)",
+      "para": "Embarazo y posparto; también atiende a la pareja y a las personas de apoyo.",
+      "llamar": "18338526262",
+      "mostrar": "1-833-TLC-MAMA (1-833-852-6262)",
+      "instruccion_llamada": "Llamada o texto, en inglés o español.",
+      "sms": {
+        "numero": "18338526262",
+        "mensaje": ""
+      },
+      "horario": "24 horas, todos los días",
+      "es_crisis": false,
+      "url": "https://mchb.hrsa.gov/national-maternal-mental-health-hotline"
+    },
+    {
+      "id": "psi",
+      "nombre": "Postpartum Support International (PSI)",
+      "para": "Apoyo, información y grupos para madres, padres y familias en el posparto. No es una línea de crisis.",
+      "llamar": "18009444773",
+      "mostrar": "1-800-944-4773",
+      "instruccion_llamada": "Marca 1 para español. Dejas un mensaje y un voluntario te devuelve la llamada.",
+      "sms": {
+        "numero": "9712037773",
+        "mensaje": ""
+      },
+      "instruccion_sms": "Texto en español: 971-203-7773.",
+      "horario": "Devuelven mensajes; no es atención inmediata",
+      "es_crisis": false,
+      "url": "https://www.postpartum.net/get-help/psi-helpline/"
+    },
+    {
+      "id": "ndvh",
+      "nombre": "Línea Nacional contra la Violencia Doméstica",
+      "para": "Si en casa hay miedo, amenazas o violencia.",
+      "llamar": "18007997233",
+      "mostrar": "1-800-799-7233",
+      "instruccion_llamada": "Atienden en español.",
+      "sms": {
+        "numero": "88788",
+        "mensaje": "START"
+      },
+      "instruccion_sms": "Escribe START al 88788.",
+      "horario": "24 horas, todos los días",
+      "es_crisis": true,
+      "url": "https://espanol.thehotline.org"
+    }
+  ],
+  "llanto_pasos": [
+    "Revisa lo básico: hambre, pañal, calor o frío. Si crees que está enfermo, llama al pediatra.",
+    "Prueba algo suave: mecer despacio, cantar bajito, el chupete, un paseo en el cochecito.",
+    "Si te estás alterando, acuesta al bebé boca arriba en su cuna, sin nada suelto, y sal de la habitación.",
+    "Respira despacio, cuenta hasta 10 o llama a alguien. Vuelve a verlo cada 5 a 10 minutos.",
+    "Que llore un rato en la cuna no le hace daño. Sacudirlo sí, aunque sean unos segundos: nunca se sacude a un bebé.",
+    "Pedir ayuda en este momento es lo correcto, no un fracaso."
+  ],
+  "fuentes": [
+    {
+      "titulo": "988 Lifeline: qué esperar y servicio en español",
+      "url": "https://988lifeline.org/get-help/"
+    },
+    {
+      "titulo": "HRSA: Línea Nacional de Salud Mental Materna",
+      "url": "https://mchb.hrsa.gov/national-maternal-mental-health-hotline"
+    },
+    {
+      "titulo": "PSI HelpLine",
+      "url": "https://www.postpartum.net/get-help/psi-helpline/"
+    },
+    {
+      "titulo": "The Hotline en español",
+      "url": "https://espanol.thehotline.org"
+    },
+    {
+      "titulo": "CDC: prevención del trauma craneal por maltrato",
+      "url": "https://www.cdc.gov/child-abuse-neglect/about/about-abusive-head-trauma.html"
+    },
+    {
+      "titulo": "Gottman Institute: el desbordamiento y la pausa de 20 minutos",
+      "url": "https://www.gottman.com/blog/emotional-regulation-during-an-argument/"
+    },
+    {
+      "titulo": "Mayo Clinic: la depresión en los hombres",
+      "url": "https://www.mayoclinic.org/diseases-conditions/depression/in-depth/male-depression/art-20046216"
+    }
+  ],
+  "antes_de_explotar_pasos": [
+    "Nómbralo por dentro: «estoy desbordado». Reconocerlo ya baja un grado.",
+    "Si tienes al bebé en brazos, déjalo seguro en su cuna antes de cualquier otra cosa.",
+    "Di una sola frase y sal: «Necesito 20 minutos y vuelvo a las [hora]». Habla de ti, no del otro.",
+    "Durante la pausa, mueve el cuerpo: camina, respira lento, lávate la cara. No ensayes la discusión en la cabeza.",
+    "Vuelve a la hora que dijiste. Si sigues desbordado, dilo y pon otra hora; no dejes pasar más de un día.",
+    "Si tu enojo te asusta o ya hiciste daño a alguien, habla hoy con un profesional o llama al 988."
+  ],
+  "ella_tambien": {
+    "senales": [
+      "Tristeza, ansiedad o irritabilidad que duran más de dos semanas.",
+      "No logra dormir aunque el bebé duerma, o no tiene energía para lo básico.",
+      "Se aísla, llora a menudo o dice que no es buena madre."
+    ],
+    "urgente": "Si habla de hacerse daño o de hacerle daño al bebé, llama al 911 o al 988 ahora.",
+    "linea_id": "tlc-mama",
+    "nota": "La Línea Nacional de Salud Mental Materna también atiende a la pareja y a las personas de apoyo."
+  }
+}

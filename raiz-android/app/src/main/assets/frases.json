@@ -1,0 +1,766 @@
+{
+  "version": 1,
+  "notas": "Frases originales escritas para esta app (no son citas de terceros). Tono: primero validar, luego un paso pequeño. Sin culpa ni positividad forzada. 'voz: masculina' marca frases escritas para un padre y esposo; las demás son neutras de género. 'momento' sirve para rotar según la hora; 'seguridad' marca frases que nunca van al fondo de pantalla y que también aparecen en Momento difícil.",
+  "categorias": [
+    {
+      "id": "agotamiento",
+      "nombre": "Agotamiento"
+    },
+    {
+      "id": "soledad",
+      "nombre": "Criar sin apoyo"
+    },
+    {
+      "id": "pareja",
+      "nombre": "Pareja bajo presión"
+    },
+    {
+      "id": "culpa",
+      "nombre": "Culpa"
+    },
+    {
+      "id": "doble_carga",
+      "nombre": "Trabajo y casa"
+    },
+    {
+      "id": "noches",
+      "nombre": "Llanto y madrugadas"
+    },
+    {
+      "id": "pedir_ayuda",
+      "nombre": "Cuidarte y pedir ayuda"
+    },
+    {
+      "id": "victorias",
+      "nombre": "Pequeñas victorias"
+    },
+    {
+      "id": "perspectiva",
+      "nombre": "Perspectiva"
+    },
+    {
+      "id": "fuerza",
+      "nombre": "Qué es ser fuerte"
+    },
+    {
+      "id": "proveedor",
+      "nombre": "Sostener la casa"
+    },
+    {
+      "id": "esposo",
+      "nombre": "Ser esposo en la tormenta"
+    },
+    {
+      "id": "ira",
+      "nombre": "Antes de explotar"
+    },
+    {
+      "id": "padre",
+      "nombre": "Padre presente"
+    }
+  ],
+  "frases": [
+    {
+      "id": "f01",
+      "categoria": "agotamiento",
+      "momento": "cualquiera",
+      "texto": "El agotamiento no prueba que lo hagas mal. Prueba que cargas mucho."
+    },
+    {
+      "id": "f02",
+      "categoria": "agotamiento",
+      "momento": "cualquiera",
+      "texto": "Hoy basta con lo básico: comida, sueño y un abrazo. Lo demás puede esperar."
+    },
+    {
+      "id": "f03",
+      "categoria": "agotamiento",
+      "momento": "cualquiera",
+      "texto": "No tienes que rendir al cien. Con el ochenta por ciento, tu bebé crece bien."
+    },
+    {
+      "id": "f04",
+      "categoria": "agotamiento",
+      "momento": "cualquiera",
+      "texto": "Bajar el ritmo no es rendirse. Es cuidar a quien cuida."
+    },
+    {
+      "id": "f05",
+      "categoria": "agotamiento",
+      "momento": "tarde",
+      "texto": "Tu cuerpo te está pidiendo pausa. Escucharlo también es crianza."
+    },
+    {
+      "id": "f06",
+      "categoria": "agotamiento",
+      "momento": "cualquiera",
+      "texto": "Un vaso de agua y tres respiraciones lentas. Empieza por ahí."
+    },
+    {
+      "id": "f07",
+      "categoria": "agotamiento",
+      "momento": "noche",
+      "texto": "Si hoy solo sobreviviste, hoy también cuenta."
+    },
+    {
+      "id": "f08",
+      "categoria": "agotamiento",
+      "momento": "noche",
+      "texto": "La casa desordenada puede esperar. Tu descanso, no tanto."
+    },
+    {
+      "id": "f09",
+      "categoria": "soledad",
+      "momento": "cualquiera",
+      "texto": "Criar sin apoyo pesa el doble. Pedir ayuda no te resta nada."
+    },
+    {
+      "id": "f10",
+      "categoria": "soledad",
+      "momento": "madrugada",
+      "texto": "Hay miles de madres y padres despiertos a esta hora, igual que tú."
+    },
+    {
+      "id": "f11",
+      "categoria": "soledad",
+      "momento": "cualquiera",
+      "texto": "Que nadie lo vea no significa que no valga. Lo que haces importa."
+    },
+    {
+      "id": "f12",
+      "categoria": "soledad",
+      "momento": "cualquiera",
+      "texto": "Escribirle a alguien «hoy me cuesta» también es valentía."
+    },
+    {
+      "id": "f13",
+      "categoria": "soledad",
+      "momento": "cualquiera",
+      "texto": "No tienes que poder con todo a solas. Nadie puede."
+    },
+    {
+      "id": "f14",
+      "categoria": "soledad",
+      "momento": "cualquiera",
+      "texto": "Tu bebé no necesita una familia perfecta. Necesita a alguien presente, y te tiene a ti."
+    },
+    {
+      "id": "f15",
+      "categoria": "soledad",
+      "momento": "noche",
+      "texto": "La soledad de hoy es una etapa, no un destino."
+    },
+    {
+      "id": "f16",
+      "categoria": "soledad",
+      "momento": "manana",
+      "texto": "Busca tu tribu: un vecino, un amigo, un grupo. Una sola persona ya cambia la semana."
+    },
+    {
+      "id": "f17",
+      "categoria": "pareja",
+      "momento": "cualquiera",
+      "texto": "Una pareja agotada discute más. No siempre falta amor; a veces falta sueño."
+    },
+    {
+      "id": "f18",
+      "categoria": "pareja",
+      "momento": "noche",
+      "texto": "Las conversaciones difíciles, mejor con descanso y sin el bebé llorando."
+    },
+    {
+      "id": "f19",
+      "categoria": "pareja",
+      "momento": "cualquiera",
+      "texto": "Antes de reclamar, pregunta: «¿qué te está pesando a ti?»"
+    },
+    {
+      "id": "f20",
+      "categoria": "pareja",
+      "momento": "cualquiera",
+      "texto": "Repartir la carga no es pedir un favor. Es criar en equipo."
+    },
+    {
+      "id": "f21",
+      "categoria": "pareja",
+      "momento": "cualquiera",
+      "texto": "Un «gracias» y un «¿cómo estás?» abren lo que una discusión cierra."
+    },
+    {
+      "id": "f22",
+      "categoria": "pareja",
+      "momento": "noche",
+      "texto": "Hoy no tienen que resolverlo todo. Basta con no hacerse más daño."
+    },
+    {
+      "id": "f23",
+      "categoria": "pareja",
+      "momento": "cualquiera",
+      "texto": "Pedir ayuda a un consejero de pareja es mantenimiento, no fracaso."
+    },
+    {
+      "id": "f24",
+      "categoria": "pareja",
+      "momento": "cualquiera",
+      "texto": "Nadie merece miedo en su propia casa. Si lo hay, pedir ayuda es lo primero."
+    },
+    {
+      "id": "f25",
+      "categoria": "culpa",
+      "momento": "cualquiera",
+      "texto": "La culpa dice que no haces suficiente. Tu bebé, que te busca, dice otra cosa."
+    },
+    {
+      "id": "f26",
+      "categoria": "culpa",
+      "momento": "cualquiera",
+      "texto": "¿Gritaste? Repara: agáchate, pide perdón y dale un abrazo. Eso también enseña."
+    },
+    {
+      "id": "f27",
+      "categoria": "culpa",
+      "momento": "noche",
+      "texto": "No eres el error que cometiste hoy."
+    },
+    {
+      "id": "f28",
+      "categoria": "culpa",
+      "momento": "cualquiera",
+      "texto": "Los niños no necesitan padres perfectos. Necesitan padres que reparen."
+    },
+    {
+      "id": "f29",
+      "categoria": "culpa",
+      "momento": "cualquiera",
+      "texto": "Compararte con las redes es compararte con un escaparate."
+    },
+    {
+      "id": "f30",
+      "categoria": "culpa",
+      "momento": "manana",
+      "texto": "Trabajar para sostener a tu familia también es cuidarla."
+    },
+    {
+      "id": "f31",
+      "categoria": "culpa",
+      "momento": "noche",
+      "texto": "Perdonarte hoy te deja más paciencia para mañana."
+    },
+    {
+      "id": "f32",
+      "categoria": "culpa",
+      "momento": "noche",
+      "texto": "Hacerlo distinto mañana vale más que castigarte esta noche."
+    },
+    {
+      "id": "f33",
+      "categoria": "doble_carga",
+      "momento": "cualquiera",
+      "texto": "Tienes dos turnos: el del trabajo y el de casa. Es normal no llegar a todo."
+    },
+    {
+      "id": "f34",
+      "categoria": "doble_carga",
+      "momento": "manana",
+      "texto": "Elige tres cosas para hoy. Las demás no son fracasos: son mañana."
+    },
+    {
+      "id": "f35",
+      "categoria": "doble_carga",
+      "momento": "tarde",
+      "texto": "Diez minutos de juego sin teléfono valen más que una hora con la mente en otro lado."
+    },
+    {
+      "id": "f36",
+      "categoria": "doble_carga",
+      "momento": "noche",
+      "texto": "Lo que no se termina hoy no es una deuda. Es una lista."
+    },
+    {
+      "id": "f37",
+      "categoria": "doble_carga",
+      "momento": "manana",
+      "texto": "Delega una sola tarea esta semana. Solo una."
+    },
+    {
+      "id": "f38",
+      "categoria": "doble_carga",
+      "momento": "tarde",
+      "texto": "Cenar algo sencillo un día no arruina a nadie."
+    },
+    {
+      "id": "f39",
+      "categoria": "doble_carga",
+      "momento": "cualquiera",
+      "texto": "Tu valor no se mide en platos lavados."
+    },
+    {
+      "id": "f40",
+      "categoria": "doble_carga",
+      "momento": "tarde",
+      "texto": "Antes de entrar a casa, respira tres veces en la puerta. Llegas mejor."
+    },
+    {
+      "id": "f41",
+      "categoria": "noches",
+      "momento": "madrugada",
+      "texto": "Las noches largas terminan. Esta también."
+    },
+    {
+      "id": "f42",
+      "categoria": "noches",
+      "momento": "madrugada",
+      "seguridad": true,
+      "texto": "Si el llanto te supera, acuesta al bebé boca arriba en su cuna, sal un momento y vuelve a verlo en 5 a 10 minutos."
+    },
+    {
+      "id": "f43",
+      "categoria": "noches",
+      "momento": "madrugada",
+      "texto": "A veces el bebé llora aunque todo esté bien. No es un juicio sobre ti."
+    },
+    {
+      "id": "f44",
+      "categoria": "noches",
+      "momento": "madrugada",
+      "texto": "Respira lento: cuatro para entrar, seis para salir. La calma se contagia."
+    },
+    {
+      "id": "f45",
+      "categoria": "noches",
+      "momento": "madrugada",
+      "seguridad": true,
+      "texto": "Si sientes que pierdes el control, aléjate: dejar al bebé seguro en la cuna y salir un momento es lo correcto."
+    },
+    {
+      "id": "f46",
+      "categoria": "noches",
+      "momento": "madrugada",
+      "texto": "A las 3 de la mañana todo parece peor. Con luz se verá distinto."
+    },
+    {
+      "id": "f47",
+      "categoria": "noches",
+      "momento": "noche",
+      "texto": "No tienes que descifrar cada llanto. Basta con acompañarlo."
+    },
+    {
+      "id": "f48",
+      "categoria": "noches",
+      "momento": "madrugada",
+      "texto": "Ahora duermes poco. No será así para siempre."
+    },
+    {
+      "id": "f49",
+      "categoria": "pedir_ayuda",
+      "momento": "cualquiera",
+      "texto": "Pedir ayuda es una habilidad de padres fuertes."
+    },
+    {
+      "id": "f50",
+      "categoria": "pedir_ayuda",
+      "momento": "manana",
+      "texto": "Comer, beber agua y dormir no son lujos. Son parte del plan."
+    },
+    {
+      "id": "f51",
+      "categoria": "pedir_ayuda",
+      "momento": "cualquiera",
+      "seguridad": true,
+      "texto": "La depresión posparto también afecta a los padres. Si la tristeza dura más de dos semanas, consúltalo."
+    },
+    {
+      "id": "f52",
+      "categoria": "pedir_ayuda",
+      "momento": "cualquiera",
+      "texto": "Cuidarte no le quita nada a tu bebé. Le da un adulto con más paciencia."
+    },
+    {
+      "id": "f53",
+      "categoria": "pedir_ayuda",
+      "momento": "tarde",
+      "texto": "Llama a esa persona, aunque solo sea para decir que hoy pesa."
+    },
+    {
+      "id": "f54",
+      "categoria": "pedir_ayuda",
+      "momento": "cualquiera",
+      "texto": "Veinte minutos para ti no son egoísmo. Son mantenimiento."
+    },
+    {
+      "id": "f55",
+      "categoria": "pedir_ayuda",
+      "momento": "manana",
+      "texto": "Una caminata corta con el cochecito también es salud mental."
+    },
+    {
+      "id": "f56",
+      "categoria": "pedir_ayuda",
+      "momento": "cualquiera",
+      "texto": "Decir «no puedo más» en voz alta es el primer paso para que alguien te ayude."
+    },
+    {
+      "id": "f57",
+      "categoria": "victorias",
+      "momento": "noche",
+      "texto": "Hoy le leíste un cuento. Eso queda."
+    },
+    {
+      "id": "f58",
+      "categoria": "victorias",
+      "momento": "cualquiera",
+      "texto": "Cada vez que consuelas a tu bebé, construyes su valentía."
+    },
+    {
+      "id": "f59",
+      "categoria": "victorias",
+      "momento": "noche",
+      "texto": "Hoy estuviste. Eso es lo que más recordará su cuerpo."
+    },
+    {
+      "id": "f60",
+      "categoria": "victorias",
+      "momento": "noche",
+      "texto": "Una rutina repetida es un regalo de seguridad."
+    },
+    {
+      "id": "f61",
+      "categoria": "victorias",
+      "momento": "cualquiera",
+      "texto": "Tu bebé no lleva la cuenta de tus errores. Lleva la cuenta de tus abrazos."
+    },
+    {
+      "id": "f62",
+      "categoria": "victorias",
+      "momento": "noche",
+      "texto": "Un día más sosteniendo a tu familia. Lo hiciste otra vez."
+    },
+    {
+      "id": "f63",
+      "categoria": "victorias",
+      "momento": "cualquiera",
+      "texto": "Las pequeñas cosas de cada día son las grandes de su infancia."
+    },
+    {
+      "id": "f64",
+      "categoria": "victorias",
+      "momento": "cualquiera",
+      "texto": "Hoy cuenta aunque nadie lo aplauda."
+    },
+    {
+      "id": "f65",
+      "categoria": "perspectiva",
+      "momento": "cualquiera",
+      "texto": "Esta etapa es intensa y corta. Las dos cosas son verdad."
+    },
+    {
+      "id": "f66",
+      "categoria": "perspectiva",
+      "momento": "cualquiera",
+      "texto": "No hace falta disfrutar cada minuto para amar esta etapa."
+    },
+    {
+      "id": "f67",
+      "categoria": "perspectiva",
+      "momento": "noche",
+      "texto": "Dentro de un año, este día pesará menos."
+    },
+    {
+      "id": "f68",
+      "categoria": "perspectiva",
+      "momento": "cualquiera",
+      "texto": "Estás criando a alguien que un día te va a entender."
+    },
+    {
+      "id": "f69",
+      "categoria": "perspectiva",
+      "momento": "cualquiera",
+      "texto": "Lo difícil de hoy no borra lo bueno que estás construyendo."
+    },
+    {
+      "id": "f70",
+      "categoria": "perspectiva",
+      "momento": "noche",
+      "texto": "Un mal día no es una mala crianza."
+    },
+    {
+      "id": "f71",
+      "categoria": "perspectiva",
+      "momento": "manana",
+      "texto": "Paso a paso también se llega."
+    },
+    {
+      "id": "f72",
+      "categoria": "perspectiva",
+      "momento": "manana",
+      "texto": "Hoy es otra oportunidad, y vas a estar ahí."
+    },
+    {
+      "id": "f73",
+      "categoria": "fuerza",
+      "voz": "masculina",
+      "momento": "cualquiera",
+      "texto": "Ser fuerte no es no sentir nada. Es sentirlo y no descargarlo en tu familia."
+    },
+    {
+      "id": "f74",
+      "categoria": "fuerza",
+      "voz": "masculina",
+      "momento": "cualquiera",
+      "texto": "Un hombre firme también dice «solo no puedo con esto». Por eso sigue en pie."
+    },
+    {
+      "id": "f75",
+      "categoria": "fuerza",
+      "voz": "masculina",
+      "momento": "cualquiera",
+      "texto": "Mostrar calma delante de tu bebé es fuerza. Esconderte de todos, no."
+    },
+    {
+      "id": "f76",
+      "categoria": "fuerza",
+      "voz": "masculina",
+      "momento": "noche",
+      "texto": "Aguantar en silencio no es carácter. Es una deuda que se cobra con intereses."
+    },
+    {
+      "id": "f77",
+      "categoria": "fuerza",
+      "voz": "masculina",
+      "momento": "cualquiera",
+      "texto": "Los que sostienen una casa también necesitan quien los sostenga."
+    },
+    {
+      "id": "f78",
+      "categoria": "fuerza",
+      "voz": "masculina",
+      "momento": "manana",
+      "texto": "No tienes que estar entero para hacerlo bien hoy. Tienes que estar presente."
+    },
+    {
+      "id": "f79",
+      "categoria": "fuerza",
+      "voz": "masculina",
+      "momento": "cualquiera",
+      "texto": "La firmeza se construye como un músculo: con descanso entre series."
+    },
+    {
+      "id": "f80",
+      "categoria": "fuerza",
+      "voz": "masculina",
+      "momento": "cualquiera",
+      "texto": "El que pide refuerzos a tiempo gana la batalla larga."
+    },
+    {
+      "id": "f81",
+      "categoria": "proveedor",
+      "voz": "masculina",
+      "momento": "tarde",
+      "texto": "Lo que traes a casa no es solo dinero. También es cómo llegas."
+    },
+    {
+      "id": "f82",
+      "categoria": "proveedor",
+      "voz": "masculina",
+      "momento": "tarde",
+      "texto": "El trabajo paga las cuentas. Diez minutos en el suelo con tu bebé pagan otra cosa."
+    },
+    {
+      "id": "f83",
+      "categoria": "proveedor",
+      "voz": "masculina",
+      "momento": "cualquiera",
+      "texto": "Preocuparte por el dinero no te hace mal proveedor. Te hace responsable."
+    },
+    {
+      "id": "f84",
+      "categoria": "proveedor",
+      "voz": "masculina",
+      "momento": "cualquiera",
+      "texto": "Sostener una casa con el tanque vacío no es heroico. Es peligroso. Recarga."
+    },
+    {
+      "id": "f85",
+      "categoria": "proveedor",
+      "voz": "masculina",
+      "momento": "noche",
+      "texto": "Un turno más no arregla lo que una hora de sueño sí."
+    },
+    {
+      "id": "f86",
+      "categoria": "proveedor",
+      "voz": "masculina",
+      "momento": "manana",
+      "texto": "Lo que controlas, hazlo. Lo que no, anótalo y suéltalo por hoy."
+    },
+    {
+      "id": "f87",
+      "categoria": "proveedor",
+      "voz": "masculina",
+      "momento": "cualquiera",
+      "texto": "Tu familia no necesita un superhéroe. Necesita un hombre que vuelva a casa entero."
+    },
+    {
+      "id": "f88",
+      "categoria": "proveedor",
+      "voz": "masculina",
+      "momento": "tarde",
+      "texto": "Trabajar duro es una forma de amor. Llegar con paciencia es otra."
+    },
+    {
+      "id": "f89",
+      "categoria": "esposo",
+      "voz": "masculina",
+      "momento": "cualquiera",
+      "texto": "Ella también puede estar al límite. Pregúntale cómo está de verdad y escucha sin arreglar."
+    },
+    {
+      "id": "f90",
+      "categoria": "esposo",
+      "voz": "masculina",
+      "momento": "cualquiera",
+      "texto": "Un esposo fuerte no gana la discusión. Gana la relación."
+    },
+    {
+      "id": "f91",
+      "categoria": "esposo",
+      "voz": "masculina",
+      "momento": "noche",
+      "texto": "Si te desbordas, di «necesito 20 minutos y vuelvo». Y vuelve."
+    },
+    {
+      "id": "f92",
+      "categoria": "esposo",
+      "voz": "masculina",
+      "momento": "cualquiera",
+      "texto": "Si la tristeza de ella después del parto no se va, tomarla en serio también es cuidarla."
+    },
+    {
+      "id": "f93",
+      "categoria": "esposo",
+      "voz": "masculina",
+      "momento": "cualquiera",
+      "texto": "No necesitas tener la respuesta. Necesitas estar de su lado."
+    },
+    {
+      "id": "f94",
+      "categoria": "esposo",
+      "voz": "masculina",
+      "momento": "manana",
+      "texto": "Un «de esto me encargo yo» vale más que diez consejos."
+    },
+    {
+      "id": "f95",
+      "categoria": "esposo",
+      "voz": "masculina",
+      "momento": "noche",
+      "texto": "Cuando los dos están agotados, el enemigo es el cansancio, no ella."
+    },
+    {
+      "id": "f96",
+      "categoria": "esposo",
+      "voz": "masculina",
+      "momento": "cualquiera",
+      "texto": "Pedir perdón primero no es perder. Es liderar."
+    },
+    {
+      "id": "f97",
+      "categoria": "ira",
+      "voz": "masculina",
+      "momento": "tarde",
+      "texto": "Pecho caliente, mandíbula apretada: sal un momento. Eso es control, no huida."
+    },
+    {
+      "id": "f98",
+      "categoria": "ira",
+      "voz": "masculina",
+      "momento": "noche",
+      "texto": "La rabia de hoy puede ser cansancio acumulado. Primero duerme, luego decide."
+    },
+    {
+      "id": "f99",
+      "categoria": "ira",
+      "voz": "masculina",
+      "momento": "cualquiera",
+      "texto": "El enojo nunca se descarga en los niños ni en ella. Se descarga caminando, entrenando o hablando."
+    },
+    {
+      "id": "f100",
+      "categoria": "ira",
+      "voz": "masculina",
+      "momento": "cualquiera",
+      "seguridad": true,
+      "texto": "Estar irritable todo el tiempo no es carácter: puede ser agotamiento o depresión. Revísalo con un médico."
+    },
+    {
+      "id": "f101",
+      "categoria": "ira",
+      "voz": "masculina",
+      "momento": "cualquiera",
+      "texto": "Contar hasta diez parece poco. A veces es lo que separa un mal momento de un daño."
+    },
+    {
+      "id": "f102",
+      "categoria": "ira",
+      "voz": "masculina",
+      "momento": "noche",
+      "texto": "El trago apaga el día, pero lo cobra mañana. Busca otra válvula."
+    },
+    {
+      "id": "f103",
+      "categoria": "ira",
+      "voz": "masculina",
+      "momento": "cualquiera",
+      "texto": "Tus hijos aprenden a manejar su enojo mirando cómo manejas el tuyo."
+    },
+    {
+      "id": "f104",
+      "categoria": "ira",
+      "voz": "masculina",
+      "momento": "tarde",
+      "texto": "Golpear una puerta no te descarga; asusta a los tuyos. Sal a caminar."
+    },
+    {
+      "id": "f105",
+      "categoria": "padre",
+      "voz": "masculina",
+      "momento": "tarde",
+      "texto": "Ser padre de verdad se ve en el suelo, jugando, no en el título."
+    },
+    {
+      "id": "f106",
+      "categoria": "padre",
+      "voz": "masculina",
+      "momento": "tarde",
+      "texto": "Tu bebé no sabe de cuentas. Sabe si al llegar miras sus ojos o el teléfono."
+    },
+    {
+      "id": "f107",
+      "categoria": "padre",
+      "voz": "masculina",
+      "momento": "cualquiera",
+      "texto": "Diez minutos de juego hoy pesan más que un juguete caro mañana."
+    },
+    {
+      "id": "f108",
+      "categoria": "padre",
+      "voz": "masculina",
+      "momento": "noche",
+      "texto": "Un padre que repara después de un mal momento enseña más que uno que nunca falla."
+    },
+    {
+      "id": "f109",
+      "categoria": "padre",
+      "voz": "masculina",
+      "momento": "noche",
+      "texto": "Cada cuento antes de dormir es una herencia que no cuesta dinero."
+    },
+    {
+      "id": "f110",
+      "categoria": "padre",
+      "voz": "masculina",
+      "momento": "cualquiera",
+      "texto": "Ser el refugio de tu familia empieza por no ser su tormenta."
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="window_background">#FBF9F4</color>
+    <color name="launcher_background">#2E5E4E</color>
+    <color name="launcher_foreground">#F1E3CC</color>
+    <style name="Theme.Raiz" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
+</resources>

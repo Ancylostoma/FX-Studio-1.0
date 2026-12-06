@@ -1,0 +1,89 @@
+# Raíz: app Android de crianza con frases de apoyo
+
+Acompaña a quien cría con el **Plan de crianza 15 meses a 18 años**: qué toca hoy según la edad, frases de apoyo
+y un camino rápido a ayuda real. Sin cuentas, sin internet y sin anuncios: todo se guarda en el teléfono.
+
+La especificación completa está en [`SPEC.md`](SPEC.md) y las decisiones tomadas en [`DECISIONS.md`](DECISIONS.md).
+El texto del plan, de las frases y de las líneas de ayuda vive en `app/src/main/assets/` y no se copia al código.
+
+## Estado
+
+| Fase | Contenido | Estado |
+| --- | --- | --- |
+| 1 | Base: assets, onboarding, Hoy, Plan con casillas que persisten | Hecha |
+| 2 | Frases en pantalla: widget, fondo, notificación diaria | Pendiente |
+| 3 | Apoyo: Momento difícil completo, revisión trimestral, chequeo del domingo, exportar/importar | Pendiente (Momento difícil ya tiene 911, 988, contactos y líneas) |
+| 4 | Opcional: fondo animado, inglés, Play Store | Pendiente |
+
+## Conseguir la APK sin compilar
+
+GitHub → **Actions** → *Build Raíz APK* → la última ejecución → artefacto **raiz-debug-apk**.
+También trae **raiz-screenshots**, con capturas de las pantallas generadas por las pruebas.
+
+## Instalar en el teléfono
+
+**Copiando el archivo:** pasa `app-debug.apk` al teléfono (cable, Drive, correo), ábrelo desde el gestor de archivos
+y permite "Instalar apps desconocidas" para esa app cuando lo pida.
+
+**Con `adb`** (depuración USB activada en el teléfono):
+
+```bash
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+`-r` instala encima de la versión anterior sin borrar los datos. Todas las compilaciones debug se firman con la misma
+llave de pruebas (`pruebas.keystore`), así que cada nueva versión se instala encima de la anterior.
+
+## Compilar en tu computadora
+
+Requisitos: JDK 17 o superior y el Android SDK (Android Studio lo instala). Desde esta carpeta:
+
+```bash
+./gradlew assembleDebug
+```
+
+```bash
+./gradlew testDebugUnitTest
+```
+
+La APK queda en `app/build/outputs/apk/debug/app-debug.apk` y las capturas de las pruebas en `app/build/screenshots/`.
+
+La prueba instrumentada de Room necesita un teléfono o emulador conectado:
+
+```bash
+./gradlew connectedDebugAndroidTest
+```
+
+## Release firmada
+
+1. Crea la llave una sola vez y guárdala bien (si la pierdes, no podrás actualizar la app en la Play Store):
+
+   ```bash
+   keytool -genkeypair -v -keystore raiz-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias raiz
+   ```
+
+2. Crea `keystore.properties` en esta carpeta. Está en `.gitignore`; **nunca se sube al repositorio**.
+
+   ```properties
+   storeFile=raiz-release.jks
+   storePassword=…
+   keyAlias=raiz
+   keyPassword=…
+   ```
+
+3. Compila:
+
+   ```bash
+   ./gradlew assembleRelease
+   ```
+
+   La APK firmada queda en `app/build/outputs/apk/release/app-release.apk`.
+
+## Privacidad
+
+- No declara el permiso `INTERNET` (el manifiesto lo elimina de forma explícita).
+- Sin cuentas, analítica, informes de fallos ni anuncios. Sin copia en la nube ni entre dispositivos.
+- Llamadas y mensajes siempre abren el marcador o la app de mensajes: el usuario confirma. Nunca `CALL_PHONE` ni `READ_CONTACTS`.
+- Las líneas de ayuda son de EE. UU. y solo se cambian editando `ayuda.json`.
+
+Esta app no reemplaza a tu pediatra ni a un profesional de salud mental.

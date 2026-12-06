@@ -1,0 +1,227 @@
+package com.ancylostoma.raiz.ui.plan
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ancylostoma.raiz.R
+import com.ancylostoma.raiz.data.assets.Block
+import com.ancylostoma.raiz.data.assets.ParentingPlan
+import com.ancylostoma.raiz.data.assets.Stage
+import com.ancylostoma.raiz.domain.PlanPosition
+import com.ancylostoma.raiz.domain.StageResolver
+import com.ancylostoma.raiz.ui.common.CheckRow
+import com.ancylostoma.raiz.ui.common.ConfidenceChip
+import com.ancylostoma.raiz.ui.common.ExpandableCard
+import com.ancylostoma.raiz.ui.common.Intents
+import com.ancylostoma.raiz.ui.common.LinkRow
+import com.ancylostoma.raiz.ui.common.SectionCard
+import com.ancylostoma.raiz.ui.common.SectionTitle
+import com.ancylostoma.raiz.ui.common.SwitchRow
+import com.ancylostoma.raiz.ui.common.formatDateRange
+import java.time.LocalDate
+
+/** Plan (SPEC 6.3): emphasis chart, stages with real dates and tasks, and the reference sections. */
+@Composable
+fun PlanScreen(vm: PlanViewModel, modifier: Modifier = Modifier) {
+  val state by vm.state.collectAsStateWithLifecycle()
+  val plan = state.plan ?: return
+  val resolver = state.resolver ?: return
+  val context = LocalContext.current
+
+  LazyColumn(
+    modifier = modifier.fillMaxSize(),
+    contentPadding = PaddingValues(16.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    item {
+      SectionCard {
+        SectionTitle(stringResource(R.string.plan_emphasis_title))
+        EmphasisChart(plan, state.currentStageIndex)
+        Text(stringResource(R.string.plan_emphasis_legend), style = MaterialTheme.typography.bodySmall)
+      }
+    }
+
+    when (state.position) {
+      is PlanPosition.BeforePlan -> item {
+        SectionCard { Text(stringResource(R.string.plan_not_started, resolver.firstMonth), style = MaterialTheme.typography.titleMedium) }
+      }
+      PlanPosition.Finished -> item {
+        SectionCard { Text(stringResource(R.string.plan_finished), style = MaterialTheme.typography.titleMedium) }
+      }
+      else -> Unit
+    }
+
+    item {
+      SectionCard {
+        SwitchRow(
+          title = stringResource(R.string.plan_filter_mine),
+          body = null,
+          checked = state.onlyMyStage,
+          onCheckedChange = vm::setOnlyMyStage,
+        )
+      }
+    }
+
+    items(state.visibleStages, key = { it.id }) { stage ->
+      val isCurrent = (state.position as? PlanPosition.InPlan)?.stage?.id == stage.id
+      StageCard(
+        stage = stage,
+        isCurrent = isCurrent,
+        initiallyExpanded = isCurrent || state.visibleStages.size == 1,
+        birthDate = state.birthDate,
+        resolver = resolver,
+        currentBlockIds = state.currentBlockIds,
+        doneTaskIds = state.doneTaskIds,
+        onTask = vm::setTask,
+      )
+    }
+
+    item { ReferenceSections(plan, onOpen = { Intents.openUrl(context, it) }) }
+  }
+}
+
+@Composable
+private fun StageCard(
+  stage: Stage,
+  isCurrent: Boolean,
+  initiallyExpanded: Boolean,
+  birthDate: LocalDate?,
+  resolver: StageResolver,
+  currentBlockIds: Set<String>,
+  doneTaskIds: Set<String>,
+  onTask: (String, Boolean) -> Unit,
+) {
+  ExpandableCard(
+    title = stringResource(R.string.stage_header, stage.number, stage.title),
+    initiallyExpanded = initiallyExpanded,
+    badge = {
+      Column {
+        if (birthDate != null) {
+          Text(
+            formatDateRange(resolver.dateRange(birthDate, stage.fromMonths, stage.toMonths)),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        if (isCurrent) Badge(stringResource(R.string.your_stage))
+      }
+    },
+  ) {
+    Text(stringResource(R.string.stage_focus, stage.focus.text), style = MaterialTheme.typography.bodyLarge)
+    ConfidenceChip(stage.focus.confidence)
+    stage.notes.forEach { note ->
+      Spacer(Modifier.padding(top = 4.dp))
+      Text(note.text, style = MaterialTheme.typography.bodyMedium)
+      ConfidenceChip(note.confidence)
+    }
+    stage.blocks.forEach { block ->
+      HorizontalDivider(Modifier.padding(vertical = 8.dp))
+      BlockSection(block, block.id in currentBlockIds, birthDate, resolver, doneTaskIds, onTask)
+    }
+  }
+}
+
+@Composable
+private fun BlockSection(
+  block: Block,
+  isCurrent: Boolean,
+  birthDate: LocalDate?,
+  resolver: StageResolver,
+  doneTaskIds: Set<String>,
+  onTask: (String, Boolean) -> Unit,
+) {
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    Text(block.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+    if (isCurrent) {
+      Spacer(Modifier.width(8.dp))
+      Badge(stringResource(R.string.your_block))
+    }
+  }
+  if (birthDate != null) {
+    Text(
+      formatDateRange(resolver.dateRange(birthDate, block.fromMonths, block.toMonths)),
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+  }
+  block.tasks.forEach { task ->
+    CheckRow(
+      checked = task.id in doneTaskIds,
+      onCheckedChange = { onTask(task.id, it) },
+      title = task.text,
+      confidence = task.confidence,
+    )
+  }
+  if (block.tasks.all { it.id in doneTaskIds }) {
+    Text(stringResource(R.string.block_complete), style = MaterialTheme.typography.bodyMedium)
+  }
+}
+
+@Composable
+private fun Badge(text: String) {
+  Surface(
+    shape = MaterialTheme.shapes.small,
+    color = MaterialTheme.colorScheme.secondaryContainer,
+    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+  ) {
+    Text(text, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+  }
+}
+
+@Composable
+private fun ReferenceSections(plan: ParentingPlan, onOpen: (String) -> Unit) {
+  Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ExpandableCard(stringResource(R.string.plan_principles)) {
+      plan.principles.forEach {
+        Text(it.text, style = MaterialTheme.typography.bodyMedium)
+        ConfidenceChip(it.confidence)
+        Spacer(Modifier.padding(top = 6.dp))
+      }
+    }
+    ExpandableCard(stringResource(R.string.plan_pillars)) {
+      plan.pillars.forEach {
+        Text("${it.id}. ${it.name}", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.pillar_produces, it.produces), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.pillar_how, it.howToTrain), style = MaterialTheme.typography.bodyMedium)
+        ConfidenceChip(it.confidence)
+        Spacer(Modifier.padding(top = 6.dp))
+      }
+    }
+    ExpandableCard(stringResource(R.string.plan_mistakes)) {
+      plan.mistakesToAvoid.forEach {
+        Text(it.error, style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.mistake_why, it.why), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.mistake_instead, it.instead), style = MaterialTheme.typography.bodyMedium)
+        ConfidenceChip(it.confidence)
+        Spacer(Modifier.padding(top = 6.dp))
+      }
+    }
+    ExpandableCard(stringResource(R.string.plan_sources)) {
+      plan.sources.forEach { source ->
+        Text(source.topic, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LinkRow(source.title, onClick = { onOpen(source.url) })
+      }
+    }
+  }
+}

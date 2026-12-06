@@ -1,0 +1,1684 @@
+{
+  "version": 1,
+  "titulo": "Plan de crianza 15 meses a 18 años",
+  "nota_fechas": "Los rangos van en meses de edad; la app calcula las fechas reales a partir de la fecha de nacimiento.",
+  "etiquetas_confianza": {
+    "Seguro": "evidencia sólida",
+    "Probable": "inferencia fuerte",
+    "Suposición": "criterio propio para completar lo que la evidencia no dice"
+  },
+  "principios": [
+    {
+      "texto": "A los 15 meses, lo que más predice su futuro no son materias. Es el vínculo seguro, la cantidad de conversación real con ella, el sueño y el juego libre. Fichas, apps \"educativas\" y lectura forzada antes de tiempo no dan una ventaja que dure.",
+      "confianza": "Seguro"
+    },
+    {
+      "texto": "Ella va a copiar lo que ve, no lo que le digas. Si quieres una mujer valiente, disciplinada y cálida, el plan empieza por cómo manejas tú el enojo, el teléfono, el dinero y tus propios errores delante de ella.",
+      "confianza": "Seguro"
+    },
+    {
+      "texto": "El riesgo principal de este plan no es la falta de ambición, sino el exceso. Una niña empujada a rendir tiende a la ansiedad y al perfeccionismo, lo contrario de una líder segura. Por eso cada etapa protege tiempo libre sin agenda.",
+      "confianza": "Probable"
+    },
+    {
+      "texto": "Nadie puede fabricar una líder. Puedes darle capacidad, carácter y opciones; quién será lo decide ella. El éxito de este plan se mide en si a los 18 puede elegir bien y sostener lo que elige, no en si cumple tu idea de futuro.",
+      "confianza": "Seguro"
+    },
+    {
+      "texto": "El plan está pensado para un padre que trabaja y estudia: el núcleo diario cabe en 60–90 minutos de presencia real, repartidos en rutinas que ya existen (comidas, baño, acostarse). Cumplirlo el 80 % de los días es suficiente; la constancia vale más que la intensidad.",
+      "confianza": "Suposición"
+    }
+  ],
+  "pilares": [
+    {
+      "id": 1,
+      "nombre": "Vínculo seguro",
+      "produce": "Valentía para explorar y pedir ayuda sin vergüenza",
+      "confianza": "Seguro",
+      "como_se_entrena": "Responder a sus señales, consolar antes de corregir, 10 min diarios de juego que ella dirige"
+    },
+    {
+      "id": 2,
+      "nombre": "Lenguaje y conversación",
+      "produce": "Razonamiento, lectura, capacidad de convencer",
+      "confianza": "Seguro",
+      "como_se_entrena": "Ida y vuelta constante (ella \"saca\", tú \"devuelves\"), lectura diaria, español en casa e inglés fuera"
+    },
+    {
+      "id": 3,
+      "nombre": "Autocontrol (funciones ejecutivas)",
+      "produce": "Salud, finanzas y conducta adultas",
+      "confianza": "Seguro",
+      "como_se_entrena": "Rutinas, esperar turno, juegos con reglas, terminar lo que empieza"
+    },
+    {
+      "id": 4,
+      "nombre": "Cuerpo",
+      "produce": "Energía, ánimo estable, atención",
+      "confianza": "Seguro",
+      "como_se_entrena": "Sueño fijo, 3 h de movimiento al día, comida real, natación"
+    },
+    {
+      "id": 5,
+      "nombre": "Valentía y autonomía",
+      "produce": "Iniciativa y decisión",
+      "confianza": "Probable",
+      "como_se_entrena": "Riesgo calibrado (trepar, hablar con extraños seguros), tareas reales, dejarla fallar sin rescatarla"
+    },
+    {
+      "id": 6,
+      "nombre": "Pensamiento y saber",
+      "produce": "Competencia en lo que elija",
+      "confianza": "Probable",
+      "como_se_entrena": "Lectura, matemáticas jugando, ciencia por preguntas, escritura, programación, dinero"
+    },
+    {
+      "id": 7,
+      "nombre": "Carácter y calidez",
+      "produce": "Que la gente confíe en ella y la siga",
+      "confianza": "Probable",
+      "como_se_entrena": "Nombrar emociones, reparar el daño que causa, honestidad, servir a otros"
+    }
+  ],
+  "enfasis_por_etapa": [
+    {
+      "pilar_id": 1,
+      "niveles": [
+        3,
+        3,
+        3,
+        2,
+        2,
+        3
+      ]
+    },
+    {
+      "pilar_id": 2,
+      "niveles": [
+        3,
+        3,
+        3,
+        3,
+        2,
+        2
+      ]
+    },
+    {
+      "pilar_id": 3,
+      "niveles": [
+        2,
+        3,
+        3,
+        3,
+        2,
+        2
+      ]
+    },
+    {
+      "pilar_id": 4,
+      "niveles": [
+        3,
+        3,
+        3,
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "pilar_id": 5,
+      "niveles": [
+        1,
+        2,
+        2,
+        3,
+        3,
+        3
+      ]
+    },
+    {
+      "pilar_id": 6,
+      "niveles": [
+        1,
+        1,
+        2,
+        3,
+        3,
+        3
+      ]
+    },
+    {
+      "pilar_id": 7,
+      "niveles": [
+        1,
+        2,
+        2,
+        3,
+        3,
+        3
+      ]
+    }
+  ],
+  "habitos_nucleo": {
+    "desde_meses": 15,
+    "hasta_meses": 36,
+    "habitos": [
+      {
+        "id": "h1",
+        "titulo": "Sueño a hora fija",
+        "detalle": "(±30 min, también fines de semana): 11–14 h en 24 h contando siestas.",
+        "confianza": "Seguro"
+      },
+      {
+        "id": "h2",
+        "titulo": "Lectura 15–20 min",
+        "detalle": "2–3 libros, repetir los mismos, dejar que ella señale y \"cuente\".",
+        "confianza": "Seguro"
+      },
+      {
+        "id": "h3",
+        "titulo": "Conversación de ida y vuelta",
+        "detalle": "narra lo que hacen, haz una pregunta, espera 5 segundos su respuesta (gesto, sonido o palabra) y contéstale.",
+        "confianza": "Seguro"
+      },
+      {
+        "id": "h4",
+        "titulo": "Movimiento 3 h repartidas",
+        "detalle": "parque, caminar, trepar, bailar; al aire libre cuando se pueda.",
+        "confianza": "Seguro"
+      },
+      {
+        "id": "h5",
+        "titulo": "Juego especial 10 min",
+        "detalle": "ella elige y dirige, tú imitas y describes; sin teléfono, sin enseñar, sin corregir.",
+        "confianza": "Probable"
+      },
+      {
+        "id": "h6",
+        "titulo": "Comida en familia sin pantallas",
+        "detalle": "que coma sola, aunque ensucie.",
+        "confianza": "Probable"
+      },
+      {
+        "id": "h7",
+        "titulo": "Una tarea real",
+        "detalle": "guardar juguetes en una cesta, llevar el pañal a la basura.",
+        "confianza": "Probable"
+      },
+      {
+        "id": "h8",
+        "titulo": "Cero pantallas salvo videollamadas",
+        "detalle": "con familia; nada de TV de fondo.",
+        "confianza": "Seguro"
+      },
+      {
+        "id": "h9",
+        "titulo": "Rutina de dormir idéntica",
+        "detalle": "baño, dientes, cuento, canción, luz apagada.",
+        "confianza": "Seguro"
+      },
+      {
+        "id": "h10",
+        "titulo": "Tu teléfono guardado",
+        "detalle": "durante comidas, juego y rutina de dormir: ella aprende el uso del teléfono mirándote.",
+        "confianza": "Probable"
+      }
+    ]
+  },
+  "habitos_por_edad": [
+    {
+      "habito": "Sueño (h en 24 h)",
+      "por_rango": [
+        {
+          "etiqueta": "15 m–2 años",
+          "desde_meses": 15,
+          "hasta_meses": 36,
+          "valor": "11–14 con siesta"
+        },
+        {
+          "etiqueta": "3–5 años",
+          "desde_meses": 36,
+          "hasta_meses": 72,
+          "valor": "10–13 con siesta"
+        },
+        {
+          "etiqueta": "6–12 años",
+          "desde_meses": 72,
+          "hasta_meses": 156,
+          "valor": "9–12"
+        },
+        {
+          "etiqueta": "13–18 años",
+          "desde_meses": 156,
+          "hasta_meses": 228,
+          "valor": "8–10"
+        }
+      ]
+    },
+    {
+      "habito": "Movimiento",
+      "por_rango": [
+        {
+          "etiqueta": "15 m–2 años",
+          "desde_meses": 15,
+          "hasta_meses": 36,
+          "valor": "180 min, cualquier intensidad"
+        },
+        {
+          "etiqueta": "3–5 años",
+          "desde_meses": 36,
+          "hasta_meses": 72,
+          "valor": "180 min, 60 de ellos intensos"
+        },
+        {
+          "etiqueta": "6–12 años",
+          "desde_meses": 72,
+          "hasta_meses": 156,
+          "valor": "60+ min moderados-intensos"
+        },
+        {
+          "etiqueta": "13–18 años",
+          "desde_meses": 156,
+          "hasta_meses": 228,
+          "valor": "60+ min; un deporte serio"
+        }
+      ]
+    },
+    {
+      "habito": "Lectura",
+      "por_rango": [
+        {
+          "etiqueta": "15 m–2 años",
+          "desde_meses": 15,
+          "hasta_meses": 36,
+          "valor": "Tú le lees"
+        },
+        {
+          "etiqueta": "3–5 años",
+          "desde_meses": 36,
+          "hasta_meses": 72,
+          "valor": "Tú le lees; ella \"lee\" dibujos"
+        },
+        {
+          "etiqueta": "6–12 años",
+          "desde_meses": 72,
+          "hasta_meses": 156,
+          "valor": "Ella lee 20–30 min por gusto; tú sigues leyéndole hasta los 10"
+        },
+        {
+          "etiqueta": "13–18 años",
+          "desde_meses": 156,
+          "hasta_meses": 228,
+          "valor": "30+ min; incluye no ficción"
+        }
+      ]
+    },
+    {
+      "habito": "Pantallas",
+      "por_rango": [
+        {
+          "etiqueta": "15 m–2 años",
+          "desde_meses": 15,
+          "hasta_meses": 36,
+          "valor": "Solo videollamadas"
+        },
+        {
+          "etiqueta": "3–5 años",
+          "desde_meses": 36,
+          "hasta_meses": 72,
+          "valor": "Hasta ~1 h de calidad, acompañada"
+        },
+        {
+          "etiqueta": "6–12 años",
+          "desde_meses": 72,
+          "hasta_meses": 156,
+          "valor": "Plan familiar escrito; nada en el cuarto"
+        },
+        {
+          "etiqueta": "13–18 años",
+          "desde_meses": 156,
+          "hasta_meses": 228,
+          "valor": "Plan negociado; teléfono fuera del cuarto de noche"
+        }
+      ]
+    },
+    {
+      "habito": "Tareas de casa",
+      "por_rango": [
+        {
+          "etiqueta": "15 m–2 años",
+          "desde_meses": 15,
+          "hasta_meses": 36,
+          "valor": "1 con ayuda"
+        },
+        {
+          "etiqueta": "3–5 años",
+          "desde_meses": 36,
+          "hasta_meses": 72,
+          "valor": "2–3 fijas"
+        },
+        {
+          "etiqueta": "6–12 años",
+          "desde_meses": 72,
+          "hasta_meses": 156,
+          "valor": "Semanales + cocinar"
+        },
+        {
+          "etiqueta": "13–18 años",
+          "desde_meses": 156,
+          "hasta_meses": 228,
+          "valor": "Gestiona su ropa, citas y dinero"
+        }
+      ]
+    },
+    {
+      "habito": "Conversación",
+      "por_rango": [
+        {
+          "etiqueta": "15 m–2 años",
+          "desde_meses": 15,
+          "hasta_meses": 36,
+          "valor": "Narrar e ir y venir"
+        },
+        {
+          "etiqueta": "3–5 años",
+          "desde_meses": 36,
+          "hasta_meses": 72,
+          "valor": "\"¿Por qué crees que…?\""
+        },
+        {
+          "etiqueta": "6–12 años",
+          "desde_meses": 72,
+          "hasta_meses": 156,
+          "valor": "Un tema de debate amable en la cena"
+        },
+        {
+          "etiqueta": "13–18 años",
+          "desde_meses": 156,
+          "hasta_meses": 228,
+          "valor": "Una salida uno a uno cada semana"
+        }
+      ]
+    },
+    {
+      "habito": "Reflexión",
+      "por_rango": [
+        {
+          "etiqueta": "15 m–2 años",
+          "desde_meses": 15,
+          "hasta_meses": 36,
+          "valor": "—"
+        },
+        {
+          "etiqueta": "3–5 años",
+          "desde_meses": 36,
+          "hasta_meses": 72,
+          "valor": "\"Lo mejor del día\" al acostarse"
+        },
+        {
+          "etiqueta": "6–12 años",
+          "desde_meses": 72,
+          "hasta_meses": 156,
+          "valor": "Diario de 3 líneas"
+        },
+        {
+          "etiqueta": "13–18 años",
+          "desde_meses": 156,
+          "hasta_meses": 228,
+          "valor": "Revisión semanal de metas"
+        }
+      ]
+    }
+  ],
+  "etapas": [
+    {
+      "id": "e1",
+      "numero": 1,
+      "titulo": "15 a 24 meses",
+      "desde_meses": 15,
+      "hasta_meses": 25,
+      "foco": {
+        "texto": "vínculo, lenguaje, cuerpo y rutinas. Ninguna \"materia\" formal.",
+        "confianza": null
+      },
+      "notas": [
+        {
+          "texto": "Los hitos de los CDC son lo que logra al menos el 75 % de los niños a esa edad. Si falta uno, se consulta al pediatra sin esperar; no es para compararla.",
+          "confianza": "Seguro"
+        }
+      ],
+      "bloques": [
+        {
+          "id": "e1-b1",
+          "etiqueta": "15–16 meses",
+          "desde_meses": 15,
+          "hasta_meses": 17,
+          "tareas": [
+            {
+              "id": "e1-b1-t1",
+              "texto": "Fijar hora de dormir y la rutina de 5 pasos (baño, dientes, cuento, canción, luz).",
+              "confianza": null
+            },
+            {
+              "id": "e1-b1-t2",
+              "texto": "Armar una biblioteca de 15–20 libros de cartón, sobre todo en español; dejar 5 a la vista y rotarlos cada semana.",
+              "confianza": null
+            },
+            {
+              "id": "e1-b1-t3",
+              "texto": "Decidir la política de idiomas: español en casa siempre; el inglés llega por guardería, escuela y entorno.",
+              "confianza": "Probable"
+            },
+            {
+              "id": "e1-b1-t4",
+              "texto": "Empezar los 10 min diarios de juego especial.",
+              "confianza": null
+            },
+            {
+              "id": "e1-b1-t5",
+              "texto": "Inscribirla en natación para niños de 1–3 años con un adulto en el agua; revisar cercas y alarmas de cualquier piscina cercana.",
+              "confianza": "Seguro"
+            },
+            {
+              "id": "e1-b1-t6",
+              "texto": "Juguetes abiertos: bloques, encajables, pelotas, cubo y pala, muñeca, cocinita. Fuera los juguetes de pilas que \"juegan solos\".",
+              "confianza": "Probable"
+            },
+            {
+              "id": "e1-b1-t7",
+              "texto": "Ofrecer 2 opciones varias veces al día (\"¿camisa roja o azul?\").",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e1-b2",
+          "etiqueta": "17–18 meses",
+          "desde_meses": 17,
+          "hasta_meses": 19,
+          "tareas": [
+            {
+              "id": "e1-b2-t1",
+              "texto": "Consulta de 18 meses: cribado general del desarrollo y de autismo.",
+              "confianza": "Seguro"
+            },
+            {
+              "id": "e1-b2-t2",
+              "texto": "Hitos de 18 meses (CDC): se aleja pero mira que estés cerca, señala para mostrarte algo, intenta decir 3+ palabras además de mamá/papá, sigue una orden simple sin gestos, imita tareas de casa, garabatea, sube y baja del sofá sola.",
+              "confianza": null
+            },
+            {
+              "id": "e1-b2-t3",
+              "texto": "Primera tarea fija: guardar juguetes en la cesta antes del baño.",
+              "confianza": null
+            },
+            {
+              "id": "e1-b2-t4",
+              "texto": "Nombrar emociones en voz alta: \"estás frustrada porque se cayó la torre\".",
+              "confianza": null
+            },
+            {
+              "id": "e1-b2-t5",
+              "texto": "Lectura dialógica: preguntar \"¿qué es eso?\", esperar y ampliar su respuesta (\"perro… ¡un perro grande!\").",
+              "confianza": "Seguro"
+            },
+            {
+              "id": "e1-b2-t6",
+              "texto": "Vaso sin tapa y cuchara en cada comida, aunque derrame.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e1-b3",
+          "etiqueta": "19–20 meses",
+          "desde_meses": 19,
+          "hasta_meses": 21,
+          "tareas": [
+            {
+              "id": "e1-b3-t1",
+              "texto": "Rompecabezas de 3–4 piezas; clasificar objetos por color y tamaño.",
+              "confianza": null
+            },
+            {
+              "id": "e1-b3-t2",
+              "texto": "Contar en voz alta en la vida diaria (escalones, uvas), sin exigir que repita.",
+              "confianza": null
+            },
+            {
+              "id": "e1-b3-t3",
+              "texto": "Música diaria: canciones con gestos, tambor, maracas.",
+              "confianza": null
+            },
+            {
+              "id": "e1-b3-t4",
+              "texto": "Parque con estructuras para trepar: tu mano cerca, no encima.",
+              "confianza": "Probable"
+            },
+            {
+              "id": "e1-b3-t5",
+              "texto": "Juego simbólico: dar de comer a la muñeca, \"hablar por teléfono\".",
+              "confianza": null
+            },
+            {
+              "id": "e1-b3-t6",
+              "texto": "Una salida semanal con otros niños (grupo de juego, hora del cuento en la biblioteca).",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e1-b4",
+          "etiqueta": "21–22 meses",
+          "desde_meses": 21,
+          "hasta_meses": 23,
+          "tareas": [
+            {
+              "id": "e1-b4-t1",
+              "texto": "Límites siempre con el mismo guion: nombrar la emoción, poner el límite, ofrecer alternativa (\"Estás enojada. No se muerde. Puedes morder este aro\").",
+              "confianza": null
+            },
+            {
+              "id": "e1-b4-t2",
+              "texto": "Esperar turnos cortos (5–10 s) en juegos de pelota.",
+              "confianza": null
+            },
+            {
+              "id": "e1-b4-t3",
+              "texto": "Vestirse por partes: quitarse los calcetines, meter un brazo en la manga.",
+              "confianza": null
+            },
+            {
+              "id": "e1-b4-t4",
+              "texto": "Ampliar cada frase suya en una palabra: si dice \"agua\", tú \"¿agua fría?\".",
+              "confianza": null
+            },
+            {
+              "id": "e1-b4-t5",
+              "texto": "Natación: soplar burbujas, patear agarrada al borde, flotar boca arriba con apoyo.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e1-b5",
+          "etiqueta": "23–24 meses",
+          "desde_meses": 23,
+          "hasta_meses": 25,
+          "tareas": [
+            {
+              "id": "e1-b5-t1",
+              "texto": "Consulta de 24 meses: segundo cribado de desarrollo y autismo.",
+              "confianza": null
+            },
+            {
+              "id": "e1-b5-t2",
+              "texto": "Hitos de 2 años (CDC): une 2 palabras (\"más leche\"), señala dibujos en un libro cuando se los pides, muestra 2 partes del cuerpo, nota cuando alguien está triste, patea una pelota, corre, come con cuchara.",
+              "confianza": null
+            },
+            {
+              "id": "e1-b5-t3",
+              "texto": "Elegir guardería o preescolar para los 2–3 años: basado en juego, grupos pequeños, maestras que conversan; nada de fichas ni pupitres.",
+              "confianza": "Probable"
+            },
+            {
+              "id": "e1-b5-t4",
+              "texto": "Introducir el primer juego con reglas (memoria de 4 parejas).",
+              "confianza": null
+            },
+            {
+              "id": "e1-b5-t5",
+              "texto": "No forzar el control de esfínteres: la mayoría está lista entre los 2 y los 3 años.",
+              "confianza": "Seguro"
+            },
+            {
+              "id": "e1-b5-t6",
+              "texto": "Primera revisión semestral con la tabla de la sección \"Revisión trimestral\".",
+              "confianza": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e2",
+      "numero": 2,
+      "titulo": "2 a 3 años",
+      "desde_meses": 24,
+      "hasta_meses": 36,
+      "foco": {
+        "texto": "explosión del lenguaje, autonomía y manejo de emociones. Aquí empiezan las rabietas: no son mala conducta, son un cerebro que aún no frena.",
+        "confianza": "Seguro"
+      },
+      "notas": [],
+      "bloques": [
+        {
+          "id": "e2-b1",
+          "etiqueta": "24–27 meses",
+          "desde_meses": 24,
+          "hasta_meses": 27,
+          "tareas": [
+            {
+              "id": "e2-b1-t1",
+              "texto": "Adaptación gradual a la guardería o preescolar (si aplica): primeras semanas con salidas cortas.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b1-t2",
+              "texto": "Preguntas abiertas a diario: \"¿qué pasó?\", \"¿y luego?\".",
+              "confianza": null
+            },
+            {
+              "id": "e2-b1-t3",
+              "texto": "Bicicleta sin pedales; saltar con los dos pies; correr en el parque.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b1-t4",
+              "texto": "Lavarse las manos sola; poner las servilletas en la mesa.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b1-t5",
+              "texto": "Rincón de la calma (cojines, un libro de emociones) para usarlo juntos, nunca como castigo.",
+              "confianza": "Probable"
+            },
+            {
+              "id": "e2-b1-t6",
+              "texto": "Bloques grandes de encastre y construcciones cada vez más altas.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e2-b2",
+          "etiqueta": "27–30 meses",
+          "desde_meses": 27,
+          "hasta_meses": 30,
+          "tareas": [
+            {
+              "id": "e2-b2-t1",
+              "texto": "Consulta de 30 meses: cribado del desarrollo.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b2-t2",
+              "texto": "Control de esfínteres solo cuando muestre señales (avisa, pasa horas seca, le interesa).",
+              "confianza": null
+            },
+            {
+              "id": "e2-b2-t3",
+              "texto": "Colores y formas dentro del juego, nunca como examen.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b2-t4",
+              "texto": "Contar objetos hasta 5 tocando cada uno con el dedo.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b2-t5",
+              "texto": "Arte libre: pintura con dedos, plastilina, crayones gruesos.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b2-t6",
+              "texto": "Seguridad corporal: nombres correctos de todas las partes del cuerpo y la regla \"tu cuerpo es tuyo; nadie te pide secretos\".",
+              "confianza": "Seguro"
+            }
+          ]
+        },
+        {
+          "id": "e2-b3",
+          "etiqueta": "30–33 meses",
+          "desde_meses": 30,
+          "hasta_meses": 33,
+          "tareas": [
+            {
+              "id": "e2-b3-t1",
+              "texto": "Juego de roles (doctora, tienda, maestra): practica hablar, negociar y dirigir.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b3-t2",
+              "texto": "Valentía social: que ella entregue el dinero al cajero o salude al vecino, con tu apoyo al lado.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b3-t3",
+              "texto": "Primeros juegos de autocontrol: \"luz roja, luz verde\", \"Simón dice\", estatuas.",
+              "confianza": "Probable"
+            },
+            {
+              "id": "e2-b3-t4",
+              "texto": "Ciencia de cocina y patio: flota o se hunde, plantar una semilla y regarla.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b3-t5",
+              "texto": "Natación: entrar y salir sola de la piscina, girar y volver al borde.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e2-b4",
+          "etiqueta": "33–36 meses",
+          "desde_meses": 33,
+          "hasta_meses": 36,
+          "tareas": [
+            {
+              "id": "e2-b4-t1",
+              "texto": "Consulta de 3 años y revisión de los hitos CDC de 3 años.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b4-t2",
+              "texto": "2–3 tareas fijas: plato al fregadero, ropa sucia al cesto, regar una planta.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b4-t3",
+              "texto": "Disculpa real = reparar: si tumba la torre de otro niño, ayuda a reconstruirla.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b4-t4",
+              "texto": "\"Lo mejor del día\" al acostarse (primer hábito de gratitud).",
+              "confianza": null
+            },
+            {
+              "id": "e2-b4-t5",
+              "texto": "Si en casa todo es español, asegurar exposición diaria al inglés fuera (preescolar, amigos, biblioteca).",
+              "confianza": "Probable"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e3",
+      "numero": 3,
+      "titulo": "3 a 5 años",
+      "desde_meses": 36,
+      "hasta_meses": 60,
+      "foco": {
+        "texto": "autocontrol, base de lectura y números a través del juego, y primeras responsabilidades. Leer antes de tiempo no es la meta; llegar al kínder con ganas de aprender sí.",
+        "confianza": "Probable"
+      },
+      "notas": [
+        {
+          "texto": "Jugar a un tablero lineal numerado (tipo Serpientes y Escaleras) unas pocas sesiones de 15 min mejora el sentido numérico de preescolares; jugar el mismo tablero con colores en vez de números no lo hace.",
+          "confianza": "Seguro"
+        }
+      ],
+      "bloques": [
+        {
+          "id": "e3-b1",
+          "etiqueta": "3 a 3½ años",
+          "desde_meses": 36,
+          "hasta_meses": 42,
+          "tareas": [
+            {
+              "id": "e3-b1-t1",
+              "texto": "Preescolar basado en juego (ver \"Lo que no hay que hacer\").",
+              "confianza": null
+            },
+            {
+              "id": "e3-b1-t2",
+              "texto": "Lectura con predicción: \"¿qué crees que pasará?\" antes de pasar la página.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b1-t3",
+              "texto": "Conciencia fonológica jugando: rimas, palmadas por sílabas (\"ma-ri-po-sa\").",
+              "confianza": null
+            },
+            {
+              "id": "e3-b1-t4",
+              "texto": "Juegos de tablero numerados 2–3 veces por semana.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b1-t5",
+              "texto": "Natación continua + gimnasia o baile para coordinación.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b1-t6",
+              "texto": "Vestirse casi sola (tú solo ayudas con botones).",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e3-b2",
+          "etiqueta": "3½ a 4 años",
+          "desde_meses": 42,
+          "hasta_meses": 48,
+          "tareas": [
+            {
+              "id": "e3-b2-t1",
+              "texto": "Letras de su nombre; escribirlo con ayuda si muestra interés.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b2-t2",
+              "texto": "Juegos de memoria y de turnos; rompecabezas de 12–24 piezas.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b2-t3",
+              "texto": "Valentía social: pedir su propia comida en un restaurante.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b2-t4",
+              "texto": "Tarea fija nueva: poner la mesa completa.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b2-t5",
+              "texto": "Seguridad: su nombre completo, el de sus padres y qué hacer si se pierde (buscar a una mamá con niños o a un empleado).",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e3-b3",
+          "etiqueta": "4 a 4½ años",
+          "desde_meses": 48,
+          "hasta_meses": 54,
+          "tareas": [
+            {
+              "id": "e3-b3-t1",
+              "texto": "Consulta de 4 años.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b3-t2",
+              "texto": "Contar hasta 20; sumar con objetos (\"tienes 3 uvas, te doy 2\").",
+              "confianza": null
+            },
+            {
+              "id": "e3-b3-t3",
+              "texto": "Ciencia: lupa, insectos, mezclas de cocina; un cuaderno donde dibuja lo que observa.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b3-t4",
+              "texto": "Clase de música temprana (ritmo, canto); un instrumento formal hacia los 5–6.",
+              "confianza": "Suposición"
+            },
+            {
+              "id": "e3-b3-t5",
+              "texto": "Pasar a bicicleta con pedales.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b3-t6",
+              "texto": "Conflictos con amigas: preguntar \"¿qué puedes hacer?\" antes de resolvérselo.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e3-b4",
+          "etiqueta": "4½ a 5 años",
+          "desde_meses": 54,
+          "hasta_meses": 60,
+          "tareas": [
+            {
+              "id": "e3-b4-t1",
+              "texto": "Natación: habilidades de supervivencia (flotar, mantenerse, llegar a una salida); el crol suele llegar a los 5–6.",
+              "confianza": "Seguro"
+            },
+            {
+              "id": "e3-b4-t2",
+              "texto": "Sonidos de las letras; leer palabras sencillas solo si ella lo pide.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b4-t3",
+              "texto": "Dinero: tres alcancías (gastar, ahorrar, dar) con monedas reales.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b4-t4",
+              "texto": "Teléfono de un padre y dirección de memoria.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b4-t5",
+              "texto": "\"Mostrar y contar\" en familia: presentar un dibujo o proyecto de pie, 1 minuto.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b4-t6",
+              "texto": "Consulta de 5 años y preparación para el kínder.",
+              "confianza": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e4",
+      "numero": 4,
+      "titulo": "5 a 8 años",
+      "desde_meses": 60,
+      "hasta_meses": 108,
+      "foco": {
+        "texto": "leer por gusto, base matemática sólida, un deporte y un instrumento, y libertad progresiva. Aquí el pilar 6 (saber) empieza a pesar.",
+        "confianza": "Probable"
+      },
+      "notas": [
+        {
+          "texto": "La trampa de esta etapa es que el español quede solo hablado. Si no aprende a leer y escribir en español, a los 12 lo habrá perdido para todo lo serio.",
+          "confianza": "Probable"
+        }
+      ],
+      "bloques": [
+        {
+          "id": "e4-b1",
+          "etiqueta": "5 años, kínder",
+          "desde_meses": 60,
+          "hasta_meses": 72,
+          "tareas": [
+            {
+              "id": "e4-b1-t1",
+              "texto": "Leer palabras sencillas en inglés y en español cuando ella esté lista.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b1-t2",
+              "texto": "Escribir su nombre y palabras cortas; dibujar y \"escribir\" cuentos propios.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b1-t3",
+              "texto": "Contar hasta 100; sumar hasta 10 con objetos.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b1-t4",
+              "texto": "Bicicleta sin rueditas; crol básico en natación.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b1-t5",
+              "texto": "Juegos de mesa con estrategia simple (damas, Uno): perder sin derrumbarse es parte del entrenamiento.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b1-t6",
+              "texto": "Primera responsabilidad con consecuencias reales: cuidar una planta o un pez.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e4-b2",
+          "etiqueta": "6 años",
+          "desde_meses": 72,
+          "hasta_meses": 84,
+          "tareas": [
+            {
+              "id": "e4-b2-t1",
+              "texto": "Lectura propia 20 min al día y tú sigues leyéndole libros por encima de su nivel.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b2-t2",
+              "texto": "Diario de 3 líneas, alternando español e inglés.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b2-t3",
+              "texto": "Lectura y escritura en español 3 veces por semana (cuentos, cartas a familiares).",
+              "confianza": null
+            },
+            {
+              "id": "e4-b2-t4",
+              "texto": "Sumas y restas jugando; medir ingredientes al cocinar.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b2-t5",
+              "texto": "Un deporte de equipo + natación.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b2-t6",
+              "texto": "Mesada semanal fija pequeña; ganar extra solo por trabajos fuera de sus tareas normales.",
+              "confianza": "Suposición"
+            },
+            {
+              "id": "e4-b2-t7",
+              "texto": "Tareas semanales: hacer su cama, preparar su mochila.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e4-b3",
+          "etiqueta": "7 años",
+          "desde_meses": 84,
+          "hasta_meses": 96,
+          "tareas": [
+            {
+              "id": "e4-b3-t1",
+              "texto": "Instrumento (piano o guitarra) 15 min diarios.",
+              "confianza": "Suposición"
+            },
+            {
+              "id": "e4-b3-t2",
+              "texto": "Programación visual con bloques (ScratchJr, luego Scratch).",
+              "confianza": null
+            },
+            {
+              "id": "e4-b3-t3",
+              "texto": "Ajedrez o juegos de estrategia en familia una vez por semana.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b3-t4",
+              "texto": "Cocinar un desayuno sencillo sola, con supervisión.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b3-t5",
+              "texto": "Primer proyecto de servicio: donar juguetes que eligió ella, ayudar a un vecino mayor.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b3-t6",
+              "texto": "Libertad progresiva: ir sola a casa de una amiga cercana, comprar algo en una tienda mientras esperas fuera.",
+              "confianza": "Probable"
+            }
+          ]
+        },
+        {
+          "id": "e4-b4",
+          "etiqueta": "8 años",
+          "desde_meses": 96,
+          "hasta_meses": 108,
+          "tareas": [
+            {
+              "id": "e4-b4-t1",
+              "texto": "Tablas de multiplicar dominadas antes de terminar el año.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b4-t2",
+              "texto": "Libros por capítulos y biografías de mujeres que construyeron algo.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b4-t3",
+              "texto": "Hablar en público: presentar un tema de 3 minutos en casa o en clase.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b4-t4",
+              "texto": "Primer negocio: vender algo (limonada, manualidades) y calcular costo, precio y ganancia.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b4-t5",
+              "texto": "Emergencias: cuándo y cómo llamar al 911 y qué decir.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b4-t6",
+              "texto": "Primera conversación sobre la pubertad: en las niñas puede empezar desde los 8 años, así que llegar antes que el cuerpo.",
+              "confianza": "Seguro"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e5",
+      "numero": 5,
+      "titulo": "9 a 12 años",
+      "desde_meses": 108,
+      "hasta_meses": 156,
+      "foco": {
+        "texto": "pensar y argumentar, manejar dinero, liderar cosas pequeñas y llegar a la adolescencia con el canal de conversación abierto. Lo que no se hable contigo aquí se hablará con internet después.",
+        "confianza": "Probable"
+      },
+      "notas": [
+        {
+          "texto": "El teléfono es la decisión más difícil de esta etapa. Jonathan Haidt propone teléfono básico sin internet hasta los ~14 y nada de redes sociales antes de los 16; su tesis es influyente pero discutida entre investigadores. La AAP (2026) no fija una edad segura y pide decidir según la madurez de cada niña.",
+          "confianza": "Probable"
+        }
+      ],
+      "bloques": [
+        {
+          "id": "e5-b1",
+          "etiqueta": "9 años",
+          "desde_meses": 108,
+          "hasta_meses": 120,
+          "tareas": [
+            {
+              "id": "e5-b1-t1",
+              "texto": "Conversación continua sobre pubertad, cuerpo y menstruación; un libro para niñas que lea a solas y luego comenten.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b1-t2",
+              "texto": "Ensayo de opinión de una página: postura + 3 razones + un contraargumento.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b1-t3",
+              "texto": "Fracciones y cálculo mental en la vida diaria (descuentos, propinas).",
+              "confianza": null
+            },
+            {
+              "id": "e5-b1-t4",
+              "texto": "Proyecto anual que elige ella (feria de ciencias, maqueta, un corto en video).",
+              "confianza": null
+            },
+            {
+              "id": "e5-b1-t5",
+              "texto": "Si necesita comunicarse, teléfono básico o reloj con llamadas, no smartphone.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e5-b2",
+          "etiqueta": "10 años",
+          "desde_meses": 120,
+          "hasta_meses": 132,
+          "tareas": [
+            {
+              "id": "e5-b2-t1",
+              "texto": "Cuenta de ahorro a su nombre; ella anota depósitos y ve crecer el saldo.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b2-t2",
+              "texto": "Presupuesto de su propio cumpleaños con un tope fijo: ella decide en qué gastarlo.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b2-t3",
+              "texto": "Programación avanzada con bloques; primer juego o animación propia.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b2-t4",
+              "texto": "Liderar algo pequeño: organizar un juego, una venta o una excursión de amigas.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b2-t5",
+              "texto": "Elegir un deporte o arte para profundizar (entrenamiento serio, no solo recreo).",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e5-b3",
+          "etiqueta": "11 años",
+          "desde_meses": 132,
+          "hasta_meses": 144,
+          "tareas": [
+            {
+              "id": "e5-b3-t1",
+              "texto": "Preálgebra y razonamiento proporcional.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b3-t2",
+              "texto": "Debate en casa: defender el lado que no comparte en un tema y luego el suyo.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b3-t3",
+              "texto": "Primer código de verdad (Python) o una app sencilla que resuelva algo de la casa.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b3-t4",
+              "texto": "Cocinar una cena completa para la familia una vez por semana.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b3-t5",
+              "texto": "Curso de cuidado de niños y primeros auxilios para preadolescentes.",
+              "confianza": "Probable"
+            }
+          ]
+        },
+        {
+          "id": "e5-b4",
+          "etiqueta": "12 años",
+          "desde_meses": 144,
+          "hasta_meses": 156,
+          "tareas": [
+            {
+              "id": "e5-b4-t1",
+              "texto": "Reglas de uso de la IA: tutor para entender, nunca atajo para entregar; verificar siempre las fuentes.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b4-t2",
+              "texto": "Proyecto con impacto: voluntariado sostenido 3+ meses o una recaudación que ella organiza.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b4-t3",
+              "texto": "Seguridad en línea, consentimiento y relaciones sanas: conversaciones cortas y frecuentes, no una charla única.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b4-t4",
+              "texto": "Una mentora fuera de la familia (entrenadora, profesora, profesional que admire).",
+              "confianza": null
+            },
+            {
+              "id": "e5-b4-t5",
+              "texto": "Decidir en familia el plan del smartphone para los 13–14, por escrito y con sus aportes.",
+              "confianza": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e6",
+      "numero": 6,
+      "titulo": "13 a 18 años",
+      "desde_meses": 156,
+      "hasta_meses": 228,
+      "foco": {
+        "texto": "que ella dirija su vida con tu respaldo. Tu papel pasa de jefe a asesor: cada año le das más decisiones y más consecuencias reales.",
+        "confianza": "Probable"
+      },
+      "notas": [
+        {
+          "texto": "El riesgo de esta etapa es la presión por rendir. Un informe de 2019 de las Academias Nacionales de EE. UU. clasificó a los alumnos de escuelas de alto rendimiento como grupo de riesgo, junto a niños en pobreza, por la presión por destacar. Ansiedad y depresión son más frecuentes ahí.",
+          "confianza": "Seguro"
+        }
+      ],
+      "bloques": [
+        {
+          "id": "e6-b1",
+          "etiqueta": "13 años",
+          "desde_meses": 156,
+          "hasta_meses": 168,
+          "tareas": [
+            {
+              "id": "e6-b1-t1",
+              "texto": "Álgebra cuando esté lista; ensayo argumentativo de 5 párrafos.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b1-t2",
+              "texto": "Primer trabajo informal pagado (cuidar mascotas, ayudar a vecinos).",
+              "confianza": null
+            },
+            {
+              "id": "e6-b1-t3",
+              "texto": "Plan de medios negociado; teléfono y tableta duermen fuera del cuarto.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b1-t4",
+              "texto": "Salida uno a uno contigo cada semana, aunque sea un café de 30 min.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e6-b2",
+          "etiqueta": "14 años",
+          "desde_meses": 168,
+          "hasta_meses": 180,
+          "tareas": [
+            {
+              "id": "e6-b2-t1",
+              "texto": "Smartphone con reglas escritas que ella ayudó a redactar.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b2-t2",
+              "texto": "Elegir cursos exigentes solo en 1–2 áreas que le apasionen, no en todas.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b2-t3",
+              "texto": "Debate, Modelo de la ONU o un club donde tenga que hablar y convencer.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b2-t4",
+              "texto": "Tarjeta de débito y una mensualidad para su ropa y salidas; si se acaba, se acabó.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e6-b3",
+          "etiqueta": "15 años",
+          "desde_meses": 180,
+          "hasta_meses": 192,
+          "tareas": [
+            {
+              "id": "e6-b3-t1",
+              "texto": "Primer empleo de verano o pasantía real.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b3-t2",
+              "texto": "Finanzas: interés compuesto, crédito, por qué las deudas de consumo son caras.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b3-t3",
+              "texto": "Español académico (curso avanzado o examen oficial) o un tercer idioma.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b3-t4",
+              "texto": "Proyecto de liderazgo: dirigir a un equipo hacia una meta medible (dinero recaudado, evento, producto).",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e6-b4",
+          "etiqueta": "16 años",
+          "desde_meses": 192,
+          "hasta_meses": 204,
+          "tareas": [
+            {
+              "id": "e6-b4-t1",
+              "texto": "Licencia de conducir y responsabilidad por el gasto de gasolina o seguro.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b4-t2",
+              "texto": "Redes sociales, si la familia siguió la propuesta de los 16, con una conversación previa sobre comparación y algoritmos.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b4-t3",
+              "texto": "Cursos universitarios en el instituto (doble matrícula) si existen y le interesan.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b4-t4",
+              "texto": "Enseñar algo a niños menores: liderar empieza por hacer crecer a otros.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e6-b5",
+          "etiqueta": "17 años",
+          "desde_meses": 204,
+          "hasta_meses": 216,
+          "tareas": [
+            {
+              "id": "e6-b5-t1",
+              "texto": "Decidir el rumbo con ella al mando: universidad, carrera técnica o emprendimiento; visitar opciones.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b5-t2",
+              "texto": "Ensayo personal y solicitudes, escritos por ella.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b5-t3",
+              "texto": "Una semana viviendo \"como adulta\" en casa: presupuesto, compras, comidas, sus propias citas.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e6-b6",
+          "etiqueta": "18 años",
+          "desde_meses": 216,
+          "hasta_meses": 228,
+          "tareas": [
+            {
+              "id": "e6-b6-t1",
+              "texto": "Lista de independencia: cuenta bancaria propia, entender un contrato de alquiler, seguro médico, impuestos básicos, pedir y llevar sus citas médicas.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b6-t2",
+              "texto": "Saber cocinar 10 platos y tener formación en RCP y primeros auxilios.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b6-t3",
+              "texto": "Conversación de cierre: desde hoy tu opinión es consejo, no orden; la decisión es suya.",
+              "confianza": null
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errores_a_evitar": [
+    {
+      "error": "Elogiar la inteligencia (\"¡qué lista eres!\")",
+      "por_que": "En 6 estudios con niños de 5.º grado, el elogio a la inteligencia bajó la motivación tras un fracaso más que el elogio al esfuerzo",
+      "en_su_lugar": "Elogiar estrategia y esfuerzo concretos: \"probaste otra forma y funcionó\"",
+      "confianza": "Seguro"
+    },
+    {
+      "error": "Pegar, gritar o humillar",
+      "por_que": "La AAP concluye que aumenta la agresividad y no enseña autocontrol",
+      "en_su_lugar": "Guion de límite: emoción, límite, alternativa, consecuencia lógica",
+      "confianza": "Seguro"
+    },
+    {
+      "error": "TV de fondo y pantalla como niñera",
+      "por_que": "Asociada a menos lenguaje y menos habilidades socioemocionales",
+      "en_su_lugar": "Juguetes abiertos y una tarea a tu lado mientras tú trabajas",
+      "confianza": "Seguro"
+    },
+    {
+      "error": "Preescolar académico de fichas",
+      "por_que": "En el estudio de Tennessee, los niños de un pre-K estatal rindieron peor y tuvieron más problemas de disciplina en 6.º grado",
+      "en_su_lugar": "Preescolar basado en juego y conversación",
+      "confianza": "Probable"
+    },
+    {
+      "error": "Agenda llena de actividades",
+      "por_que": "Sin tiempo libre no hay juego inventado, aburrimiento útil ni descanso",
+      "en_su_lugar": "Máximo 2 actividades fijas por semana hasta los 8 años",
+      "confianza": "Suposición"
+    },
+    {
+      "error": "Rescatarla de cada frustración",
+      "por_que": "Le quita la práctica de tolerar el malestar, base de la valentía",
+      "en_su_lugar": "Esperar 10 segundos antes de ayudar; preguntar \"¿qué podrías probar?\"",
+      "confianza": "Probable"
+    },
+    {
+      "error": "Compararla con otros niños",
+      "por_que": "Enseña que su valor depende de ganar",
+      "en_su_lugar": "Compararla solo con ella misma hace 6 meses",
+      "confianza": "Probable"
+    },
+    {
+      "error": "Amenazas que no cumples",
+      "por_que": "Enseña que tus palabras no significan nada",
+      "en_su_lugar": "Anunciar solo consecuencias que vas a cumplir, pequeñas e inmediatas",
+      "confianza": "Probable"
+    },
+    {
+      "error": "Hablar mal de su madre o padre delante de ella",
+      "por_que": "La obliga a elegir lealtades y daña su seguridad",
+      "en_su_lugar": "Desacuerdos entre adultos, a solas",
+      "confianza": "Probable"
+    },
+    {
+      "error": "Comida como premio o castigo",
+      "por_que": "Ata la comida a emociones en vez de al hambre",
+      "en_su_lugar": "Premios con tiempo juntos, no con dulces",
+      "confianza": "Probable"
+    }
+  ],
+  "revision_trimestral": [
+    {
+      "area": "Desarrollo",
+      "pregunta": "¿Cumple los hitos CDC de su edad?",
+      "alerta": "Le falta un hito o pierde una habilidad que tenía",
+      "accion": "Pediatra ya; no esperar a la próxima consulta"
+    },
+    {
+      "area": "Sueño",
+      "pregunta": "¿Duerme las horas de su edad casi todos los días?",
+      "alerta": "Ronca, se despierta mucho, vive cansada",
+      "accion": "Revisar rutina; pediatra si sigue"
+    },
+    {
+      "area": "Vínculo",
+      "pregunta": "¿Te busca cuando se lastima y luego vuelve a explorar?",
+      "alerta": "No se calma contigo o evita el contacto",
+      "accion": "Más juego especial; consultar si persiste"
+    },
+    {
+      "area": "Lenguaje",
+      "pregunta": "¿Habla más, en español, que hace 3 meses?",
+      "alerta": "Estancada o solo responde en inglés",
+      "accion": "Más lectura y conversación en español"
+    },
+    {
+      "area": "Autocontrol",
+      "pregunta": "¿Se recupera antes de los berrinches?",
+      "alerta": "Berrinches más largos y frecuentes",
+      "accion": "Revisar sueño, hambre y rutina antes que disciplina"
+    },
+    {
+      "area": "Curiosidad",
+      "pregunta": "¿Pregunta, inventa juegos, insiste en hacerlo sola?",
+      "alerta": "Pide pantalla para todo",
+      "accion": "Reducir pantallas; más tiempo al aire libre"
+    },
+    {
+      "area": "Carácter",
+      "pregunta": "¿Ayuda, comparte, repara cuando hace daño?",
+      "alerta": "Culpa siempre a otros",
+      "accion": "Modelar tú la disculpa y la reparación"
+    },
+    {
+      "area": "Tú",
+      "pregunta": "¿Cumpliste el núcleo diario el 80 % de los días? ¿Gritaste más de lo que querías?",
+      "alerta": "Agotamiento, irritabilidad",
+      "accion": "Pedir apoyo, recortar compromisos propios: tu desgaste también la cría"
+    }
+  ],
+  "fuentes": [
+    {
+      "tema": "Sueño",
+      "titulo": "AASM, consenso de horas de sueño pediátricas (2016)",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4877308"
+    },
+    {
+      "tema": "Movimiento",
+      "titulo": "OMS, guías de actividad física, sedentarismo y sueño en menores de 5 años (2019)",
+      "url": "https://www.ncbi.nlm.nih.gov/books/NBK541173/"
+    },
+    {
+      "tema": "Pantallas",
+      "titulo": "AAP, nueva política \"Digital Ecosystems, Children, and Adolescents\" (2026)",
+      "url": "https://www.aap.org/en/news-room/news-releases/aap/2026/american-academy-of-pediatrics-calls-for-creating-a-child-friendly-digital-world/"
+    },
+    {
+      "tema": "Pantallas",
+      "titulo": "AAP explicada para familias",
+      "url": "https://www.healthychildren.org/English/family-life/Media/Pages/helping-kids-thrive-in-a-digital-world-AAP-Policy-Explained.aspx"
+    },
+    {
+      "tema": "Pantallas",
+      "titulo": "AAP, pantallas en bebés y TV de fondo",
+      "url": "https://www.aap.org/en/patient-care/media-and-children/center-of-excellence-on-social-media-and-youth-mental-health/qa-portal/qa-portal-library/qa-portal-library-questions/screen-time-for-infants/"
+    },
+    {
+      "tema": "Natación",
+      "titulo": "AAP, prevención de ahogamiento (2026)",
+      "url": "https://www.aap.org/en/news-room/news-releases/aap/2026/american-academy-of-pediatrics-updates-recommendations-on-drowning-prevention/"
+    },
+    {
+      "tema": "Natación",
+      "titulo": "AAP, clases de natación",
+      "url": "https://www.healthychildren.org/English/safety-prevention/at-play/Pages/Swim-Lessons.aspx"
+    },
+    {
+      "tema": "Hitos",
+      "titulo": "CDC, hitos a los 18 meses",
+      "url": "https://www.cdc.gov/act-early/milestones/18-months.html"
+    },
+    {
+      "tema": "Hitos",
+      "titulo": "CDC, hitos a los 2 años",
+      "url": "https://www.cdc.gov/act-early/milestones/2-years.html"
+    },
+    {
+      "tema": "Vínculo y conversación",
+      "titulo": "Harvard Center on the Developing Child, \"serve and return\"",
+      "url": "https://developingchild.harvard.edu/key-concept/serve-and-return/"
+    },
+    {
+      "tema": "Vínculo y conversación",
+      "titulo": "What Works Clearinghouse, lectura dialógica",
+      "url": "https://ies.ed.gov/ncee/wwc/EvidenceSnapshot/135"
+    },
+    {
+      "tema": "Bilingüismo",
+      "titulo": "NAEYC, beneficios de hablar la lengua de casa",
+      "url": "https://www.naeyc.org/resources/pubs/tyc/summer2024/message-backpack-speak-their-home-languages"
+    },
+    {
+      "tema": "Bilingüismo",
+      "titulo": "Estudio sobre niños latinos bilingües",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10926980"
+    },
+    {
+      "tema": "Autocontrol",
+      "titulo": "Moffitt et al., PNAS (2011), estudio Dunedin",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3041102"
+    },
+    {
+      "tema": "Números",
+      "titulo": "Siegler y Ramani (2008), juegos de tablero lineales",
+      "url": "https://kilthub.cmu.edu/articles/journal_contribution/Playing_linear_numerical_board_games_promotes_low-income_children_s_numerical_development_/6617612"
+    },
+    {
+      "tema": "Elogio",
+      "titulo": "Mueller y Dweck (1998)",
+      "url": "https://www.columbia.edu/cu/psychology/courses/3615/Readings/Mueller_Dweck.pdf"
+    },
+    {
+      "tema": "Disciplina",
+      "titulo": "AAP, \"Effective Discipline to Raise Healthy Children\" (2018)",
+      "url": "https://www.healthychildren.org/English/news/Pages/AAP-Updates-Corporal-Punishment-Policy.aspx"
+    },
+    {
+      "tema": "Preescolar",
+      "titulo": "NPR sobre el estudio de pre-K de Tennessee (2022)",
+      "url": "https://www.npr.org/2022/02/10/1079406041/researcher-says-rethink-prek-preschool-prekindergarten"
+    },
+    {
+      "tema": "Presión por rendir",
+      "titulo": "Luthar sobre el informe NASEM (2019)",
+      "url": "https://www.psychologytoday.com/us/blog/privileged-but-pressured/202003/resilience-in-childhood-new-insights"
+    },
+    {
+      "tema": "Teléfono y redes",
+      "titulo": "Haidt, las cuatro normas",
+      "url": "https://www.anxiousgeneration.com/pdfs/four-norms.pdf"
+    }
+  ]
+}

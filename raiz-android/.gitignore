@@ -1,0 +1,9 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+# Release signing: never committed (SPEC 13).
+keystore.properties
+*.jks
