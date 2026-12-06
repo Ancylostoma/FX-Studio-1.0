@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +34,8 @@ import com.ancylostoma.raiz.ui.common.ConfidenceChip
 import com.ancylostoma.raiz.ui.common.ExpandableCard
 import com.ancylostoma.raiz.ui.common.Intents
 import com.ancylostoma.raiz.ui.common.LinkRow
+import com.ancylostoma.raiz.ui.common.Pill
+import com.ancylostoma.raiz.ui.common.ScreenTitle
 import com.ancylostoma.raiz.ui.common.SectionCard
 import com.ancylostoma.raiz.ui.common.SectionTitle
 import com.ancylostoma.raiz.ui.common.SwitchRow
@@ -51,14 +52,19 @@ fun PlanScreen(vm: PlanViewModel, modifier: Modifier = Modifier) {
 
   LazyColumn(
     modifier = modifier.fillMaxSize(),
-    contentPadding = PaddingValues(16.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
+    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
+    verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
+    item { ScreenTitle(stringResource(R.string.tab_plan), subtitle = stringResource(R.string.plan_subtitle)) }
     item {
       SectionCard {
         SectionTitle(stringResource(R.string.plan_emphasis_title))
         EmphasisChart(plan, state.currentStageIndex)
-        Text(stringResource(R.string.plan_emphasis_legend), style = MaterialTheme.typography.bodySmall)
+        Text(
+          stringResource(R.string.plan_emphasis_legend),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
       }
     }
 
@@ -73,8 +79,9 @@ fun PlanScreen(vm: PlanViewModel, modifier: Modifier = Modifier) {
     }
 
     item {
-      SectionCard {
+      SectionCard(contentPadding = 8) {
         SwitchRow(
+          modifier = Modifier.padding(horizontal = 12.dp),
           title = stringResource(R.string.plan_filter_mine),
           body = null,
           checked = state.onlyMyStage,
@@ -116,7 +123,7 @@ private fun StageCard(
     title = stringResource(R.string.stage_header, stage.number, stage.title),
     initiallyExpanded = initiallyExpanded,
     badge = {
-      Column {
+      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (birthDate != null) {
           Text(
             formatDateRange(resolver.dateRange(birthDate, stage.fromMonths, stage.toMonths)),
@@ -124,7 +131,7 @@ private fun StageCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
-        if (isCurrent) Badge(stringResource(R.string.your_stage))
+        if (isCurrent) Pill(stringResource(R.string.your_stage))
       }
     },
   ) {
@@ -136,7 +143,7 @@ private fun StageCard(
       ConfidenceChip(note.confidence)
     }
     stage.blocks.forEach { block ->
-      HorizontalDivider(Modifier.padding(vertical = 8.dp))
+      HorizontalDivider(Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outlineVariant)
       BlockSection(block, block.id in currentBlockIds, birthDate, resolver, doneTaskIds, onTask)
     }
   }
@@ -155,7 +162,7 @@ private fun BlockSection(
     Text(block.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
     if (isCurrent) {
       Spacer(Modifier.width(8.dp))
-      Badge(stringResource(R.string.your_block))
+      Pill(stringResource(R.string.your_block))
     }
   }
   if (birthDate != null) {
@@ -174,24 +181,13 @@ private fun BlockSection(
     )
   }
   if (block.tasks.all { it.id in doneTaskIds }) {
-    Text(stringResource(R.string.block_complete), style = MaterialTheme.typography.bodyMedium)
-  }
-}
-
-@Composable
-private fun Badge(text: String) {
-  Surface(
-    shape = MaterialTheme.shapes.small,
-    color = MaterialTheme.colorScheme.secondaryContainer,
-    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-  ) {
-    Text(text, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+    Text(stringResource(R.string.block_complete), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
   }
 }
 
 @Composable
 private fun ReferenceSections(plan: ParentingPlan, onOpen: (String) -> Unit) {
-  Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+  Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
     ExpandableCard(stringResource(R.string.plan_principles)) {
       plan.principles.forEach {
         Text(it.text, style = MaterialTheme.typography.bodyMedium)

@@ -1,12 +1,15 @@
 package com.ancylostoma.raiz.data
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import app.cash.turbine.test
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import com.ancylostoma.raiz.data.prefs.Caregiver
-import com.ancylostoma.raiz.data.prefs.TrustedContact
 import com.ancylostoma.raiz.data.prefs.UserPrefsRepository
 import com.ancylostoma.raiz.data.prefs.UserSettings
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -34,7 +37,6 @@ class UserPrefsRepositoryTest {
       assertEquals(UserSettings(), s)
       assertFalse(s.onboardingDone)
       assertEquals("default is Papá (SPEC 6.1)", Caregiver.DAD, s.caregiver)
-      assertFalse("Sunday check is off by default (SPEC 6.8)", s.sundayCheckEnabled)
       cancelAndIgnoreRemainingEvents()
     }
   }
@@ -43,20 +45,12 @@ class UserPrefsRepositoryTest {
     val repo = repo(this)
     repo.settings.test {
       awaitItem()
-      val contacts = listOf(
-        TrustedContact("Ana", "555 1234"),
-        TrustedContact("Luis", "555 2222"),
-        TrustedContact("Mamá", "555 3333"),
-        TrustedContact("Cuarto", "555 4444"),
-      )
-      repo.completeOnboarding(LocalDate.parse("2025-09-06"), "  Sofía ", Caregiver.MOM, contacts, sundayCheckEnabled = true)
+      repo.completeOnboarding(LocalDate.parse("2025-09-06"), "  Sofía ", Caregiver.MOM)
       val s = awaitItem()
       assertTrue(s.onboardingDone)
       assertEquals(LocalDate.parse("2025-09-06"), s.birthDate)
       assertEquals("Sofía", s.childName)
       assertEquals(Caregiver.MOM, s.caregiver)
-      assertEquals("at most 3 contacts", contacts.take(3), s.trustedContacts)
-      assertTrue(s.sundayCheckEnabled)
       cancelAndIgnoreRemainingEvents()
     }
   }
@@ -69,5 +63,20 @@ class UserPrefsRepositoryTest {
       assertNull(awaitItem().childName)
       cancelAndIgnoreRemainingEvents()
     }
+  }
+
+  /** Phones that ran the first build may hold contacts and the Sunday flag: they are deleted. */
+  @Test fun retiredKeysAreRemoved() = runTest(UnconfinedTestDispatcher()) {
+    val store = PreferenceDataStoreFactory.create(scope = backgroundScope) {
+      tmp.newFile("old.preferences_pb").also { it.delete() }
+    }
+    store.edit {
+      it[stringPreferencesKey("trusted_contacts")] = "[{\"name\":\"Ana\",\"phone\":\"555\"}]"
+      it[booleanPreferencesKey("sunday_check_enabled")] = true
+      it[stringPreferencesKey("child_name")] = "Leo"
+    }
+    UserPrefsRepository(store).removeRetiredKeys()
+    val keys = store.data.first().asMap().keys.map { it.name }.toSet()
+    assertEquals(setOf("child_name"), keys)
   }
 }

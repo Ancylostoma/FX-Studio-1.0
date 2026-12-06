@@ -1,11 +1,14 @@
 package com.ancylostoma.raiz.data.db
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
+import androidx.room.DeleteTable
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.room.migration.AutoMigrationSpec
 import java.time.LocalDate
 
 class Converters {
@@ -19,20 +22,24 @@ class Converters {
     TaskState::class,
     HabitLog::class,
     Review::class,
-    WeeklyCheck::class,
     WeeklyChore::class,
     FavoritePhrase::class,
     CustomPhrase::class,
     ShownPhrase::class,
   ],
-  version = 1,
+  version = 2,
   exportSchema = true,
+  autoMigrations = [AutoMigration(from = 1, to = 2, spec = RaizDatabase.DropWeeklyCheck::class)],
 )
 @TypeConverters(Converters::class)
 abstract class RaizDatabase : RoomDatabase() {
   abstract fun taskDao(): TaskDao
   abstract fun habitDao(): HabitDao
   abstract fun phraseDao(): PhraseDao
+
+  /** Version 2: the Sunday check was removed, together with its answers. */
+  @DeleteTable(tableName = "weekly_check")
+  class DropWeeklyCheck : AutoMigrationSpec
 
   companion object {
     fun create(context: Context): RaizDatabase =

@@ -80,8 +80,8 @@ class PhrasePicker(private val random: Random = Random.Default) {
     if (p.custom && !rules.includeCustom) return false
     if (!p.custom && rules.activeCategories != null && p.category !in rules.activeCategories) return false
     if (p.masculine && !rules.caregiverIsDad) return false
-    // Safety phrases only go to the widget in the early hours (and to Momento difícil, which does not pick).
-    if (p.safety && !(target == PhraseTarget.WIDGET && part == DayPart.EARLY_HOURS)) return false
+    // `seguridad` phrases talk about crisis; the app is about growth, so they are never shown (DECISIONS.md).
+    if (p.safety) return false
     if (target == PhraseTarget.WALLPAPER && rules.discreet && p.category in DISCREET_EXCLUDED) return false
     return true
   }

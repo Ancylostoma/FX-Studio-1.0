@@ -1,10 +1,11 @@
-# Raíz: app Android de crianza con frases de apoyo
+# Raíz: app Android de crianza y crecimiento personal
 
-Acompaña a quien cría con el **Plan de crianza 15 meses a 18 años**: qué toca hoy según la edad, frases de apoyo
-y un camino rápido a ayuda real. Sin cuentas, sin internet y sin anuncios: todo se guarda en el teléfono.
+Acompaña a quien cría con el **Plan de crianza 15 meses a 18 años** (qué toca hoy según la edad) y con frases para crecer
+como persona, pareja y padre. Sin cuentas, sin internet y sin anuncios: todo se guarda en el teléfono.
 
-La especificación completa está en [`SPEC.md`](SPEC.md) y las decisiones tomadas en [`DECISIONS.md`](DECISIONS.md).
-El texto del plan, de las frases y de las líneas de ayuda vive en `app/src/main/assets/` y no se copia al código.
+La especificación está en [`SPEC.md`](SPEC.md) y las decisiones en [`DECISIONS.md`](DECISIONS.md). Después de la fase 1 se quitó
+la parte de crisis (Momento difícil, líneas de ayuda, contactos, chequeo del domingo): ver "Cambio de alcance" en `DECISIONS.md`.
+El texto del plan y de las frases vive en `app/src/main/assets/` y no se copia al código.
 
 ## Estado
 
@@ -12,7 +13,7 @@ El texto del plan, de las frases y de las líneas de ayuda vive en `app/src/main
 | --- | --- | --- |
 | 1 | Base: assets, onboarding, Hoy, Plan con casillas que persisten | Hecha |
 | 2 | Frases en pantalla: widget, fondo, notificación diaria | Pendiente |
-| 3 | Apoyo: Momento difícil completo, revisión trimestral, chequeo del domingo, exportar/importar | Pendiente (Momento difícil ya tiene 911, 988, contactos y líneas) |
+| 3 | Pareja (solo lo de esposo), revisión trimestral, exportar/importar | Pendiente |
 | 4 | Opcional: fondo animado, inglés, Play Store | Pendiente |
 
 ## Conseguir la APK sin compilar
@@ -83,7 +84,9 @@ La prueba instrumentada de Room necesita un teléfono o emulador conectado:
 
 - No declara el permiso `INTERNET` (el manifiesto lo elimina de forma explícita).
 - Sin cuentas, analítica, informes de fallos ni anuncios. Sin copia en la nube ni entre dispositivos.
-- Llamadas y mensajes siempre abren el marcador o la app de mensajes: el usuario confirma. Nunca `CALL_PHONE` ni `READ_CONTACTS`.
-- Las líneas de ayuda son de EE. UU. y solo se cambian editando `ayuda.json`.
+- No hace llamadas ni lee contactos: nunca `CALL_PHONE` ni `READ_CONTACTS`.
+- Las fuentes del plan se abren en el navegador del teléfono; la app en sí no se conecta a nada.
 
-Esta app no reemplaza a tu pediatra ni a un profesional de salud mental.
+Esta app no reemplaza a tu pediatra.
+
+Tipografías: Lora y Nunito Sans, con licencia SIL Open Font License 1.1 (`app/src/main/assets/licenses/`).

@@ -4,8 +4,9 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import java.time.LocalDate
 
-// Tables from SPEC 3.2. All of them are created in version 1 so later phases
-// do not need a migration just to add a table.
+// Tables from SPEC 3.2, created up front so later phases do not need a migration
+// just to add a table. `weekly_check` existed in version 1 and was dropped in 2
+// when the Sunday check was removed from the app.
 
 @Entity(tableName = "task_state")
 data class TaskState(
@@ -26,12 +27,6 @@ data class Review(
   @PrimaryKey(autoGenerate = true) val id: Long = 0,
   val date: LocalDate,
   val answersJson: String,
-)
-
-@Entity(tableName = "weekly_check")
-data class WeeklyCheck(
-  @PrimaryKey val weekStart: LocalDate,
-  val answers: String,
 )
 
 @Entity(tableName = "weekly_chore")

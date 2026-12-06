@@ -1,10 +1,13 @@
 package com.ancylostoma.raiz.ui.common
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -15,6 +18,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -23,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -32,6 +37,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
+/** Who uses the app, as three rounded options; the chosen one is tinted. */
 @Composable
 fun CaregiverSelector(selected: Caregiver, onSelect: (Caregiver) -> Unit, modifier: Modifier = Modifier) {
   val options = listOf(
@@ -39,18 +45,26 @@ fun CaregiverSelector(selected: Caregiver, onSelect: (Caregiver) -> Unit, modifi
     Caregiver.MOM to R.string.caregiver_mom,
     Caregiver.OTHER to R.string.caregiver_other,
   )
-  Column(modifier.selectableGroup()) {
+  Column(modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     options.forEach { (value, label) ->
-      Row(
-        Modifier
+      val isSelected = value == selected
+      Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(
+          if (isSelected) 2.dp else 1.dp,
+          if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        ),
+        modifier = Modifier
           .fillMaxWidth()
-          .heightIn(min = 48.dp)
-          .selectable(selected = value == selected, role = Role.RadioButton, onClick = { onSelect(value) }),
-        verticalAlignment = Alignment.CenterVertically,
+          .clip(MaterialTheme.shapes.medium)
+          .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(value) }),
       ) {
-        RadioButton(selected = value == selected, onClick = null)
-        Spacer(Modifier.width(12.dp))
-        Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
+        Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+          RadioButton(selected = isSelected, onClick = null, modifier = Modifier.padding(horizontal = 8.dp))
+          Spacer(Modifier.width(4.dp))
+          Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
+        }
       }
     }
   }
@@ -62,11 +76,12 @@ fun SwitchRow(title: String, body: String?, checked: Boolean, onCheckedChange: (
     modifier
       .fillMaxWidth()
       .heightIn(min = 56.dp)
+      .clip(MaterialTheme.shapes.small)
       .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Column(Modifier.weight(1f)) {
-      Text(title, style = MaterialTheme.typography.bodyLarge)
+      Text(title, style = MaterialTheme.typography.titleSmall)
       if (body != null) Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Spacer(Modifier.width(12.dp))

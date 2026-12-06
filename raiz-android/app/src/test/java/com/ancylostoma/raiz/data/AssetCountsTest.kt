@@ -3,10 +3,12 @@ package com.ancylostoma.raiz.data
 import com.ancylostoma.raiz.TestAssets
 import com.ancylostoma.raiz.data.assets.Moment
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
-/** SPEC 3.1: the three assets parse with the strict models and have the expected counts. */
+/** SPEC 3.1: the assets parse with the strict models and have the expected counts. */
 class AssetCountsTest {
 
   @Test fun planCounts() {
@@ -31,14 +33,21 @@ class AssetCountsTest {
     assertTrue("every moment parsed", book.phrases.all { it.moment in Moment.entries })
   }
 
-  @Test fun helpCounts() {
-    val help = TestAssets.help
-    assertEquals(4, help.lines.size)
-    assertEquals(6, help.cryingSteps.size)
-    assertEquals(6, help.beforeExplodingSteps.size)
-    assertEquals(3, help.partnerToo.signs.size)
-    assertEquals("911", help.emergency.phone)
-    assertTrue("ella_tambien points to an existing line", help.lines.any { it.id == help.partnerToo.lineId })
+  @Test fun safetyPhrasesAreTheFourCrisisOnes() {
+    // These are filtered out in code (DECISIONS.md); the JSON stays as delivered.
+    val ids = TestAssets.phrases.phrases.filter { it.safety }.map { it.id }
+    assertEquals(listOf("f42", "f45", "f51", "f100"), ids)
+  }
+
+  @Test fun helpFileIsGone() {
+    assertFalse("ayuda.json was removed with Momento difícil", File("src/main/assets/ayuda.json").exists())
+  }
+
+  @Test fun fontLicensesShip() {
+    val content = TestAssets.content()
+    listOf("OFL-Lora.txt", "OFL-NunitoSans.txt").forEach {
+      assertTrue(it, content.license(it).contains("SIL OPEN FONT LICENSE"))
+    }
   }
 
   @Test fun idsAreUnique() {

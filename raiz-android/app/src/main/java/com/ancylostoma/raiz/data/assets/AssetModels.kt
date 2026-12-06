@@ -166,7 +166,7 @@ data class Phrase(
   @SerialName("categoria") val category: String,
   @SerialName("momento") val moment: Moment,
   @SerialName("texto") val text: String,
-  /** Safety phrases never go to the wallpaper (SPEC 7.4). */
+  /** Crisis-oriented phrases (depression, losing control). The app never shows them; see DECISIONS.md. */
   @SerialName("seguridad") val safety: Boolean = false,
   /** "masculina" marks phrases written for a father and husband. */
   @SerialName("voz") val voice: String? = null,
@@ -177,61 +177,3 @@ data class Phrase(
     const val VOICE_MASCULINE = "masculina"
   }
 }
-
-// ---------- ayuda.json ----------
-
-@Serializable
-data class HelpBook(
-  val version: Int,
-  @SerialName("pais") val country: String,
-  @SerialName("verificado") val verifiedOn: String,
-  @SerialName("nota") val note: String,
-  @SerialName("emergencia") val emergency: Emergency,
-  @SerialName("lineas") val lines: List<HelpLine>,
-  @SerialName("llanto_pasos") val cryingSteps: List<String>,
-  @SerialName("fuentes") val sources: List<HelpSource>,
-  @SerialName("antes_de_explotar_pasos") val beforeExplodingSteps: List<String>,
-  @SerialName("ella_tambien") val partnerToo: PartnerToo,
-)
-
-@Serializable
-data class Emergency(
-  @SerialName("nombre") val name: String,
-  @SerialName("telefono") val phone: String,
-  @SerialName("texto") val text: String,
-)
-
-@Serializable
-data class HelpLine(
-  val id: String,
-  @SerialName("nombre") val name: String,
-  @SerialName("para") val forWhat: String,
-  @SerialName("llamar") val callNumber: String,
-  @SerialName("mostrar") val displayNumber: String,
-  @SerialName("instruccion_llamada") val callInstruction: String,
-  val sms: HelpSms,
-  @SerialName("instruccion_sms") val smsInstruction: String? = null,
-  @SerialName("horario") val hours: String,
-  @SerialName("es_crisis") val isCrisis: Boolean,
-  val url: String,
-)
-
-@Serializable
-data class HelpSms(
-  @SerialName("numero") val number: String,
-  @SerialName("mensaje") val message: String,
-)
-
-@Serializable
-data class HelpSource(
-  @SerialName("titulo") val title: String,
-  val url: String,
-)
-
-@Serializable
-data class PartnerToo(
-  @SerialName("senales") val signs: List<String>,
-  @SerialName("urgente") val urgent: String,
-  @SerialName("linea_id") val lineId: String,
-  @SerialName("nota") val note: String,
-)

@@ -14,6 +14,7 @@ import com.ancylostoma.raiz.data.prefs.UserPrefsRepository
 import com.ancylostoma.raiz.domain.PhrasePicker
 import com.ancylostoma.raiz.domain.PlanPosition
 import com.ancylostoma.raiz.domain.StageResolver
+import com.ancylostoma.raiz.ui.today.Greeting
 import com.ancylostoma.raiz.ui.today.TodayUiState
 import com.ancylostoma.raiz.ui.today.TodayViewModel
 import androidx.lifecycle.viewModelScope
@@ -61,7 +62,7 @@ class TodayViewModelTest {
     val prefs = UserPrefsRepository(
       PreferenceDataStoreFactory.create(scope = backgroundScope) { tmp.newFile("s.preferences_pb").also { it.delete() } },
     )
-    prefs.completeOnboarding(today.minusMonths(15), name, caregiver, emptyList(), false)
+    prefs.completeOnboarding(today.minusMonths(15), name, caregiver)
     val content = TestAssets.content()
     val resolver = StageResolver(content.plan)
     val progress = ProgressRepository(tasks, habits, clock)
@@ -82,6 +83,8 @@ class TodayViewModelTest {
     vm.state.test {
       val s = awaitUntil { it.age != null && it.phrase != null }
       assertEquals(15, s.age!!.totalMonths)
+      assertEquals(today, s.date)
+      assertEquals("9:00 is morning", Greeting.MORNING, s.greeting)
       assertEquals("Sofía", s.childName)
       val pos = s.position as PlanPosition.InPlan
       assertEquals("e1", pos.stage.id)
@@ -114,5 +117,14 @@ class TodayViewModelTest {
       cancelAndIgnoreRemainingEvents()
     }
     vm.viewModelScope.coroutineContext.job.cancelAndJoin()
+  }
+
+  @Test fun greetingByHour() {
+    assertEquals(Greeting.NIGHT, Greeting.fromHour(4))
+    assertEquals(Greeting.MORNING, Greeting.fromHour(5))
+    assertEquals(Greeting.MORNING, Greeting.fromHour(11))
+    assertEquals(Greeting.AFTERNOON, Greeting.fromHour(12))
+    assertEquals(Greeting.AFTERNOON, Greeting.fromHour(19))
+    assertEquals(Greeting.NIGHT, Greeting.fromHour(20))
   }
 }

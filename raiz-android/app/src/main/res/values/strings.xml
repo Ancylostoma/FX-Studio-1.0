@@ -9,14 +9,14 @@
     <string name="tab_plan">Plan</string>
     <string name="tab_phrases">Frases</string>
     <string name="tab_settings">Ajustes</string>
-    <string name="sos_button">Momento difícil</string>
-    <string name="sos_button_cd">Momento difícil: llamar o pedir ayuda</string>
     <string name="back">Volver</string>
     <string name="show_more">Mostrar</string>
     <string name="show_less">Ocultar</string>
     <string name="no_app_for_action">No hay una app en el teléfono para hacer esto.</string>
 
     <!-- Onboarding -->
+    <string name="onb_welcome_title">Te damos la bienvenida a Raíz</string>
+    <string name="onb_welcome_body">Un plan sencillo para criar con calma y una frase cada día para seguir creciendo.</string>
     <string name="onb_step">Paso %1$d de %2$d</string>
     <string name="onb_birth_title">¿Cuándo nació tu hija o hijo?</string>
     <string name="onb_birth_pick">Elegir fecha de nacimiento</string>
@@ -28,37 +28,32 @@
     <string name="caregiver_mom">Mamá</string>
     <string name="caregiver_other">Otra persona que cuida</string>
     <string name="onb_next">Siguiente</string>
-    <string name="onb_skip">Omitir</string>
     <string name="onb_back">Atrás</string>
     <string name="onb_start">Empezar</string>
-    <string name="onb_contacts_title">Contactos de confianza</string>
-    <string name="onb_contacts_body">Hasta 3 personas a las que puedas llamar cuando el día se pone difícil. Aparecen en Momento difícil.</string>
     <string name="onb_final_title">Antes de empezar</string>
     <string name="date_ok">Aceptar</string>
     <string name="date_cancel">Cancelar</string>
 
-    <!-- Trusted contacts -->
-    <string name="contacts_pick">Elegir de mis contactos</string>
-    <string name="contacts_name">Nombre</string>
-    <string name="contacts_phone">Teléfono</string>
-    <string name="contacts_add">Añadir</string>
-    <string name="contacts_remove_cd">Quitar a %1$s</string>
-    <string name="contacts_max">Ya tienes 3 contactos.</string>
-
     <!-- Medical notice and privacy -->
-    <string name="medical_notice">Esta app no reemplaza a tu pediatra ni a un profesional de salud mental. Ante cualquier duda de salud, consulta al pediatra.</string>
+    <string name="medical_notice">Esta app no reemplaza a tu pediatra. Ante cualquier duda sobre la salud de tu hija o hijo, consulta al pediatra.</string>
     <string name="privacy_notice">Sin cuentas, sin internet y sin anuncios. Todo se guarda solo en este teléfono.</string>
 
-    <!-- Notifications and Sunday check -->
+    <!-- Notifications -->
     <string name="notif_title">Notificaciones</string>
     <string name="notif_body">Como máximo una frase al día, nunca en tus horas de silencio.</string>
     <string name="notif_allow">Permitir notificaciones</string>
     <string name="notif_granted">Notificaciones permitidas.</string>
     <string name="notif_denied">Sin notificaciones. Puedes cambiarlo en los ajustes del teléfono.</string>
-    <string name="sunday_title">Chequeo del domingo</string>
-    <string name="sunday_body">5 preguntas de sí o no, una vez por semana. Nadie más las ve.</string>
 
     <!-- Today -->
+    <string name="greeting_morning">Buenos días</string>
+    <string name="greeting_afternoon">Buenas tardes</string>
+    <string name="greeting_night">Buenas noches</string>
+    <string name="phrase_of_the_day">Frase del día</string>
+    <string name="today_habits_hint">No hace falta marcarlos todos.</string>
+    <string name="today_habits_count">%1$d de %2$d</string>
+    <string name="today_special_play_body">Tu peque dirige, tú acompañas. Sin teléfono.</string>
+    <string name="today_tasks_hint">Pocas a la vez, a tu ritmo.</string>
     <string name="phrase_other">Otra</string>
     <string name="phrase_save">Guardar</string>
     <string name="phrase_saved">Guardada</string>
@@ -75,7 +70,6 @@
     </plurals>
     <string name="age_join">%1$s y %2$s</string>
     <string name="age_under_one_month">Menos de 1 mes</string>
-    <string name="age_with_name">%1$s · %2$s</string>
     <string name="stage_header">Etapa %1$d: %2$s</string>
     <string name="stage_focus">Foco: %1$s</string>
     <string name="plan_not_started">El plan empieza a los %1$d meses.</string>
@@ -89,7 +83,6 @@
     <string name="today_tasks_see_all">Ver todas</string>
     <string name="empty_nothing_pending">Nada pendiente. Disfruta el rato.</string>
     <string name="block_complete">Bloque completo.</string>
-    <string name="earlier_title">De antes (opcional)</string>
     <string name="earlier_title_count">De antes (opcional): %1$d</string>
 
     <!-- Special play timer -->
@@ -110,6 +103,7 @@
     <string name="conf_cd">Confianza: %1$s</string>
 
     <!-- Plan -->
+    <string name="plan_subtitle">Lo que viene en cada etapa, con fechas reales.</string>
     <string name="plan_filter_mine">Solo mi etapa</string>
     <string name="plan_emphasis_title">Qué pesa en cada etapa</string>
     <string name="plan_emphasis_legend">Punto grande: énfasis alto. Mediano: medio. Pequeño: base. La columna sombreada es tu etapa.</string>
@@ -131,6 +125,7 @@
     <string name="source_open_cd">Abrir en el navegador: %1$s</string>
 
     <!-- Phrases -->
+    <string name="phrases_subtitle">Para crecer un poco cada día.</string>
     <string name="phrases_all">Todas</string>
     <string name="phrases_favorites">Favoritas</string>
     <string name="phrase_fav_add_cd">Guardar en favoritas</string>
@@ -143,23 +138,9 @@
     <string name="settings_save">Guardar</string>
     <string name="settings_saved">Guardado.</string>
     <string name="settings_who">Quién usa la app</string>
-    <string name="settings_contacts">Contactos de confianza</string>
     <string name="settings_about">Acerca de</string>
     <string name="settings_plan_sources">Fuentes del plan</string>
-    <string name="settings_help_sources">Fuentes de las líneas de ayuda</string>
+    <string name="settings_font_licenses">Licencias de las tipografías</string>
+    <string name="settings_font_licenses_body">Raíz usa las tipografías Lora y Nunito Sans, con licencia SIL Open Font License 1.1.</string>
     <string name="settings_version">Versión %1$s</string>
-
-    <!-- Momento difícil -->
-    <string name="sos_title">Momento difícil</string>
-    <string name="sos_emergency">Si tú o tu bebé están en peligro:</string>
-    <string name="sos_call_number">Llamar al %1$s</string>
-    <string name="sos_talk">Hablar con alguien</string>
-    <string name="sos_lines">Líneas de ayuda</string>
-    <string name="sos_talk_none">Todavía no tienes contactos de confianza. Puedes añadirlos en Ajustes.</string>
-    <string name="sos_call">Llamar</string>
-    <string name="sos_message">Mensaje</string>
-    <string name="sos_call_cd">Llamar a %1$s</string>
-    <string name="sos_message_cd">Enviar mensaje a %1$s</string>
-    <string name="sos_contact_message">¿Puedes llamarme cuando puedas? Hoy me está costando.</string>
-    <string name="sos_line_hours">Horario: %1$s</string>
 </resources>

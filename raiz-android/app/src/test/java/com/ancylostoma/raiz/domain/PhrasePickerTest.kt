@@ -53,14 +53,17 @@ class PhrasePickerTest {
     assertNotNull(p)
   }
 
-  @Test fun safetyPhrasesOnlyOnTheWidgetInTheEarlyHours() {
-    for (target in listOf(PhraseTarget.APP, PhraseTarget.WALLPAPER, PhraseTarget.NOTIFICATION)) {
+  @Test fun safetyPhrasesAreNeverShown() {
+    val safety = all.filter { it.safety }
+    assertEquals(4, safety.size)
+    for (target in PhraseTarget.entries) {
       for (hour in 0..23) {
-        assertTrue("$target at $hour", many(hour, target, dad, 200).none { it.safety })
+        val part = DayPart.fromHour(hour)
+        assertTrue("$target at $hour", safety.none { picker.isEligible(it, part, target, dad) })
       }
     }
-    assertTrue(many(3, PhraseTarget.WIDGET, dad, 4000).any { it.safety })
-    assertTrue(many(14, PhraseTarget.WIDGET, dad, 1000).none { it.safety })
+    // Even when they are the only candidates, nothing is picked.
+    assertNull(picker.pick(safety, 3, PhraseTarget.WIDGET, dad))
   }
 
   @Test fun discreetModeHidesPrivateCategoriesOnTheWallpaperOnly() {

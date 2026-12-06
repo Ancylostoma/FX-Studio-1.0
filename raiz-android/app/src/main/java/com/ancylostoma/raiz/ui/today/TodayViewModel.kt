@@ -26,9 +26,25 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDate
+import java.time.LocalTime
+
+/** Header greeting: morning 5–11, afternoon 12–19, night otherwise. */
+enum class Greeting {
+  MORNING, AFTERNOON, NIGHT;
+
+  companion object {
+    fun fromHour(hour: Int): Greeting = when (hour) {
+      in 5..11 -> MORNING
+      in 12..19 -> AFTERNOON
+      else -> NIGHT
+    }
+  }
+}
 
 data class TodayUiState(
   val loading: Boolean = true,
+  val date: LocalDate? = null,
+  val greeting: Greeting = Greeting.MORNING,
   val phrase: PhraseCandidate? = null,
   val phraseIsFavorite: Boolean = false,
   val childName: String? = null,
@@ -52,6 +68,7 @@ class TodayViewModel(
 ) : ViewModel() {
 
   private val today = MutableStateFlow(LocalDate.now(clock))
+  private val greeting = MutableStateFlow(Greeting.fromHour(LocalTime.now(clock).hour))
   private val phrase = MutableStateFlow<PhraseCandidate?>(null)
 
   private data class Plan(
@@ -91,9 +108,13 @@ class TodayViewModel(
 
   private val phrasePart = combine(phrase, phrases.favoriteIds) { p, favs -> p to (p != null && p.id in favs) }
 
-  val state: StateFlow<TodayUiState> = combine(planPart, doneHabits, phrasePart) { plan, habitsDone, (p, fav) ->
+  private val header = combine(today, greeting) { d, g -> d to g }
+
+  val state: StateFlow<TodayUiState> = combine(planPart, doneHabits, phrasePart, header) { plan, habitsDone, (p, fav), (day, greet) ->
     TodayUiState(
       loading = false,
+      date = day,
+      greeting = greet,
       phrase = p,
       phraseIsFavorite = fav,
       childName = plan.name,
@@ -119,6 +140,7 @@ class TodayViewModel(
   /** Called on resume: the app can stay open past midnight. */
   fun refreshDate() {
     today.value = LocalDate.now(clock)
+    greeting.value = Greeting.fromHour(LocalTime.now(clock).hour)
   }
 
   fun otherPhrase() {

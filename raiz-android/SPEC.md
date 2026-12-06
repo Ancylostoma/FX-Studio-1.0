@@ -1,5 +1,10 @@
 # Raíz: app Android de crianza con frases de apoyo
 
+> **Cambio de alcance (después de la fase 1, pedido por el dueño).** La app es de crecimiento, no de crisis.
+> Se quitaron Momento difícil (911, 988, líneas, contactos, pasos de llanto y de "explotar"), el chequeo del domingo,
+> "Ella también", `ayuda.json` y las frases de `seguridad`. De la fase 3 queda solo lo de esposo.
+> Donde este documento diga otra cosa, manda "Cambio de alcance" en `DECISIONS.md`. El resto del texto se deja como se entregó.
+
 Especificación para Claude Code. Nombre de trabajo: **Raíz** (cámbialo si quieres).
 
 ## 0. Instrucciones para Claude Code

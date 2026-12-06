@@ -97,7 +97,7 @@ fun SpecialPlayScreen(childName: String?, modifier: Modifier = Modifier) {
         strokeWidth = 10.dp,
         trackColor = MaterialTheme.colorScheme.surfaceVariant,
       )
-      Text(clock, fontSize = 56.sp, modifier = Modifier.semantics { contentDescription = clockCd })
+      Text(clock, style = MaterialTheme.typography.displayLarge, fontSize = 60.sp, modifier = Modifier.semantics { contentDescription = clockCd })
     }
 
     if (finished) {

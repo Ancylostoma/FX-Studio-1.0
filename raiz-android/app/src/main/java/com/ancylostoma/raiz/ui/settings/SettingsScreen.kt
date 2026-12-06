@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -31,18 +35,16 @@ import com.ancylostoma.raiz.BuildConfig
 import com.ancylostoma.raiz.R
 import com.ancylostoma.raiz.data.assets.ContentRepository
 import com.ancylostoma.raiz.data.prefs.Caregiver
-import com.ancylostoma.raiz.data.prefs.TrustedContact
 import com.ancylostoma.raiz.data.prefs.UserPrefsRepository
 import com.ancylostoma.raiz.data.prefs.UserSettings
 import com.ancylostoma.raiz.ui.common.BirthDatePickerDialog
 import com.ancylostoma.raiz.ui.common.CaregiverSelector
-import com.ancylostoma.raiz.ui.common.ContactsEditor
 import com.ancylostoma.raiz.ui.common.ExpandableCard
 import com.ancylostoma.raiz.ui.common.Intents
 import com.ancylostoma.raiz.ui.common.LinkRow
 import com.ancylostoma.raiz.ui.common.SectionCard
 import com.ancylostoma.raiz.ui.common.SectionTitle
-import com.ancylostoma.raiz.ui.common.SwitchRow
+import com.ancylostoma.raiz.ui.common.ScreenTitle
 import com.ancylostoma.raiz.ui.common.formatDate
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -59,11 +61,9 @@ class SettingsViewModel(
 
   fun saveChild(birth: LocalDate, name: String) = viewModelScope.launch { prefs.setChild(birth, name) }
   fun setCaregiver(c: Caregiver) = viewModelScope.launch { prefs.setCaregiver(c) }
-  fun setContacts(c: List<TrustedContact>) = viewModelScope.launch { prefs.setTrustedContacts(c) }
-  fun setSundayCheck(enabled: Boolean) = viewModelScope.launch { prefs.setSundayCheckEnabled(enabled) }
 }
 
-/** Settings (SPEC 6.10). Phase 1: child data, who uses the app, contacts, Sunday check and About. */
+/** Settings (SPEC 6.10). Phase 1: child data, who uses the app and About. */
 @Composable
 fun SettingsScreen(vm: SettingsViewModel, modifier: Modifier = Modifier) {
   val settings by vm.settings.collectAsStateWithLifecycle()
@@ -72,33 +72,27 @@ fun SettingsScreen(vm: SettingsViewModel, modifier: Modifier = Modifier) {
 
   LazyColumn(
     modifier = modifier.fillMaxSize(),
-    contentPadding = PaddingValues(16.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
+    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
+    verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
+    item { ScreenTitle(stringResource(R.string.tab_settings)) }
     item { ChildCard(s, onSave = vm::saveChild) }
     item {
       SectionCard {
-        SectionTitle(stringResource(R.string.settings_who))
+        SectionTitle(stringResource(R.string.settings_who), icon = Icons.Filled.Person)
         CaregiverSelector(s.caregiver, { vm.setCaregiver(it) })
       }
     }
     item {
       SectionCard {
-        SectionTitle(stringResource(R.string.settings_contacts))
-        ContactsEditor(s.trustedContacts, { vm.setContacts(it) })
-      }
-    }
-    item {
-      SectionCard {
-        SwitchRow(stringResource(R.string.sunday_title), stringResource(R.string.sunday_body), s.sundayCheckEnabled, { vm.setSundayCheck(it) })
-      }
-    }
-    item {
-      SectionCard {
-        SectionTitle(stringResource(R.string.settings_about))
+        SectionTitle(stringResource(R.string.settings_about), icon = Icons.Filled.Info)
         Text(stringResource(R.string.medical_notice), style = MaterialTheme.typography.bodyLarge)
-        Text(stringResource(R.string.privacy_notice), style = MaterialTheme.typography.bodyMedium)
-        Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.privacy_notice), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+          stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
       }
     }
     item {
@@ -107,9 +101,16 @@ fun SettingsScreen(vm: SettingsViewModel, modifier: Modifier = Modifier) {
       }
     }
     item {
-      ExpandableCard(stringResource(R.string.settings_help_sources)) {
-        Text(vm.content.help.note, style = MaterialTheme.typography.bodySmall)
-        vm.content.help.sources.forEach { LinkRow(it.title, { Intents.openUrl(context, it.url) }) }
+      ExpandableCard(stringResource(R.string.settings_font_licenses)) {
+        Text(stringResource(R.string.settings_font_licenses_body), style = MaterialTheme.typography.bodyMedium)
+        FONT_LICENSES.forEach { file ->
+          val license = remember(file) { vm.content.license(file) } // 4 KB asset, read once when opened
+          Text(
+            license,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
       }
     }
   }
@@ -125,7 +126,7 @@ private fun ChildCard(s: UserSettings, onSave: (LocalDate, String) -> Unit) {
   LaunchedEffect(changed) { if (changed) saved = false }
 
   SectionCard {
-    SectionTitle(stringResource(R.string.settings_child))
+    SectionTitle(stringResource(R.string.settings_child), icon = Icons.Filled.Face)
     birth?.let { Text(stringResource(R.string.settings_birth, formatDate(it)), style = MaterialTheme.typography.bodyLarge) }
     OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
       Text(stringResource(R.string.onb_birth_change))
@@ -135,6 +136,7 @@ private fun ChildCard(s: UserSettings, onSave: (LocalDate, String) -> Unit) {
       onValueChange = { name = it },
       label = { Text(stringResource(R.string.onb_name_label)) },
       singleLine = true,
+      shape = MaterialTheme.shapes.medium,
       keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
       modifier = Modifier.fillMaxWidth(),
     )
@@ -150,3 +152,5 @@ private fun ChildCard(s: UserSettings, onSave: (LocalDate, String) -> Unit) {
     BirthDatePickerDialog(birth, LocalDate.now(), onPicked = { birth = it }, onDismiss = { picking = false })
   }
 }
+
+private val FONT_LICENSES = listOf("OFL-Lora.txt", "OFL-NunitoSans.txt")

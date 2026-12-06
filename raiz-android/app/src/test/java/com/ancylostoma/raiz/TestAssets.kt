@@ -1,7 +1,6 @@
 package com.ancylostoma.raiz
 
 import com.ancylostoma.raiz.data.assets.AssetParser
-import com.ancylostoma.raiz.data.assets.HelpBook
 import com.ancylostoma.raiz.data.assets.ParentingPlan
 import com.ancylostoma.raiz.data.assets.PhraseBook
 import java.io.File
@@ -14,5 +13,4 @@ object TestAssets {
 
   val plan: ParentingPlan by lazy { AssetParser.parsePlan(read(AssetParser.PLAN_FILE)) }
   val phrases: PhraseBook by lazy { AssetParser.parsePhrases(read(AssetParser.PHRASES_FILE)) }
-  val help: HelpBook by lazy { AssetParser.parseHelp(read(AssetParser.HELP_FILE)) }
 }
