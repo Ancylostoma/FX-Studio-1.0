@@ -40,6 +40,12 @@ class FakePhraseDao : PhraseDao {
   override suspend fun isFavorite(phraseId: String) = phraseId in favorites.value
   override fun observeCustom(): Flow<List<CustomPhrase>> = custom
   override suspend fun getCustom(): List<CustomPhrase> = custom.value
+  override suspend fun insertCustom(phrase: CustomPhrase): Long {
+    val id = (custom.value.maxOfOrNull { it.id } ?: 0) + 1
+    custom.update { it + phrase.copy(id = id) }
+    return id
+  }
+  override suspend fun deleteCustom(id: Long) = custom.update { list -> list.filterNot { it.id == id } }
   override suspend fun recordShown(shown: ShownPhrase) { this.shown += shown }
   override suspend fun recentlyShown(limit: Int): List<String> =
     shown.sortedByDescending { it.shownAt }.take(limit).map { it.phraseId }

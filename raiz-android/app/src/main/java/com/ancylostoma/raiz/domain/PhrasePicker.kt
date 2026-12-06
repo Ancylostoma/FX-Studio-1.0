@@ -39,6 +39,9 @@ data class PhraseCandidate(
       id = p.id, text = p.text, category = p.category, moment = p.moment,
       safety = p.safety, masculine = p.isMasculine,
     )
+
+    /** Category stored with phrases the user writes ("Mis frases"). */
+    const val CUSTOM_CATEGORY = "propias"
   }
 }
 
@@ -78,6 +81,7 @@ class PhrasePicker(private val random: Random = Random.Default) {
   fun isEligible(p: PhraseCandidate, part: DayPart, target: PhraseTarget, rules: PickRules): Boolean {
     if (p.moment != part.moment && p.moment != Moment.ANY) return false
     if (p.custom && !rules.includeCustom) return false
+    // Own phrases have no category of their own: they follow includeCustom only.
     if (!p.custom && rules.activeCategories != null && p.category !in rules.activeCategories) return false
     if (p.masculine && !rules.caregiverIsDad) return false
     // `seguridad` phrases talk about crisis; the app is about growth, so they are never shown (DECISIONS.md).
@@ -106,7 +110,10 @@ class PhrasePicker(private val random: Random = Random.Default) {
   companion object {
     const val RECENT_LIMIT = 20
 
-    /** Categories hidden from the wallpaper in discreet mode (SPEC 7.4). */
-    val DISCREET_EXCLUDED = setOf("pareja", "pedir_ayuda", "esposo", "ira")
+    /**
+     * Categories hidden from the wallpaper in discreet mode (SPEC 7.4): anyone can see a lock
+     * screen. With frases.json v2 these are the marriage and the temper ones.
+     */
+    val DISCREET_EXCLUDED = setOf("esposo", "calma")
   }
 }

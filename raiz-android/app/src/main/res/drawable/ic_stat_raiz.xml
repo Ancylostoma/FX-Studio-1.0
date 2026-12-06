@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification icon: the launcher sprout, white on transparent, cropped to the drawing. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="60" android:viewportHeight="60">
+    <group android:translateX="-24" android:translateY="-22">
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="4"
+            android:strokeLineCap="round" android:pathData="M54,34 L54,62" />
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M54,44 C46,44 40,38 40,30 C48,30 54,36 54,44 Z" />
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M54,40 C62,40 68,34 68,26 C60,26 54,32 54,40 Z" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3"
+            android:strokeLineCap="round" android:pathData="M38,62 L70,62" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3"
+            android:strokeLineCap="round"
+            android:pathData="M54,62 L54,76 M54,66 C50,70 46,72 42,78 M54,66 C58,70 62,72 66,78" />
+    </group>
+</vector>

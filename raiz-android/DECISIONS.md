@@ -18,7 +18,8 @@ Esto manda sobre las secciones de `SPEC.md` que dicen lo contrario.
 Se mantiene, para la fase 3, solo lo de esposo: "Pregúntale hoy: ¿cómo estás de verdad?" con "Escucha sin arreglar…" y
 "Esta semana, de esto me encargo yo" (tabla `weekly_chore`).
 
-- **`frases.json` no se toca.** El filtro de `seguridad` está en el código (`PhrasePicker` y la pestaña Frases), así el archivo sigue igual al entregado.
+- **`frases.json`:** en la fase 2 el dueño pidió frases nuevas, así que se reescribió (versión 2, ver "Fase 2"), aunque la sección 15 de `SPEC.md`
+  dice que no se toque. El filtro de `seguridad` sigue en el código (`PhrasePicker` y la pestaña Frases) por si alguna vez vuelve una.
 - **Datos de quien ya instaló la primera versión:** al abrir la app se borran las claves `trusted_contacts` y `sunday_check_enabled` de DataStore,
   y la migración de Room 1 → 2 borra la tabla `weekly_check`. No queda nada de eso guardado sin que se vea.
 - **Onboarding:** pasa de 3 a 2 pasos (fecha y quién usa la app; aviso médico, privacidad y notificaciones).
@@ -38,6 +39,8 @@ Se mantiene, para la fase 3, solo lo de esposo: "Pregúntale hoy: ¿cómo estás
 ## Dependencias añadidas fuera de la tabla de la sección 2
 
 - `androidx.compose.material:material-icons-core` (viene en el BOM de Compose): iconos de la barra inferior y de favoritos.
+- Fase 2: `androidx.work:work-runtime-ktx` 2.12.0 (fondo, widget y frase del día en segundo plano) y `androidx.glance:glance-appwidget` 1.2.0 (widget).
+  Ambas están en la sección 2 de `SPEC.md`. Para pruebas: `work-testing` y `glance-appwidget-testing`.
 - **Tipografías (no son librerías):** Lora (serif, para frases y títulos) y Nunito Sans (para el resto), archivos TTF estáticos en `res/font/`
   (unos 840 KB). Licencia SIL Open Font License 1.1; el texto de la licencia va en `assets/licenses/` y se ve en Ajustes → "Licencias de las tipografías".
   Se incluyen en la APK en vez de usar fuentes descargables de Google, porque eso necesitaría internet y Google Play Services.
@@ -83,8 +86,8 @@ Se mantiene, para la fase 3, solo lo de esposo: "Pregúntale hoy: ¿cómo estás
   Si cambia quién usa la app, se vuelve a elegir para respetar el filtro de `voz`.
 - **Frases de `seguridad`:** no aparecen nunca (ver "Cambio de alcance"). Ni en Hoy, ni en la pestaña Frases, ni en el widget, el fondo o las notificaciones de la fase 2.
 - **Sin repetir:** si excluir las últimas 20 deja la lista vacía (por ejemplo, con pocas categorías activas), se permiten repeticiones en vez de no mostrar nada.
-- **Pestaña Frases en la fase 1:** explorar por categoría y marcar favoritas. Las frases propias, "Usar como fondo", "Fijar en el widget" y los ajustes de rotación
-  llegan en la fase 2.
+- **Pestaña Frases:** explorar por categoría, favoritas y "Mis frases" (fase 2). Cada frase tiene un menú con "Usar como fondo ahora",
+  "Fijar en el widget" y, si es tuya, "Borrar".
 
 ## Interfaz
 
@@ -94,5 +97,60 @@ Se mantiene, para la fase 3, solo lo de esposo: "Pregúntale hoy: ¿cómo estás
   La frase del día va en una tarjeta verde con degradado y letra Lora grande. Las pestañas no tienen barra superior: cada pantalla abre con un título grande en Lora.
   Hoy saluda según la hora ("Buenos días" de 5 a 11, "Buenas tardes" de 12 a 19, "Buenas noches" el resto) y muestra la fecha.
 - **Temporizador de juego especial:** cuenta mientras la pantalla está abierta (la mantiene encendida); no es un temporizador en segundo plano.
-- **Ajustes en la fase 1:** datos de la niña o el niño, quién usa la app, "Acerca de" (aviso médico, privacidad, versión), fuentes del plan y licencias de las tipografías.
-  Widget, fondo, notificaciones, horas de silencio, exportar, importar y borrar llegan en las fases 2 y 3.
+- **Ajustes:** datos de la niña o el niño, quién usa la app, frase del día (hora y horas de silencio), widget, fondo de pantalla, qué frases salen,
+  "Acerca de", fuentes del plan y licencias de las tipografías. Exportar, importar y borrar llegan en la fase 3.
+
+## Fase 2: frases en la pantalla del teléfono
+
+### Frases, versión 2
+
+- **Pedido del dueño:** frases motivadoras para crecer como persona, esposo, padre y hombre. La hija es niña, así que el texto del plan que dice "ella" queda como está.
+- **Contenido:** 123 frases en 11 categorías (Crecer como persona, Ser hombre, Padre presente, Esposo y compañero, Qué es ser fuerte,
+  Disciplina y constancia, Calma y paciencia, Trabajo y propósito, Gratitud, Pequeñas victorias, Perspectiva). 70 vienen de la versión 1
+  con el **mismo id y el mismo texto**, así las favoritas guardadas siguen funcionando; 53 son nuevas (f111 a f163). 44 tienen `voz: masculina`.
+  Ninguna es de `seguridad`, ninguna pasa de 97 caracteres y ninguna se atribuye a una persona real.
+- **Es un borrador:** el dueño debe leerlas y cambiar las que no le suenen. Basta con editar `frases.json`; `AssetCountsTest` dice si algo quedó mal.
+
+### Qué frases salen (widget, fondo y frase del día)
+
+- **Categorías activas:** por defecto todas. Si el usuario apaga alguna, se guarda la lista; si vuelve a encenderlas todas, se guarda "todas",
+  así una categoría nueva entra sola. Siempre queda al menos una encendida.
+- **Mis frases:** máximo 140 caracteres; se recortan los espacios de más. Entran en la rotación si "Incluir mis frases" está encendido (por defecto sí).
+  Siempre las ve quien las escribió, sin importar el filtro de `voz`.
+- **Modo discreto (por defecto encendido):** en el fondo de pantalla no salen "Esposo y compañero" ni "Calma y paciencia", porque cualquiera ve la
+  pantalla de bloqueo. El widget y la notificación no cambian, porque solo se ven con el teléfono desbloqueado.
+- **Si no queda ninguna frase** (por ejemplo, solo "Mis frases" y ninguna escrita), se usan todas las categorías antes que dejar la pantalla vacía.
+
+### Widget
+
+- 4x2 con la frase y "Otra"; 4x1 solo la frase. Tocar la frase abre la app. Fondo verde con degradado; en modo oscuro, más oscuro (`drawable-night`).
+- Cambia solo cada 6 horas (WorkManager, nombre único `widget-refresh`). El trabajo se crea al poner el primer widget y se borra al quitar el último.
+- **"Fijar en el widget":** la frase se queda en el widget en los cambios de cada 6 horas. "Otra" la suelta y pone una nueva.
+- **Añadir desde Ajustes:** si el lanzador lo permite, el botón pide ponerlo en la pantalla de inicio; si no, se explica cómo hacerlo a mano.
+
+### Fondo de pantalla
+
+- Android no deja escribir encima del fondo actual, así que la app genera la imagen entera: uno de 8 degradados oscuros o una foto del usuario
+  con un velo negro al 56 %. Una prueba comprueba que el texto blanco tiene contraste 4,5:1 o más en todos los degradados y sobre una foto blanca.
+- Texto en Lora, centrado entre el 35 % y el 75 % de la altura (lejos del reloj y del dock), márgenes de 10 %, de 34 sp a 22 sp, máximo 5 líneas.
+  Todas las frases de `frases.json` caben sin cortar en un teléfono de 1080 x 2340; una frase propia de 140 caracteres puede terminar en "…" en una pantalla pequeña.
+- **Vista previa:** se dibuja más pequeña pero con la letra a escala, así corta las líneas igual que el fondo real.
+- **Foto:** se elige con el selector de fotos del sistema (sin permiso de almacenamiento) y se copia, reducida a 2400 px, dentro de la app.
+- **"Aplicar ahora"** pone la frase de la vista previa y activa la rotación (cada 6 h, 12 h o cada día; por defecto cada día; solo con batería no baja).
+  Inicio y bloqueo se cambian por separado; si el teléfono no deja cambiar el bloqueo, se avisa.
+- **"Desactivar"** detiene la rotación y dice "Para volver a tu fondo anterior, elígelo en los ajustes del teléfono." Android no permite volver al fondo anterior desde una app.
+- **"Usar como fondo ahora"** (desde una frase) la pone una vez; si la rotación está activa, el siguiente cambio elige otra como siempre.
+
+### Frase del día (notificación)
+
+- Por defecto encendida a las 20:30, con horas de silencio de 22:00 a 07:00. Máximo una al día. Si WorkManager la ejecuta dentro de las horas
+  de silencio (Android puede retrasarla), no se envía nada ese día.
+- Se programa como un trabajo único con la espera hasta la próxima hora elegida; al ejecutarse, programa el siguiente. WorkManager sobrevive
+  a los reinicios, así que no hace falta escuchar el arranque del teléfono.
+- Canal propio ("Frase del día"), para que se pueda apagar en los ajustes del teléfono sin tocar otros avisos futuros.
+- En Android 13 o posterior, si no hay permiso, Ajustes lo explica y ofrece "Permitir notificaciones".
+- **WorkManager se inicia cuando se necesita** (`Configuration.Provider` en `RaizApplication`; el inicializador automático se quita en el manifiesto).
+  Así no gasta nada al abrir la app y funciona igual en las pruebas con Robolectric.
+- **Permisos que agrega WorkManager:** `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE` y `ACCESS_NETWORK_STATE`. Son permisos normales
+  (sin diálogo) y ninguno da acceso a internet: `INTERNET` sigue quitado. Se dejan porque quitarlos puede romper WorkManager en algunos teléfonos.
+

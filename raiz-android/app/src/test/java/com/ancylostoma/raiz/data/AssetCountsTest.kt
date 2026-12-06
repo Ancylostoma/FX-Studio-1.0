@@ -24,19 +24,18 @@ class AssetCountsTest {
   }
 
   @Test fun phraseCounts() {
+    // Version 2 (owner request): growth-oriented, 70 kept from v1 with their ids and text, 53 new.
     val book = TestAssets.phrases
-    assertEquals(110, book.phrases.size)
-    assertEquals(14, book.categories.size)
-    assertEquals(38, book.phrases.count { it.isMasculine })
+    assertEquals(123, book.phrases.size)
+    assertEquals(11, book.categories.size)
+    assertEquals(44, book.phrases.count { it.isMasculine })
+    assertTrue("no crisis phrases", book.phrases.none { it.safety })
+    assertTrue("fits the 140-character limit", book.phrases.all { it.text.length <= 140 })
     val categoryIds = book.categories.map { it.id }.toSet()
     assertTrue("every phrase has a known category", book.phrases.all { it.category in categoryIds })
+    assertTrue("every category has phrases", categoryIds.all { c -> book.phrases.any { it.category == c } })
     assertTrue("every moment parsed", book.phrases.all { it.moment in Moment.entries })
-  }
-
-  @Test fun safetyPhrasesAreTheFourCrisisOnes() {
-    // These are filtered out in code (DECISIONS.md); the JSON stays as delivered.
-    val ids = TestAssets.phrases.phrases.filter { it.safety }.map { it.id }
-    assertEquals(listOf("f42", "f45", "f51", "f100"), ids)
+    assertTrue("discreet categories exist", com.ancylostoma.raiz.domain.PhrasePicker.DISCREET_EXCLUDED.all { it in categoryIds })
   }
 
   @Test fun helpFileIsGone() {

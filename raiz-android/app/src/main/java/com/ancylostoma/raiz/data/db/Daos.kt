@@ -49,6 +49,12 @@ interface PhraseDao {
   suspend fun getCustom(): List<CustomPhrase>
 
   @Insert
+  suspend fun insertCustom(phrase: CustomPhrase): Long
+
+  @Query("DELETE FROM custom_phrase WHERE id = :id")
+  suspend fun deleteCustom(id: Long)
+
+  @Insert
   suspend fun recordShown(shown: ShownPhrase)
 
   /** Most recent first; used to avoid repeating the last N phrases. */

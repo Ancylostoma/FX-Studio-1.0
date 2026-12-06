@@ -54,8 +54,12 @@ class PhrasePickerTest {
   }
 
   @Test fun safetyPhrasesAreNeverShown() {
-    val safety = all.filter { it.safety }
-    assertEquals(4, safety.size)
+    // frases.json v2 has none; the filter stays for any file that marks one.
+    assertTrue(all.none { it.safety })
+    val safety = listOf(
+      PhraseCandidate("s1", "x", "calma", Moment.ANY, safety = true),
+      PhraseCandidate("s2", "y", "calma", Moment.EARLY_HOURS, safety = true),
+    )
     for (target in PhraseTarget.entries) {
       for (hour in 0..23) {
         val part = DayPart.fromHour(hour)
@@ -88,12 +92,14 @@ class PhrasePickerTest {
   }
 
   @Test fun inactiveCategoriesAndCustomPhrases() {
-    val custom = PhraseCandidate("c1", "Mi frase", "agotamiento", Moment.ANY, custom = true)
+    val custom = PhraseCandidate("c1", "Mi frase", PhraseCandidate.CUSTOM_CATEGORY, Moment.ANY, custom = true)
     val pool = all + custom
-    val onlyFatigue = PickRules(activeCategories = setOf("agotamiento"), includeCustom = false)
-    val picked = (1..500).mapNotNull { picker.pick(pool, 9, PhraseTarget.APP, onlyFatigue) }
-    assertTrue(picked.all { it.category == "agotamiento" && !it.custom })
-    assertNull(picker.pick(listOf(custom), 9, PhraseTarget.APP, onlyFatigue))
+    val onlyDiscipline = PickRules(activeCategories = setOf("disciplina"), includeCustom = false)
+    val picked = (1..500).mapNotNull { picker.pick(pool, 9, PhraseTarget.APP, onlyDiscipline) }
+    assertTrue(picked.all { it.category == "disciplina" && !it.custom })
+    assertNull(picker.pick(listOf(custom), 9, PhraseTarget.APP, onlyDiscipline))
+    // Custom phrases are not tied to a category: with includeCustom they pass any category filter.
+    assertEquals("c1", picker.pick(listOf(custom), 9, PhraseTarget.APP, onlyDiscipline.copy(includeCustom = true))?.id)
   }
 
   @Test fun excludeKeepsOtraFromRepeatingTheSamePhrase() {

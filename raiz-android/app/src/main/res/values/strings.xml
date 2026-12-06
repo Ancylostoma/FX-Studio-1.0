@@ -132,6 +132,17 @@
     <string name="phrase_fav_remove_cd">Quitar de favoritas</string>
     <string name="phrases_empty_fav">Todavía no guardaste frases.</string>
 
+    <!-- Widget -->
+    <string name="widget_label">Frase de Raíz</string>
+    <string name="widget_description">Una frase para crecer, con un botón para cambiarla.</string>
+    <string name="widget_preview_text">Ser el refugio de tu familia empieza por no ser su tormenta.</string>
+    <string name="widget_empty">Abre Raíz para ver tu frase.</string>
+
+    <!-- Daily notification -->
+    <string name="notif_daily_title">Tu frase de hoy</string>
+    <string name="notif_channel_daily">Frase del día</string>
+    <string name="notif_channel_daily_body">Una frase al día, a la hora que elijas, nunca en tus horas de silencio.</string>
+
     <!-- Settings -->
     <string name="settings_child">Tu hija o hijo</string>
     <string name="settings_birth">Fecha de nacimiento: %1$s</string>
@@ -143,4 +154,72 @@
     <string name="settings_font_licenses">Licencias de las tipografías</string>
     <string name="settings_font_licenses_body">Raíz usa las tipografías Lora y Nunito Sans, con licencia SIL Open Font License 1.1.</string>
     <string name="settings_version">Versión %1$s</string>
+    <!-- Phase 2: own phrases and actions on a phrase -->
+    <string name="phrases_mine">Mis frases</string>
+    <string name="phrases_write">Escribir una frase</string>
+    <string name="phrases_write_body">Algo que te quieras recordar. Solo se guarda en este teléfono.</string>
+    <string name="phrases_write_label">Tu frase</string>
+    <string name="phrases_write_count">%1$d / %2$d</string>
+    <string name="phrases_empty_mine">Todavía no escribiste ninguna. Las tuyas también pueden salir en el widget y en el fondo.</string>
+    <string name="phrase_more_cd">Más opciones</string>
+    <string name="phrase_use_wallpaper">Usar como fondo ahora</string>
+    <string name="phrase_pin_widget">Fijar en el widget</string>
+    <string name="phrase_delete">Borrar</string>
+    <string name="msg_wallpaper_set">Listo, ya está en tu fondo de pantalla.</string>
+    <string name="msg_wallpaper_lock_failed">Se cambió la pantalla de inicio, pero este teléfono no dejó cambiar la de bloqueo.</string>
+    <string name="msg_wallpaper_failed">No se pudo cambiar el fondo de pantalla.</string>
+    <string name="msg_pinned">Fijada en el widget. Se queda hasta que toques «Otra».</string>
+    <string name="msg_pinned_no_widget">Fijada. Añade el widget desde Ajustes para verla en tu pantalla de inicio.</string>
+    <string name="msg_phrase_saved">Frase guardada.</string>
+    <string name="msg_phrase_deleted">Frase borrada.</string>
+
+    <!-- Phase 2: wallpaper -->
+    <string name="wallpaper_title">Fondo con frase</string>
+    <string name="wallpaper_body">Una frase en tu fondo de pantalla que cambia sola. Así se verá:</string>
+    <string name="wallpaper_preview_cd">Vista previa del fondo de pantalla</string>
+    <string name="wallpaper_other_phrase">Otra frase</string>
+    <string name="wallpaper_background">Fondo</string>
+    <string name="wallpaper_gradient_cd">Degradado %d</string>
+    <string name="wallpaper_photo_mine">Mi foto</string>
+    <string name="wallpaper_photo_pick">Usar una foto mía</string>
+    <string name="wallpaper_photo_change">Elegir otra foto</string>
+    <string name="wallpaper_photo_note">La foto se oscurece un poco para que la frase se lea bien. Se queda solo en este teléfono.</string>
+    <string name="wallpaper_photo_failed">No se pudo abrir esa foto.</string>
+    <string name="wallpaper_where">Dónde</string>
+    <string name="wallpaper_target_home">Inicio</string>
+    <string name="wallpaper_target_lock">Bloqueo</string>
+    <string name="wallpaper_target_both">Las dos</string>
+    <string name="wallpaper_lock_note">Algunos teléfonos no dejan cambiar la pantalla de bloqueo desde una app.</string>
+    <string name="wallpaper_interval">Cada cuánto cambia</string>
+    <string name="wallpaper_interval_6h">6 horas</string>
+    <string name="wallpaper_interval_12h">12 horas</string>
+    <string name="wallpaper_interval_daily">Cada día</string>
+    <string name="wallpaper_battery_note">Solo cambia cuando la batería no está baja.</string>
+    <string name="wallpaper_status_on">Activado: la frase va cambiando.</string>
+    <string name="wallpaper_status_off">Desactivado.</string>
+    <string name="wallpaper_apply">Aplicar ahora</string>
+    <string name="wallpaper_disable">Desactivar</string>
+    <string name="wallpaper_restore_hint">Para volver a tu fondo anterior, elígelo en los ajustes del teléfono.</string>
+
+    <!-- Phase 2: settings -->
+    <string name="settings_daily">Frase del día</string>
+    <string name="settings_daily_switch">Recibir una frase al día</string>
+    <string name="settings_daily_switch_body">Una sola notificación, a la hora que elijas.</string>
+    <string name="settings_daily_time">Hora</string>
+    <string name="settings_quiet_start">Silencio desde</string>
+    <string name="settings_quiet_end">Silencio hasta</string>
+    <string name="settings_quiet_body">En las horas de silencio no llega nada.</string>
+    <string name="settings_notif_off">Las notificaciones de Raíz están apagadas en este teléfono.</string>
+    <string name="settings_notif_allow">Permitir notificaciones</string>
+    <string name="settings_widget">Widget</string>
+    <string name="settings_widget_body">Una frase en tu pantalla de inicio. Cambia sola cada 6 horas, o cuando tocas «Otra». Si fijas una frase, se queda.</string>
+    <string name="settings_widget_add">Añadir a la pantalla de inicio</string>
+    <string name="settings_widget_manual">También puedes mantener pulsado un espacio vacío de la pantalla de inicio, tocar «Widgets» y buscar Raíz.</string>
+    <string name="settings_wallpaper">Fondo de pantalla</string>
+    <string name="settings_wallpaper_open">Configurar el fondo</string>
+    <string name="settings_rotation">Qué frases salen</string>
+    <string name="settings_rotation_body">En el widget, el fondo y la frase del día.</string>
+    <string name="settings_include_mine">Incluir mis frases</string>
+    <string name="settings_discreet">Modo discreto</string>
+    <string name="settings_discreet_body">En el fondo de pantalla no salen frases de pareja ni de calma: cualquiera puede ver tu pantalla de bloqueo.</string>
 </resources>

@@ -2,11 +2,13 @@ package com.ancylostoma.raiz.data
 
 import com.ancylostoma.raiz.data.assets.ContentRepository
 import com.ancylostoma.raiz.data.assets.Moment
+import com.ancylostoma.raiz.data.db.CustomPhrase
 import com.ancylostoma.raiz.data.db.FavoritePhrase
 import com.ancylostoma.raiz.data.db.PhraseDao
 import com.ancylostoma.raiz.data.db.ShownPhrase
 import com.ancylostoma.raiz.data.prefs.Caregiver
 import com.ancylostoma.raiz.data.prefs.DailyPhrase
+import com.ancylostoma.raiz.data.prefs.ScreenPrefsRepository
 import com.ancylostoma.raiz.data.prefs.UserPrefsRepository
 import com.ancylostoma.raiz.domain.PhraseCandidate
 import com.ancylostoma.raiz.domain.PhrasePicker
@@ -25,18 +27,60 @@ class PhraseRepository(
   private val content: ContentRepository,
   private val dao: PhraseDao,
   private val prefs: UserPrefsRepository,
+  private val screen: ScreenPrefsRepository,
   private val picker: PhrasePicker,
   private val clock: Clock,
 ) {
   val favoriteIds: Flow<Set<String>> = dao.observeFavoriteIds().map { it.toSet() }
 
+  /** "Mis frases", oldest first. */
+  val customPhrases: Flow<List<PhraseCandidate>> = dao.observeCustom().map { list -> list.map(::toCandidate) }
+
   // The first call parses frases.json, so it runs off the main thread.
   suspend fun allCandidates(): List<PhraseCandidate> = withContext(Dispatchers.IO) {
     content.phrases.phrases.map(PhraseCandidate::from) +
-      dao.getCustom().map {
-        PhraseCandidate(id = customId(it.id), text = it.text, category = it.category, moment = Moment.ANY, custom = true)
-      }
+      dao.getCustom().map(::toCandidate)
   }
+
+  /** Saves an own phrase; blank or longer than [MAX_CUSTOM_LENGTH] is refused. */
+  suspend fun addCustom(text: String): Boolean {
+    val clean = text.trim().replace(Regex("\\s+"), " ")
+    if (clean.isEmpty() || clean.length > MAX_CUSTOM_LENGTH) return false
+    dao.insertCustom(CustomPhrase(text = clean, category = PhraseCandidate.CUSTOM_CATEGORY))
+    return true
+  }
+
+  suspend fun deleteCustom(id: String) {
+    val rowId = id.removePrefix(CUSTOM_PREFIX).toLongOrNull() ?: return
+    dao.deleteCustom(rowId)
+    dao.removeFavorite(id)
+  }
+
+  /**
+   * A phrase for one of the phone's screens (widget, wallpaper, notification), with the
+   * rotation settings. If those leave nothing (e.g. only "Mis frases" and none written yet),
+   * every category is used rather than showing nothing.
+   */
+  suspend fun pickFor(target: PhraseTarget, exclude: Set<String> = emptySet()): PhraseCandidate? {
+    val caregiver = prefs.settings.first().caregiver
+    val rules = screen.rules(caregiver)
+    val all = allCandidates()
+    val hour = LocalTime.now(clock).hour
+    val recent = dao.recentlyShown(PhrasePicker.RECENT_LIMIT)
+    val picked = picker.pick(all, hour, target, rules, recent, exclude)
+      ?: picker.pick(all, hour, target, rules.copy(activeCategories = null, includeCustom = true), recent, exclude)
+      ?: return null
+    recordShown(picked.id)
+    return picked
+  }
+
+  private suspend fun recordShown(id: String) {
+    dao.recordShown(ShownPhrase(phraseId = id, shownAt = clock.millis()))
+    dao.trimShown(SHOWN_HISTORY)
+  }
+
+  private fun toCandidate(c: CustomPhrase) =
+    PhraseCandidate(id = customId(c.id), text = c.text, category = c.category, moment = Moment.ANY, custom = true)
 
   suspend fun findById(id: String): PhraseCandidate? = allCandidates().firstOrNull { it.id == id }
 
@@ -69,8 +113,7 @@ class PhraseRepository(
     val recent = dao.recentlyShown(PhrasePicker.RECENT_LIMIT)
     val picked = picker.pick(all, hour, PhraseTarget.APP, rules, recent, exclude) ?: return null
     prefs.setDailyPhrase(DailyPhrase(picked.id, LocalDate.now(clock)))
-    dao.recordShown(ShownPhrase(phraseId = picked.id, shownAt = clock.millis()))
-    dao.trimShown(SHOWN_HISTORY)
+    recordShown(picked.id)
     return picked
   }
 
@@ -85,6 +128,8 @@ class PhraseRepository(
 
   companion object {
     private const val SHOWN_HISTORY = 100
-    fun customId(rowId: Long) = "c$rowId"
+    private const val CUSTOM_PREFIX = "c"
+    const val MAX_CUSTOM_LENGTH = 140
+    fun customId(rowId: Long) = "$CUSTOM_PREFIX$rowId"
   }
 }

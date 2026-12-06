@@ -51,6 +51,8 @@ import com.ancylostoma.raiz.ui.settings.SettingsViewModel
 import com.ancylostoma.raiz.ui.today.SpecialPlayScreen
 import com.ancylostoma.raiz.ui.today.TodayScreen
 import com.ancylostoma.raiz.ui.today.TodayViewModel
+import com.ancylostoma.raiz.ui.wallpaper.WallpaperScreen
+import com.ancylostoma.raiz.ui.wallpaper.WallpaperViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
@@ -61,6 +63,7 @@ import kotlinx.serialization.Serializable
 @Serializable object PhrasesRoute
 @Serializable object SettingsRoute
 @Serializable object SpecialPlayRoute
+@Serializable object WallpaperRoute
 
 /** Quote marks, for the Frases tab. */
 private val QuoteIcon: ImageVector by lazy {
@@ -82,6 +85,12 @@ private val tabs = listOf(
   Tab(PhrasesRoute, R.string.tab_phrases) { QuoteIcon },
   Tab(SettingsRoute, R.string.tab_settings) { Icons.Filled.Settings },
 )
+
+/** Toolbar title for screens reached from a tab. */
+private fun NavDestination?.title(): Int = when {
+  this?.hasRoute(WallpaperRoute::class) == true -> R.string.wallpaper_title
+  else -> R.string.play_title
+}
 
 private fun NavDestination?.isTab(): Boolean = tabs.any { tab -> this?.hierarchy?.any { it.hasRoute(tab.route::class) } == true }
 
@@ -119,13 +128,28 @@ fun RaizApp(settingsFlow: Flow<UserSettings>) {
         )
       }
       composable<PhrasesRoute> {
-        PhrasesScreen(appViewModel { c, h -> PhrasesViewModel(c.prefs, c.phrases, { c.content.phrases }, h) }, Modifier.padding(padding))
+        PhrasesScreen(
+          appViewModel { c, h -> PhrasesViewModel(c.prefs, c.phrases, { c.content.phrases }, c.screenActions, h) },
+          Modifier.padding(padding),
+        )
       }
       composable<SettingsRoute> {
-        SettingsScreen(appViewModel { c, _ -> SettingsViewModel(c.prefs, c.content) }, Modifier.padding(padding))
+        SettingsScreen(
+          appViewModel { c, _ ->
+            SettingsViewModel(c.prefs, c.content, c.screenPrefs) { c.work.scheduleDailyPhrase(it, replace = true) }
+          },
+          onOpenWallpaper = { nav.navigate(WallpaperRoute) },
+          modifier = Modifier.padding(padding),
+        )
       }
       composable<SpecialPlayRoute> {
         SpecialPlayScreen(childName = s.childName, modifier = Modifier.padding(padding))
+      }
+      composable<WallpaperRoute> {
+        WallpaperScreen(
+          appViewModel { c, _ -> WallpaperViewModel(c.screenPrefs, c.screenPhrases, c.wallpaper, c.work::syncWallpaper) },
+          Modifier.padding(padding),
+        )
       }
     }
   }
@@ -155,7 +179,7 @@ private fun AppScaffold(nav: NavHostController, content: @Composable (PaddingVal
     topBar = {
       if (!onTab) {
         TopAppBar(
-          title = { Text(stringResource(R.string.play_title), style = MaterialTheme.typography.titleLarge) },
+          title = { Text(stringResource(destination.title()), style = MaterialTheme.typography.titleLarge) },
           navigationIcon = {
             IconButton(onClick = { nav.popBackStack() }) {
               Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))

@@ -1,6 +1,8 @@
 package com.ancylostoma.raiz.ui
 
+import android.app.WallpaperManager
 import android.graphics.Bitmap
+import androidx.test.core.app.ApplicationProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -8,6 +10,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -19,10 +22,12 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import com.ancylostoma.raiz.MainActivity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -146,6 +151,57 @@ class AppFlowTest {
     scrollTo("10 min de juego especial").performClick()
     waitForText("Tu peque dirige. Tú imitas y describes. Teléfono abajo.")
     shot("12_special_play")
+  }
+
+  /** Phase 2: own phrases, actions on a phrase, the screens settings and the wallpaper. */
+  @Test fun phrasesOnThePhoneScreens() {
+    waitForText("Elegir fecha de nacimiento")
+    pickBirthDate(LocalDate.now().minusMonths(18))
+    compose.onNodeWithText("Siguiente").performScrollTo().performClick()
+    waitForText("Antes de empezar")
+    compose.onNodeWithText("Empezar").performScrollTo().performClick()
+    waitForText("FRASE DEL DÍA")
+
+    // Frases → Mis frases: write one, then its menu has the three actions.
+    compose.onNodeWithText("Frases").performClick()
+    waitForText("Favoritas")
+    compose.onNodeWithText("Mis frases").performClick()
+    waitForText("Todavía no escribiste ninguna")
+    compose.onNodeWithText("Escribir una frase").performClick()
+    compose.onNode(hasSetTextAction()).performTextInput("Hoy llego a cenar con el teléfono guardado.")
+    shot("15_write_phrase")
+    compose.onNodeWithText("Guardar").performClick()
+    waitForText("Hoy llego a cenar con el teléfono guardado.")
+    compose.onNodeWithText("MIS FRASES").assertExists()
+    compose.onNodeWithContentDescription("Más opciones").performClick()
+    compose.onNodeWithText("Usar como fondo ahora").assertExists()
+    compose.onNodeWithText("Borrar").assertExists()
+    shot("16_phrase_menu")
+    compose.onNodeWithText("Fijar en el widget").performClick()
+
+    // Ajustes: daily phrase with quiet hours, widget, wallpaper, which phrases.
+    compose.onNodeWithText("Ajustes").performClick()
+    waitForText("Quién usa la app")
+    scrollTo("Silencio desde").assertExists()
+    compose.onNodeWithText("22:00").assertExists()
+    compose.onNodeWithText("20:30").assertExists()
+    shot("17_settings_daily")
+    scrollTo("Modo discreto").assertExists()
+    shot("18_settings_rotation")
+
+    // Wallpaper: preview, "Aplicar ahora" sets it, "Desactivar" explains how to go back.
+    scrollTo("Configurar el fondo").performClick()
+    waitForText("Así se verá")
+    compose.waitUntil(15_000) { compose.onAllNodes(hasText("Aplicar ahora") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+    shot("19_wallpaper")
+    compose.onNodeWithText("Aplicar ahora").performScrollTo().performClick()
+    waitForText("Activado: la frase va cambiando.")
+    val wallpapers = shadowOf(WallpaperManager.getInstance(ApplicationProvider.getApplicationContext()))
+    assertNotNull(wallpapers.getBitmap(WallpaperManager.FLAG_SYSTEM))
+    assertNotNull(wallpapers.getBitmap(WallpaperManager.FLAG_LOCK))
+    compose.onNodeWithText("Desactivar").performScrollTo().performClick()
+    waitForText("Para volver a tu fondo anterior, elígelo en los ajustes del teléfono.")
+    shot("20_wallpaper_off")
   }
 
   @Config(qualifiers = "w393dp-h852dp-night-xxhdpi")

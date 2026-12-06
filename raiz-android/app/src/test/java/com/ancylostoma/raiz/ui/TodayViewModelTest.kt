@@ -10,6 +10,7 @@ import com.ancylostoma.raiz.TestAssets
 import com.ancylostoma.raiz.data.PhraseRepository
 import com.ancylostoma.raiz.data.ProgressRepository
 import com.ancylostoma.raiz.data.prefs.Caregiver
+import com.ancylostoma.raiz.data.prefs.ScreenPrefsRepository
 import com.ancylostoma.raiz.data.prefs.UserPrefsRepository
 import com.ancylostoma.raiz.domain.PhrasePicker
 import com.ancylostoma.raiz.domain.PlanPosition
@@ -59,14 +60,13 @@ class TodayViewModelTest {
 
   /** Saves the onboarding first, as the app does: Today only exists after it. */
   private suspend fun TestScope.build(name: String?, caregiver: Caregiver): TodayViewModel {
-    val prefs = UserPrefsRepository(
-      PreferenceDataStoreFactory.create(scope = backgroundScope) { tmp.newFile("s.preferences_pb").also { it.delete() } },
-    )
+    val store = PreferenceDataStoreFactory.create(scope = backgroundScope) { tmp.newFile("s.preferences_pb").also { it.delete() } }
+    val prefs = UserPrefsRepository(store)
     prefs.completeOnboarding(today.minusMonths(15), name, caregiver)
     val content = TestAssets.content()
     val resolver = StageResolver(content.plan)
     val progress = ProgressRepository(tasks, habits, clock)
-    val phrases = PhraseRepository(content, phraseDao, prefs, PhrasePicker(Random(1)), clock)
+    val phrases = PhraseRepository(content, phraseDao, prefs, ScreenPrefsRepository(store), PhrasePicker(Random(1)), clock)
     return TodayViewModel(prefs, progress, phrases, { resolver }, clock)
   }
 
