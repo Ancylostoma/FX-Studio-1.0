@@ -87,6 +87,7 @@ import com.ancylostoma.raiz.ui.common.categoryIcon
 import com.ancylostoma.raiz.ui.common.formatDate
 import com.ancylostoma.raiz.ui.common.formatTime
 import com.ancylostoma.raiz.ui.common.sym
+import com.ancylostoma.raiz.ui.wallpaper.rememberLiveWallpaperActive
 import com.ancylostoma.raiz.widget.PhraseWidgetReceiver
 import java.time.LocalDate
 import java.time.LocalTime
@@ -156,6 +157,7 @@ fun SettingsScreen(vm: SettingsViewModel, data: DataViewModel, onOpenWallpaper: 
   val rotation by vm.rotation.collectAsStateWithLifecycle()
   val notifications by vm.notifications.collectAsStateWithLifecycle()
   val wallpaper by vm.wallpaper.collectAsStateWithLifecycle()
+  val liveWallpaper = rememberLiveWallpaperActive()
   val s = settings ?: return
 
   LazyColumn(
@@ -180,7 +182,13 @@ fun SettingsScreen(vm: SettingsViewModel, data: DataViewModel, onOpenWallpaper: 
       NavCard(
         title = stringResource(R.string.settings_wallpaper),
         icon = sym(R.drawable.sym_wallpaper),
-        subtitle = stringResource(if (wallpaper.enabled) R.string.settings_wallpaper_on else R.string.settings_wallpaper_off),
+        subtitle = stringResource(
+          when {
+            liveWallpaper -> R.string.settings_wallpaper_live
+            wallpaper.enabled -> R.string.settings_wallpaper_on
+            else -> R.string.settings_wallpaper_off
+          },
+        ),
         onClick = onOpenWallpaper,
       )
     }

@@ -9,19 +9,19 @@
   },
   "principios": [
     {
-      "texto": "At 15 months, what best predicts her future isn't school subjects. It is a secure bond, the amount of real conversation with her, sleep and free play. Flashcards, \"educational\" apps and early forced reading give no lasting advantage.",
+      "texto": "At 15 months, what best predicts your child's future isn't school subjects. It's a secure bond, the amount of real conversation with them, sleep and free play. Flashcards, \"educational\" apps and early forced reading give no lasting advantage.",
       "confianza": "Seguro"
     },
     {
-      "texto": "She will copy what she sees, not what you tell her. If you want a brave, disciplined and warm woman, the plan starts with how you handle anger, your phone, money and your own mistakes in front of her.",
+      "texto": "Your child will copy what they see, not what you tell them. If you want a brave, disciplined and warm adult, the plan starts with how you handle anger, your phone, money and your own mistakes in front of them.",
       "confianza": "Seguro"
     },
     {
-      "texto": "The main risk of this plan isn't too little ambition but too much. A girl pushed to perform tends toward anxiety and perfectionism, the opposite of a confident leader. That is why every stage protects free time with no agenda.",
+      "texto": "The main risk of this plan isn't too little ambition but too much. A child pushed to perform tends toward anxiety and perfectionism, the opposite of a confident leader. That's why every stage protects free time with no agenda.",
       "confianza": "Probable"
     },
     {
-      "texto": "No one can manufacture a leader. You can give her ability, character and options; who she becomes is her choice. This plan succeeds if at 18 she can choose well and stick with what she chooses, not if she fits your idea of her future.",
+      "texto": "No one can manufacture a leader. You can give your child ability, character and options; who they become is their choice. This plan succeeds if at 18 they can choose well and stick with what they choose, not if they fit your idea of their future.",
       "confianza": "Seguro"
     },
     {
@@ -35,21 +35,21 @@
       "nombre": "Secure bond",
       "produce": "Courage to explore and to ask for help without shame",
       "confianza": "Seguro",
-      "como_se_entrena": "Respond to her signals, comfort before correcting, 10 min a day of play that she leads"
+      "como_se_entrena": "Respond to their signals, comfort before correcting, 10 min a day of play that they lead"
     },
     {
       "id": 2,
       "nombre": "Language and conversation",
       "produce": "Reasoning, reading, the ability to persuade",
       "confianza": "Seguro",
-      "como_se_entrena": "Constant back-and-forth (she \"serves\", you \"return\"), daily reading, Spanish at home and English outside"
+      "como_se_entrena": "Constant back-and-forth (they \"serve\", you \"return\"), daily reading, and any second language you speak at home, every day"
     },
     {
       "id": 3,
       "nombre": "Self-control (executive functions)",
       "produce": "Adult health, finances and behavior",
       "confianza": "Seguro",
-      "como_se_entrena": "Routines, waiting her turn, games with rules, finishing what she starts"
+      "como_se_entrena": "Routines, waiting their turn, games with rules, finishing what they start"
     },
     {
       "id": 4,
@@ -63,21 +63,21 @@
       "nombre": "Courage and independence",
       "produce": "Initiative and decisiveness",
       "confianza": "Probable",
-      "como_se_entrena": "Measured risk (climbing, talking to safe strangers), real chores, letting her fail without rescuing her"
+      "como_se_entrena": "Measured risk (climbing, talking to safe strangers), real chores, letting them fail without rescuing them"
     },
     {
       "id": 6,
       "nombre": "Thinking and knowledge",
-      "produce": "Competence in whatever she chooses",
+      "produce": "Competence in whatever they choose",
       "confianza": "Probable",
       "como_se_entrena": "Reading, math through play, science through questions, writing, coding, money"
     },
     {
       "id": 7,
       "nombre": "Character and warmth",
-      "produce": "People trust her and follow her",
+      "produce": "People trust them and follow them",
       "confianza": "Probable",
-      "como_se_entrena": "Naming emotions, repairing the harm she causes, honesty, serving others"
+      "como_se_entrena": "Naming emotions, repairing the harm they cause, honesty, serving others"
     }
   ],
   "enfasis_por_etapa": [
@@ -172,13 +172,13 @@
       {
         "id": "h2",
         "titulo": "Reading 15–20 min",
-        "detalle": "2–3 books, repeat the same ones, let her point and \"tell\".",
+        "detalle": "2–3 books, repeat the same ones, let them point and \"tell\".",
         "confianza": "Seguro"
       },
       {
         "id": "h3",
         "titulo": "Back-and-forth conversation",
-        "detalle": "narrate what you are doing, ask a question, wait 5 seconds for her answer (gesture, sound or word) and answer back.",
+        "detalle": "narrate what you're doing, ask a question, wait 5 seconds for their answer (gesture, sound or word) and answer back.",
         "confianza": "Seguro"
       },
       {
@@ -190,13 +190,13 @@
       {
         "id": "h5",
         "titulo": "Special play 10 min",
-        "detalle": "she chooses and leads, you copy and describe; no phone, no teaching, no correcting.",
+        "detalle": "they choose and lead, you copy and describe; no phone, no teaching, no correcting.",
         "confianza": "Probable"
       },
       {
         "id": "h6",
         "titulo": "Family meal without screens",
-        "detalle": "let her feed herself, even if it gets messy.",
+        "detalle": "let them feed themselves, even if it gets messy.",
         "confianza": "Probable"
       },
       {
@@ -220,7 +220,7 @@
       {
         "id": "h10",
         "titulo": "Your phone put away",
-        "detalle": "during meals, play and the bedtime routine: she learns how to use a phone by watching you.",
+        "detalle": "during meals, play and the bedtime routine: your child learns how to use a phone by watching you.",
         "confianza": "Probable"
       }
     ]
@@ -291,19 +291,19 @@
           "etiqueta": "15 mo–2 yrs",
           "desde_meses": 15,
           "hasta_meses": 36,
-          "valor": "You read to her"
+          "valor": "You read to them"
         },
         {
           "etiqueta": "3–5 yrs",
           "desde_meses": 36,
           "hasta_meses": 72,
-          "valor": "You read to her; she \"reads\" pictures"
+          "valor": "You read to them; they \"read\" pictures"
         },
         {
           "etiqueta": "6–12 yrs",
           "desde_meses": 72,
           "hasta_meses": 156,
-          "valor": "She reads 20–30 min for fun; you keep reading to her until 10"
+          "valor": "They read 20–30 min for fun; you keep reading to them until 10"
         },
         {
           "etiqueta": "13–18 yrs",
@@ -367,7 +367,7 @@
           "etiqueta": "13–18 yrs",
           "desde_meses": 156,
           "hasta_meses": 228,
-          "valor": "Manages her clothes, appointments and money"
+          "valor": "Manages their own clothes, appointments and money"
         }
       ]
     },
@@ -443,7 +443,7 @@
       },
       "notas": [
         {
-          "texto": "CDC milestones are what at least 75% of children achieve by that age. If one is missing, see the pediatrician without waiting; they aren't for comparing her.",
+          "texto": "CDC milestones are what at least 75% of children achieve by that age. If one is missing, see the pediatrician without waiting; they aren't for comparing your child with others.",
           "confianza": "Seguro"
         }
       ],
@@ -461,12 +461,12 @@
             },
             {
               "id": "e1-b1-t2",
-              "texto": "Build a library of 15–20 board books, mostly in Spanish; keep 5 in sight and rotate them every week.",
+              "texto": "Build a library of 15–20 board books; keep 5 in sight and rotate them every week.",
               "confianza": null
             },
             {
               "id": "e1-b1-t3",
-              "texto": "Decide the language policy: Spanish at home, always; English comes through daycare, school and the world around her.",
+              "texto": "Get a library card and go once a week; let your child pick a book.",
               "confianza": "Probable"
             },
             {
@@ -476,7 +476,7 @@
             },
             {
               "id": "e1-b1-t5",
-              "texto": "Sign her up for swimming for ages 1–3 with an adult in the water; check the fences and alarms of any nearby pool.",
+              "texto": "Sign your child up for swimming for ages 1–3 with an adult in the water; check the fences and alarms of any nearby pool.",
               "confianza": "Seguro"
             },
             {
@@ -519,12 +519,12 @@
             },
             {
               "id": "e1-b2-t5",
-              "texto": "Dialogic reading: ask \"what is that?\", wait and expand her answer (\"dog… a big dog!\").",
+              "texto": "Dialogic reading: ask \"what's that?\", wait and expand their answer (\"dog… a big dog!\").",
               "confianza": "Seguro"
             },
             {
               "id": "e1-b2-t6",
-              "texto": "Open cup and spoon at every meal, even if she spills.",
+              "texto": "Open cup and spoon at every meal, even if they spill.",
               "confianza": null
             }
           ]
@@ -542,7 +542,7 @@
             },
             {
               "id": "e1-b3-t2",
-              "texto": "Count out loud in daily life (stairs, grapes), without making her repeat.",
+              "texto": "Count out loud in daily life (stairs, grapes), without making them repeat.",
               "confianza": null
             },
             {
@@ -552,7 +552,7 @@
             },
             {
               "id": "e1-b3-t4",
-              "texto": "Playground with climbing structures: your hand near, not on her.",
+              "texto": "Playground with climbing structures: your hand near, not on them.",
               "confianza": "Probable"
             },
             {
@@ -585,17 +585,17 @@
             },
             {
               "id": "e1-b4-t3",
-              "texto": "Dressing in parts: taking off her socks, putting an arm in the sleeve.",
+              "texto": "Dressing in parts: taking off their socks, putting an arm in the sleeve.",
               "confianza": null
             },
             {
               "id": "e1-b4-t4",
-              "texto": "Add one word to each of her sentences: if she says \"water\", you say \"cold water?\".",
+              "texto": "Add one word to each of their sentences: if they say \"water\", you say \"cold water?\".",
               "confianza": null
             },
             {
               "id": "e1-b4-t5",
-              "texto": "Swimming: blowing bubbles, kicking while holding the edge, floating on her back with support.",
+              "texto": "Swimming: blowing bubbles, kicking while holding the edge, floating on their back with support.",
               "confianza": null
             }
           ]
@@ -675,7 +675,7 @@
             },
             {
               "id": "e2-b1-t4",
-              "texto": "Washing her hands by herself; putting the napkins on the table.",
+              "texto": "Washing their hands alone; putting the napkins on the table.",
               "confianza": null
             },
             {
@@ -703,7 +703,7 @@
             },
             {
               "id": "e2-b2-t2",
-              "texto": "Potty training only when she shows signs (tells you, stays dry for hours, is interested).",
+              "texto": "Potty training only when they show signs (they tell you, stay dry for hours, are interested).",
               "confianza": null
             },
             {
@@ -736,12 +736,12 @@
           "tareas": [
             {
               "id": "e2-b3-t1",
-              "texto": "Role play (doctor, store, teacher): she practices talking, negotiating and leading.",
+              "texto": "Role play (doctor, store, teacher): they practice talking, negotiating and leading.",
               "confianza": null
             },
             {
               "id": "e2-b3-t2",
-              "texto": "Social courage: she hands the money to the cashier or says hello to the neighbor, with you right beside her.",
+              "texto": "Social courage: they hand the money to the cashier or say hello to the neighbor, with you right beside them.",
               "confianza": null
             },
             {
@@ -756,7 +756,7 @@
             },
             {
               "id": "e2-b3-t5",
-              "texto": "Swimming: getting in and out of the pool by herself, turning around and going back to the edge.",
+              "texto": "Swimming: getting in and out of the pool alone, turning around and going back to the edge.",
               "confianza": null
             }
           ]
@@ -779,7 +779,7 @@
             },
             {
               "id": "e2-b4-t3",
-              "texto": "A real apology = repairing: if she knocks over another child's tower, she helps rebuild it.",
+              "texto": "A real apology = repairing: if they knock over another child's tower, they help rebuild it.",
               "confianza": null
             },
             {
@@ -789,7 +789,7 @@
             },
             {
               "id": "e2-b4-t5",
-              "texto": "If home is all Spanish, make sure of daily exposure to English outside (preschool, friends, library).",
+              "texto": "Library story time or a playgroup once a week: new words from other adults and children.",
               "confianza": "Probable"
             }
           ]
@@ -846,7 +846,7 @@
             },
             {
               "id": "e3-b1-t6",
-              "texto": "Getting dressed almost by herself (you only help with buttons).",
+              "texto": "Getting dressed almost alone (you only help with buttons).",
               "confianza": null
             }
           ]
@@ -859,7 +859,7 @@
           "tareas": [
             {
               "id": "e3-b2-t1",
-              "texto": "The letters of her name; writing it with help if she shows interest.",
+              "texto": "The letters of their name; writing it with help if they show interest.",
               "confianza": null
             },
             {
@@ -869,7 +869,7 @@
             },
             {
               "id": "e3-b2-t3",
-              "texto": "Social courage: ordering her own food at a restaurant.",
+              "texto": "Social courage: ordering their own food at a restaurant.",
               "confianza": null
             },
             {
@@ -879,7 +879,7 @@
             },
             {
               "id": "e3-b2-t5",
-              "texto": "Safety: her full name, her parents' names and what to do if she gets lost (look for a mom with children or an employee).",
+              "texto": "Safety: their full name, their parents' names and what to do if they get lost (look for a mom with children or an employee).",
               "confianza": null
             }
           ]
@@ -902,7 +902,7 @@
             },
             {
               "id": "e3-b3-t3",
-              "texto": "Science: magnifying glass, insects, kitchen mixtures; a notebook where she draws what she sees.",
+              "texto": "Science: magnifying glass, insects, kitchen mixtures; a notebook where they draw what they see.",
               "confianza": null
             },
             {
@@ -917,7 +917,7 @@
             },
             {
               "id": "e3-b3-t6",
-              "texto": "Conflicts with friends: ask \"what can you do?\" before solving it for her.",
+              "texto": "Conflicts with friends: ask \"what can you do?\" before solving it for them.",
               "confianza": null
             }
           ]
@@ -935,7 +935,7 @@
             },
             {
               "id": "e3-b4-t2",
-              "texto": "Letter sounds; reading simple words only if she asks.",
+              "texto": "Letter sounds; reading simple words only if they ask.",
               "confianza": null
             },
             {
@@ -974,7 +974,7 @@
       },
       "notas": [
         {
-          "texto": "The trap at this stage is Spanish staying spoken only. If she doesn't learn to read and write in Spanish, by 12 she will have lost it for anything serious.",
+          "texto": "The trap at this stage is reading turning into homework. Keep reading aloud even after your child can read alone: books above their level are still where most new words come from.",
           "confianza": "Probable"
         }
       ],
@@ -987,12 +987,12 @@
           "tareas": [
             {
               "id": "e4-b1-t1",
-              "texto": "Reading simple words in English and in Spanish when she is ready.",
+              "texto": "Reading simple words when they're ready, with no pressure.",
               "confianza": null
             },
             {
               "id": "e4-b1-t2",
-              "texto": "Writing her name and short words; drawing and \"writing\" her own stories.",
+              "texto": "Writing their name and short words; drawing and \"writing\" their own stories.",
               "confianza": null
             },
             {
@@ -1025,17 +1025,17 @@
           "tareas": [
             {
               "id": "e4-b2-t1",
-              "texto": "Her own reading 20 min a day, and you keep reading her books above her level.",
+              "texto": "Their own reading 20 min a day, and you keep reading them books above their level.",
               "confianza": null
             },
             {
               "id": "e4-b2-t2",
-              "texto": "3-line journal, alternating Spanish and English.",
+              "texto": "3-line journal: something that happened, how they felt, a question.",
               "confianza": null
             },
             {
               "id": "e4-b2-t3",
-              "texto": "Reading and writing in Spanish 3 times a week (stories, letters to relatives).",
+              "texto": "Writing for real 3 times a week: a letter to a relative, a list, a story.",
               "confianza": null
             },
             {
@@ -1050,12 +1050,12 @@
             },
             {
               "id": "e4-b2-t6",
-              "texto": "Small fixed weekly allowance; extra only for jobs beyond her usual chores.",
+              "texto": "Small fixed weekly allowance; extra only for jobs beyond their usual chores.",
               "confianza": "Suposición"
             },
             {
               "id": "e4-b2-t7",
-              "texto": "Weekly chores: making her bed, packing her backpack.",
+              "texto": "Weekly chores: making their bed, packing their backpack.",
               "confianza": null
             }
           ]
@@ -1083,12 +1083,12 @@
             },
             {
               "id": "e4-b3-t4",
-              "texto": "Cooking a simple breakfast by herself, with supervision.",
+              "texto": "Cooking a simple breakfast alone, with supervision.",
               "confianza": null
             },
             {
               "id": "e4-b3-t5",
-              "texto": "First service project: donating toys she chose, helping an elderly neighbor.",
+              "texto": "First service project: donating toys they chose, helping an elderly neighbor.",
               "confianza": null
             },
             {
@@ -1111,7 +1111,7 @@
             },
             {
               "id": "e4-b4-t2",
-              "texto": "Chapter books and biographies of women who built something.",
+              "texto": "Chapter books and biographies of people who built something.",
               "confianza": null
             },
             {
@@ -1131,7 +1131,7 @@
             },
             {
               "id": "e4-b4-t6",
-              "texto": "First conversation about puberty: in girls it can start as early as 8, so get there before her body does.",
+              "texto": "First conversation about puberty: it can start at 8 in girls and 9 in boys, so get there before their body does.",
               "confianza": "Seguro"
             }
           ]
@@ -1150,7 +1150,7 @@
       },
       "notas": [
         {
-          "texto": "The phone is the hardest decision of this stage. Jonathan Haidt proposes a basic phone without internet until ~14 and no social media before 16; his thesis is influential but disputed among researchers. The AAP (2026) sets no safe age and asks families to decide based on each girl's maturity.",
+          "texto": "The phone is the hardest decision of this stage. Jonathan Haidt proposes a basic phone without internet until ~14 and no social media before 16; his thesis is influential but disputed among researchers. The AAP (2026) sets no safe age and asks families to decide based on each child's maturity.",
           "confianza": "Probable"
         }
       ],
@@ -1163,7 +1163,7 @@
           "tareas": [
             {
               "id": "e5-b1-t1",
-              "texto": "Ongoing conversation about puberty, the body and periods; a book for girls that she reads alone and then you talk about.",
+              "texto": "Ongoing conversation about puberty and the body; a book for their age that they read alone and then you talk about.",
               "confianza": null
             },
             {
@@ -1178,12 +1178,12 @@
             },
             {
               "id": "e5-b1-t4",
-              "texto": "A yearly project she chooses (science fair, a model, a short video).",
+              "texto": "A yearly project they choose (science fair, a model, a short video).",
               "confianza": null
             },
             {
               "id": "e5-b1-t5",
-              "texto": "If she needs to keep in touch, a basic phone or a watch with calls, not a smartphone.",
+              "texto": "If they need to keep in touch, a basic phone or a watch with calls, not a smartphone.",
               "confianza": null
             }
           ]
@@ -1196,17 +1196,17 @@
           "tareas": [
             {
               "id": "e5-b2-t1",
-              "texto": "A savings account in her name; she records deposits and watches the balance grow.",
+              "texto": "A savings account in their name; they record deposits and watch the balance grow.",
               "confianza": null
             },
             {
               "id": "e5-b2-t2",
-              "texto": "Budget for her own birthday with a fixed cap: she decides what to spend it on.",
+              "texto": "Budget for their own birthday with a fixed cap: they decide what to spend it on.",
               "confianza": null
             },
             {
               "id": "e5-b2-t3",
-              "texto": "Advanced block coding; her first game or animation of her own.",
+              "texto": "Advanced block coding; their first game or animation of their own.",
               "confianza": null
             },
             {
@@ -1234,7 +1234,7 @@
             },
             {
               "id": "e5-b3-t2",
-              "texto": "Debate at home: arguing the side she disagrees with on a topic, then her own.",
+              "texto": "Debate at home: arguing the side they disagree with on a topic, then their own.",
               "confianza": null
             },
             {
@@ -1267,7 +1267,7 @@
             },
             {
               "id": "e5-b4-t2",
-              "texto": "A project with impact: sustained volunteering for 3+ months or a fundraiser she organizes.",
+              "texto": "A project with impact: sustained volunteering for 3+ months or a fundraiser they organize.",
               "confianza": null
             },
             {
@@ -1277,12 +1277,12 @@
             },
             {
               "id": "e5-b4-t4",
-              "texto": "A female mentor outside the family (a coach, a teacher, a professional she admires).",
+              "texto": "A mentor outside the family (a coach, a teacher, a professional they admire).",
               "confianza": null
             },
             {
               "id": "e5-b4-t5",
-              "texto": "Decide as a family the smartphone plan for 13–14, in writing and with her input.",
+              "texto": "Decide as a family the smartphone plan for 13–14, in writing and with their input.",
               "confianza": null
             }
           ]
@@ -1296,7 +1296,7 @@
       "desde_meses": 156,
       "hasta_meses": 228,
       "foco": {
-        "texto": "she runs her own life with your backing. Your role moves from boss to adviser: each year you give her more decisions and more real consequences.",
+        "texto": "they run their own life with your backing. Your role moves from boss to adviser: each year you give them more decisions and more real consequences.",
         "confianza": "Probable"
       },
       "notas": [
@@ -1314,7 +1314,7 @@
           "tareas": [
             {
               "id": "e6-b1-t1",
-              "texto": "Algebra when she is ready; 5-paragraph argumentative essay.",
+              "texto": "Algebra when they're ready; 5-paragraph argumentative essay.",
               "confianza": null
             },
             {
@@ -1342,22 +1342,22 @@
           "tareas": [
             {
               "id": "e6-b2-t1",
-              "texto": "Smartphone with written rules that she helped draft.",
+              "texto": "Smartphone with written rules that they helped draft.",
               "confianza": null
             },
             {
               "id": "e6-b2-t2",
-              "texto": "Choosing demanding courses only in 1–2 areas she loves, not in all of them.",
+              "texto": "Choosing demanding courses only in 1–2 areas they love, not in all of them.",
               "confianza": null
             },
             {
               "id": "e6-b2-t3",
-              "texto": "Debate, Model UN or a club where she has to speak and persuade.",
+              "texto": "Debate, Model UN or a club where they have to speak and persuade.",
               "confianza": null
             },
             {
               "id": "e6-b2-t4",
-              "texto": "A debit card and a monthly allowance for her clothes and outings; when it runs out, it runs out.",
+              "texto": "A debit card and a monthly allowance for their clothes and outings; when it runs out, it runs out.",
               "confianza": null
             }
           ]
@@ -1380,7 +1380,7 @@
             },
             {
               "id": "e6-b3-t3",
-              "texto": "Academic Spanish (advanced course or official exam) or a third language.",
+              "texto": "A second language at a serious level (advanced course or official exam).",
               "confianza": null
             },
             {
@@ -1408,7 +1408,7 @@
             },
             {
               "id": "e6-b4-t3",
-              "texto": "College courses in high school (dual enrollment) if they exist and interest her.",
+              "texto": "College courses in high school (dual enrollment), if available and your teen is interested.",
               "confianza": null
             },
             {
@@ -1426,17 +1426,17 @@
           "tareas": [
             {
               "id": "e6-b5-t1",
-              "texto": "Deciding the path with her in charge: university, technical career or a business of her own; visit the options.",
+              "texto": "Deciding the path with them in charge: university, technical career or a business of their own; visit the options.",
               "confianza": null
             },
             {
               "id": "e6-b5-t2",
-              "texto": "Personal essay and applications, written by her.",
+              "texto": "Personal essay and applications, written by them.",
               "confianza": null
             },
             {
               "id": "e6-b5-t3",
-              "texto": "A week living \"as an adult\" at home: budget, shopping, meals, her own appointments.",
+              "texto": "A week living \"as an adult\" at home: budget, shopping, meals, their own appointments.",
               "confianza": null
             }
           ]
@@ -1449,7 +1449,7 @@
           "tareas": [
             {
               "id": "e6-b6-t1",
-              "texto": "Independence checklist: her own bank account, understanding a rental lease, health insurance, basic taxes, booking and keeping her medical appointments.",
+              "texto": "Independence checklist: their own bank account, understanding a rental lease, health insurance, basic taxes, booking and keeping their medical appointments.",
               "confianza": null
             },
             {
@@ -1459,7 +1459,7 @@
             },
             {
               "id": "e6-b6-t3",
-              "texto": "Closing conversation: from today your opinion is advice, not an order; the decision is hers.",
+              "texto": "Closing conversation: from today your opinion is advice, not an order; the decision is theirs.",
               "confianza": null
             }
           ]
@@ -1499,15 +1499,15 @@
       "confianza": "Suposición"
     },
     {
-      "error": "Rescuing her from every frustration",
-      "por_que": "It takes away her practice at tolerating discomfort, the basis of courage",
+      "error": "Rescuing your child from every frustration",
+      "por_que": "It takes away their practice at tolerating discomfort, the basis of courage",
       "en_su_lugar": "Wait 10 seconds before helping; ask \"what could you try?\"",
       "confianza": "Probable"
     },
     {
-      "error": "Comparing her with other children",
-      "por_que": "It teaches that her worth depends on winning",
-      "en_su_lugar": "Compare her only with herself 6 months ago",
+      "error": "Comparing your child with other children",
+      "por_que": "It teaches that their worth depends on winning",
+      "en_su_lugar": "Compare them only with themselves 6 months ago",
       "confianza": "Probable"
     },
     {
@@ -1517,8 +1517,8 @@
       "confianza": "Probable"
     },
     {
-      "error": "Speaking badly of her mother or father in front of her",
-      "por_que": "It forces her to choose sides and damages her sense of safety",
+      "error": "Speaking badly of the other parent in front of your child",
+      "por_que": "It forces them to choose sides and damages their sense of safety",
       "en_su_lugar": "Disagreements between adults, in private",
       "confianza": "Probable"
     },
@@ -1532,51 +1532,51 @@
   "revision_trimestral": [
     {
       "area": "Development",
-      "pregunta": "Does she meet the CDC milestones for her age?",
-      "alerta": "She is missing a milestone or loses a skill she had",
+      "pregunta": "Does your child meet the CDC milestones for their age?",
+      "alerta": "Missing a milestone, or losing a skill they had",
       "accion": "Pediatrician now; don't wait for the next checkup"
     },
     {
       "area": "Sleep",
-      "pregunta": "Does she sleep the hours for her age almost every day?",
-      "alerta": "She snores, wakes up a lot, is always tired",
+      "pregunta": "Does your child sleep the hours for their age almost every day?",
+      "alerta": "Snores, wakes up a lot, is always tired",
       "accion": "Review the routine; pediatrician if it continues"
     },
     {
       "area": "Bond",
-      "pregunta": "Does she come to you when she gets hurt and then go back to exploring?",
-      "alerta": "She doesn't calm down with you or avoids contact",
+      "pregunta": "Does your child come to you when hurt and then go back to exploring?",
+      "alerta": "Doesn't calm down with you, or avoids contact",
       "accion": "More special play; ask a professional if it persists"
     },
     {
       "area": "Language",
-      "pregunta": "Does she talk more, in Spanish, than 3 months ago?",
-      "alerta": "Stalled, or she only answers in English",
-      "accion": "More reading and conversation in Spanish"
+      "pregunta": "Does your child talk more than 3 months ago?",
+      "alerta": "No progress, or losing words",
+      "accion": "More reading and back-and-forth conversation; if nothing changes, see the pediatrician"
     },
     {
       "area": "Self-control",
-      "pregunta": "Does she recover from tantrums sooner?",
+      "pregunta": "Does your child recover from tantrums sooner?",
       "alerta": "Longer and more frequent tantrums",
       "accion": "Check sleep, hunger and routine before discipline"
     },
     {
       "area": "Curiosity",
-      "pregunta": "Does she ask questions, invent games, insist on doing it herself?",
-      "alerta": "She asks for a screen for everything",
+      "pregunta": "Does your child ask questions, invent games, insist on doing it alone?",
+      "alerta": "Asks for a screen for everything",
       "accion": "Cut back screens; more time outdoors"
     },
     {
       "area": "Character",
-      "pregunta": "Does she help, share, make amends when she hurts someone?",
-      "alerta": "She always blames others",
+      "pregunta": "Does your child help, share, make amends after hurting someone?",
+      "alerta": "Always blames others",
       "accion": "Model the apology and the repair yourself"
     },
     {
       "area": "You",
       "pregunta": "Did you keep the daily core on 80% of days? Did you yell more than you wanted?",
       "alerta": "Exhaustion, irritability",
-      "accion": "Ask for support, cut back your own commitments: your burnout raises her too"
+      "accion": "Ask for support and cut back your own commitments: your burnout shapes your child too"
     }
   ],
   "fuentes": [

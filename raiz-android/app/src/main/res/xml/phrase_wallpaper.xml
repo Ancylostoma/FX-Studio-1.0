@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Animated phrase wallpaper (SPEC 7.3): shown in the phone's list of live wallpapers. -->
+<wallpaper xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/live_description"
+    android:thumbnail="@mipmap/ic_launcher" />

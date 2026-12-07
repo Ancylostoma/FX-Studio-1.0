@@ -305,8 +305,9 @@ ViewModels con `StateFlow`. La lógica de `domain/` es Kotlin puro y tiene tests
 
 Fondo animado, interfaz en inglés y preparación para la Play Store (icono, capturas, ficha, política de privacidad que diga que no se recoge ningún dato).
 
-> **Nota (fase 4 hecha en parte):** a pedido del dueño se hizo primero la simplificación, íconos e ilustraciones propias, el selector de tema
-> y el inglés (interfaz y contenido). El fondo animado y la preparación para la Play Store siguen pendientes. Detalles en `DECISIONS.md`, "Fase 4".
+> **Nota (fase 4 hecha en parte):** a pedido del dueño se hizo primero la simplificación, íconos e ilustraciones propias, el selector de tema,
+> el inglés (interfaz y contenido, adaptado para familias de habla inglesa) y el fondo animado. Falta la preparación para la Play Store.
+> Detalles en `DECISIONS.md`, "Fase 4" y "Fondo animado (7.3)".
 
 ## 13. Generar el APK
 

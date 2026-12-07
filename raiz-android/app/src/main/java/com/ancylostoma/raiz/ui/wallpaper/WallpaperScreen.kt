@@ -1,5 +1,7 @@
 package com.ancylostoma.raiz.ui.wallpaper
 
+import android.content.ActivityNotFoundException
+import android.content.Context
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -42,6 +44,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,9 +61,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.ancylostoma.raiz.R
@@ -69,7 +77,9 @@ import com.ancylostoma.raiz.data.prefs.WallpaperSettings
 import com.ancylostoma.raiz.data.prefs.WallpaperTarget
 import com.ancylostoma.raiz.ui.common.SectionCard
 import com.ancylostoma.raiz.ui.common.SectionTitle
+import com.ancylostoma.raiz.ui.common.sym
 import com.ancylostoma.raiz.ui.phrases.message
+import com.ancylostoma.raiz.wallpaper.LiveWallpapers
 import com.ancylostoma.raiz.wallpaper.WallpaperController
 import com.ancylostoma.raiz.wallpaper.WallpaperRenderer
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -210,6 +220,13 @@ fun WallpaperScreen(vm: WallpaperViewModel, modifier: Modifier = Modifier) {
       .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
     verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
+    LiveCard(active = rememberLiveWallpaperActive())
+
+    Text(
+      stringResource(R.string.live_static_title),
+      style = MaterialTheme.typography.titleLarge,
+      modifier = Modifier.padding(top = 8.dp).semantics { heading() },
+    )
     Text(
       stringResource(R.string.wallpaper_body),
       style = MaterialTheme.typography.bodyLarge,
@@ -331,6 +348,60 @@ fun WallpaperScreen(vm: WallpaperViewModel, modifier: Modifier = Modifier) {
       Text(stringResource(R.string.wallpaper_restore_hint), style = MaterialTheme.typography.bodyMedium)
     }
   }
+}
+
+/**
+ * The animated wallpaper (SPEC 7.3). Android only lets the person set a live wallpaper from
+ * its own screen, so the button opens it with this wallpaper ready to preview.
+ */
+@Composable
+private fun LiveCard(active: Boolean, modifier: Modifier = Modifier) {
+  val context = LocalContext.current
+  val supported = remember { LiveWallpapers.supported(context) }
+  SectionCard(modifier) {
+    SectionTitle(
+      stringResource(R.string.live_title),
+      icon = sym(R.drawable.sym_auto_awesome),
+      subtitle = stringResource(R.string.live_body),
+    )
+    when {
+      active -> Text(
+        stringResource(R.string.live_active),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.primary,
+      )
+      !supported -> Text(
+        stringResource(R.string.live_unsupported),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      else -> Button(
+        onClick = { openLiveWallpaper(context) },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+      ) { Text(stringResource(R.string.live_set)) }
+    }
+  }
+}
+
+private fun openLiveWallpaper(context: Context) {
+  for (intent in listOf(LiveWallpapers.setIntent(context), LiveWallpapers.chooserIntent())) {
+    try {
+      context.startActivity(intent)
+      return
+    } catch (_: ActivityNotFoundException) {
+      // Some phones lack the direct preview; try the list of live wallpapers.
+    }
+  }
+  Toast.makeText(context, R.string.live_unsupported, Toast.LENGTH_LONG).show()
+}
+
+/** Whether the animated wallpaper is set; checked again each time the screen comes back. */
+@Composable
+fun rememberLiveWallpaperActive(): Boolean {
+  val context = LocalContext.current
+  var active by remember { mutableStateOf(LiveWallpapers.isActive(context)) }
+  LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { active = LiveWallpapers.isActive(context) }
+  return active
 }
 
 /** The wallpaper as the phone will show it, in the screen's own proportions. */

@@ -16,6 +16,7 @@ import com.ancylostoma.raiz.data.prefs.ScreenPrefsRepository
 import com.ancylostoma.raiz.data.prefs.UserPrefsRepository
 import com.ancylostoma.raiz.domain.PhrasePicker
 import com.ancylostoma.raiz.domain.StageResolver
+import com.ancylostoma.raiz.wallpaper.LiveWallpaperModel
 import com.ancylostoma.raiz.wallpaper.WallpaperController
 import com.ancylostoma.raiz.work.DailyPhraseNotifier
 import com.ancylostoma.raiz.work.ReminderNotifier
@@ -60,6 +61,7 @@ class AppContainer(context: Context) {
 
   val screenPhrases: ScreenPhraseRepository by lazy { ScreenPhraseRepository(phrases, screenPrefs) }
   val wallpaper: WallpaperController by lazy { WallpaperController(appContext, screenPhrases, screenPrefs) }
+  val liveWallpaper: LiveWallpaperModel by lazy { LiveWallpaperModel(screenPhrases, screenPrefs, clock, work::syncWallpaper) }
   val notifier: DailyPhraseNotifier by lazy { DailyPhraseNotifier(appContext, phrases, screenPrefs, clock) }
   val work: WorkScheduler by lazy { WorkScheduler(appContext, clock) }
   val reminderNotifier: ReminderNotifier by lazy {

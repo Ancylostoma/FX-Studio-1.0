@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "notas": "Version 2: phrases to grow as a person, husband, father and man, at the app owner's request. Version 1 phrases that fit are kept with the same id; the rest were retired. The new ones (f111 onward) are original, written for this app; they are not quotes from anyone. Tone: direct and short, no guilt, no forced positivity and no sermons. 'voz: masculina' marks phrases written for a father and husband; the rest are gender-neutral. 'momento' is used to rotate by time of day. No phrase carries 'seguridad'. English translation of the Spanish original.",
+  "notas": "Version 2: phrases to grow as a person, partner and parent. The new ones (f111 onward) are original, written for this app; they are not quotes from anyone. Tone: direct and short, no guilt, no forced positivity and no sermons. 'voz: masculina' marks phrases written for a father; the rest are gender-neutral. 'momento' is used to rotate by time of day. No phrase carries 'seguridad'. English edition: adapted from the Spanish original for English-speaking families; the child is never assumed to be a girl or a boy, and the partner is \"your partner\".",
   "categorias": [
     {
       "id": "persona",
@@ -16,7 +16,7 @@
     },
     {
       "id": "esposo",
-      "nombre": "Husband and partner"
+      "nombre": "Partner"
     },
     {
       "id": "fuerza",
@@ -198,7 +198,7 @@
       "id": "f127",
       "categoria": "hombre",
       "momento": "manana",
-      "texto": "What you do today is what your daughter will expect from a man.",
+      "texto": "What you do today is what your child will expect from a man.",
       "voz": "masculina"
     },
     {
@@ -258,38 +258,38 @@
       "id": "f128",
       "categoria": "padre",
       "momento": "cualquiera",
-      "texto": "Your daughter will learn how she deserves to be treated by watching how you treat her."
+      "texto": "Your child learns how they deserve to be treated by watching how you treat them."
     },
     {
       "id": "f129",
       "categoria": "padre",
       "momento": "cualquiera",
-      "texto": "Every time you keep a promise to her, your daughter learns to trust."
+      "texto": "Every promise you keep teaches your child to trust."
     },
     {
       "id": "f130",
       "categoria": "padre",
       "momento": "tarde",
-      "texto": "Ask her something today and listen to the whole answer. That's parenting too."
+      "texto": "Ask your child something today and listen to the whole answer. That's parenting too."
     },
     {
       "id": "f131",
       "categoria": "padre",
       "momento": "cualquiera",
-      "texto": "Your daughter doesn't need a perfect father. She needs one who is there.",
+      "texto": "Your child doesn't need a perfect father. They need one who is there.",
       "voz": "masculina"
     },
     {
       "id": "f132",
       "categoria": "padre",
       "momento": "tarde",
-      "texto": "Look her in the eyes when she talks to you. She is learning that what she says matters."
+      "texto": "Look your child in the eyes when they talk to you. They're learning that what they say matters."
     },
     {
       "id": "f133",
       "categoria": "padre",
       "momento": "cualquiera",
-      "texto": "The patience you have with her today will be the voice she hears inside herself tomorrow."
+      "texto": "The patience you have with your child today will be the voice they hear inside themselves tomorrow."
     },
     {
       "id": "f19",
@@ -313,21 +313,21 @@
       "id": "f89",
       "categoria": "esposo",
       "momento": "cualquiera",
-      "texto": "She may be at her limit too. Ask how she really is and listen without fixing.",
+      "texto": "Your partner may be at their limit too. Ask how they really are and listen without fixing.",
       "voz": "masculina"
     },
     {
       "id": "f90",
       "categoria": "esposo",
       "momento": "cualquiera",
-      "texto": "A strong husband doesn't win the argument. He wins the relationship.",
+      "texto": "A strong partner doesn't win the argument. They win the relationship.",
       "voz": "masculina"
     },
     {
       "id": "f93",
       "categoria": "esposo",
       "momento": "cualquiera",
-      "texto": "You don't need to have the answer. You need to be on her side.",
+      "texto": "You don't need to have the answer. You need to be on your partner's side.",
       "voz": "masculina"
     },
     {
@@ -341,7 +341,7 @@
       "id": "f95",
       "categoria": "esposo",
       "momento": "noche",
-      "texto": "When you're both exhausted, the enemy is the tiredness, not her.",
+      "texto": "When you're both exhausted, the enemy is the tiredness, not each other.",
       "voz": "masculina"
     },
     {
@@ -355,14 +355,14 @@
       "id": "f134",
       "categoria": "esposo",
       "momento": "manana",
-      "texto": "Tell her something you admire about her today. Out loud.",
+      "texto": "Tell your partner something you admire about them today. Out loud.",
       "voz": "masculina"
     },
     {
       "id": "f135",
       "categoria": "esposo",
       "momento": "cualquiera",
-      "texto": "A good husband doesn't wait to be asked for help. He sees what is missing and does it.",
+      "texto": "A good partner doesn't wait to be asked for help. They see what's missing and do it.",
       "voz": "masculina"
     },
     {
@@ -375,7 +375,7 @@
       "id": "f137",
       "categoria": "esposo",
       "momento": "cualquiera",
-      "texto": "Your daughter learns what love looks like by watching how you treat her mom.",
+      "texto": "Your child learns what love looks like by watching how you treat your partner.",
       "voz": "masculina"
     },
     {
@@ -587,7 +587,7 @@
       "id": "f99",
       "categoria": "calma",
       "momento": "cualquiera",
-      "texto": "Anger never gets taken out on the kids or on her. Let it out walking, training or talking.",
+      "texto": "Anger never gets taken out on your child or your partner. Let it out walking, training or talking.",
       "voz": "masculina"
     },
     {
@@ -607,7 +607,7 @@
       "id": "f149",
       "categoria": "calma",
       "momento": "tarde",
-      "texto": "Lower your voice when the situation rises. She learns to calm down by watching you."
+      "texto": "Lower your voice when the situation rises. Your child learns to calm down by watching you."
     },
     {
       "id": "f30",
@@ -666,7 +666,7 @@
       "id": "f153",
       "categoria": "proposito",
       "momento": "tarde",
-      "texto": "Money can be earned back. Afternoons with your daughter can't."
+      "texto": "Money can be earned back. Afternoons with your child can't."
     },
     {
       "id": "f154",
@@ -684,7 +684,7 @@
       "id": "f156",
       "categoria": "gratitud",
       "momento": "cualquiera",
-      "texto": "Say thanks out loud: to your partner, to a coworker, to your daughter."
+      "texto": "Say thanks out loud: to your partner, to a coworker, to your child."
     },
     {
       "id": "f157",

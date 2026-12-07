@@ -207,6 +207,17 @@
     <string name="wallpaper_status_off">Desactivado.</string>
     <string name="settings_wallpaper_on">Activado</string>
     <string name="settings_wallpaper_off">Desactivado</string>
+
+    <!-- Animated wallpaper (SPEC 7.3) -->
+    <string name="live_label">Raíz: frase del día</string>
+    <string name="live_description">Una frase que cambia con la hora del día.</string>
+    <string name="live_title">Fondo animado</string>
+    <string name="live_body">La frase y el color cambian con la hora del día, con un fundido suave.</string>
+    <string name="live_set">Poner fondo animado</string>
+    <string name="live_active">Activo. Para quitarlo, elige otro fondo en los ajustes del teléfono.</string>
+    <string name="live_unsupported">Este teléfono no permite fondos animados.</string>
+    <string name="live_static_title">Fondo fijo</string>
+    <string name="settings_wallpaper_live">Animado</string>
     <string name="wallpaper_apply">Aplicar ahora</string>
     <string name="wallpaper_disable">Desactivar</string>
     <string name="wallpaper_restore_hint">Para volver a tu fondo anterior, elígelo en los ajustes del teléfono.</string>

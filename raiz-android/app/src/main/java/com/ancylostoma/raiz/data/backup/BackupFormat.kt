@@ -145,8 +145,8 @@ internal object BackupSettings {
   /**
    * Settings that belong to this phone and stay as they are on import: whether the
    * wallpaper rotates and with the photo (the photo is not in the copy, and turning the
-   * wallpaper on changes the phone, so it is done by hand), and when a phrase or a widget
-   * update last happened here.
+   * wallpaper on changes the phone, so it is done by hand), when a phrase or a widget
+   * update last happened here, and which phrase the animated wallpaper is on.
    */
   val LOCAL: Set<String> = setOf(
     "wallpaper_enabled",
@@ -154,6 +154,7 @@ internal object BackupSettings {
     "notif_last_slot",
     "notif_last_sent",
     "widget_updated_at",
+    "live_wallpaper_slot",
   )
 
   fun encode(value: Any): JsonElement? = when (value) {

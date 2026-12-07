@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Phrase wallpaper (SPEC 7.2). Normal permission, no dialog. -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- Animated wallpaper (SPEC 7.3): optional, the app works without it. -->
+    <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
 
     <application
         android:name=".RaizApplication"
@@ -49,6 +51,20 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/phrase_widget_info" />
         </receiver>
+
+        <!-- Animated wallpaper (SPEC 7.3). Only the system may bind to it. -->
+        <service
+            android:name=".wallpaper.PhraseWallpaperService"
+            android:exported="true"
+            android:label="@string/live_label"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/phrase_wallpaper" />
+        </service>
 
         <!-- WorkManager starts on demand from RaizApplication (Configuration.Provider). -->
         <provider

@@ -2,6 +2,7 @@ package com.ancylostoma.raiz.ui
 
 import android.app.Activity
 import android.app.WallpaperManager
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
 import android.graphics.Bitmap
@@ -254,9 +255,15 @@ class AppFlowTest {
     scrollTo("Modo discreto").assertExists()
     shot("18_settings_rotation")
 
-    // Wallpaper: preview, "Aplicar ahora" sets it, "Desactivar" explains how to go back.
+    // Animated wallpaper: the button opens the system's preview of it (SPEC 7.3).
+    shadowOf(compose.activity.packageManager).setSystemFeature(PackageManager.FEATURE_LIVE_WALLPAPER, true)
     scrollTo("Fondo de pantalla").performClick()
     waitForText("Así se verá")
+    compose.onNodeWithText("Poner fondo animado").performClick()
+    val live = shadowOf(compose.activity).nextStartedActivity
+    assertEquals(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER, live.action)
+
+    // Still wallpaper: preview, "Aplicar ahora" sets it, "Desactivar" explains how to go back.
     compose.waitUntil(15_000) { compose.onAllNodes(hasText("Aplicar ahora") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
     shot("19_wallpaper")
     compose.onNodeWithText("Aplicar ahora").performScrollTo().performClick()

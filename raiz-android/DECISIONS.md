@@ -238,8 +238,8 @@ revisión trimestral con recordatorios y exportar, importar y borrar.
 ## Fase 4: más simple, más visual y en inglés
 
 Pedido del dueño: "primero la simplificación", "más atractiva comercialmente, quizás con imágenes de bebés o libros o íconos",
-"ponla también en inglés" y "cómo cambio el modo oscuro o claro". El fondo animado y la preparación para la Play Store (7.3 y fase 4 de la
-SPEC) quedan fuera de esta entrega.
+"ponla también en inglés" y "cómo cambio el modo oscuro o claro". Después: inglés "para familias que hablan inglés" y "fondo animado,
+después Play Store". La preparación para la Play Store queda para la siguiente entrega.
 
 ### Menos texto
 
@@ -284,10 +284,50 @@ SPEC) quedan fuera de esta entrega.
   vuelven a crear, y el widget se redibuja.
 - **Lo que no se traduce:** lo que escribió la persona (sus frases, notas, encargos) y el historial de revisiones, que se guarda con el nombre
   del área en el idioma en que se hizo.
-- **Límite conocido [Seguro]:** el plan en inglés es una traducción del plan de esta familia: algunas tareas hablan de leer y hablar en
-  español en casa y la niña aparece como "she". Para vender la app a familias de habla inglesa hay que reescribir esas partes, no solo
-  traducirlas. La traducción no la ha revisado una persona nativa.
+- **Adaptado, no traducido:** ver "Inglés para familias de habla inglesa", más abajo.
 
-### Sin cambios
+### Inglés para familias de habla inglesa
+
+- **El plan en español es el de esta familia** (una hija, español en casa) y se queda igual. El inglés tiene la misma estructura (mismos
+  ids, bloques y niveles de confianza), pero el texto está escrito para cualquier familia:
+  - **La niña o el niño:** "your child" y "they", nunca "she" ni "girl". La única excepción es la pubertad, donde se nombran niñas y niños
+    porque empieza a edades distintas (desde los 8 y los 9).
+  - **Sin "español en casa":** las tareas de idioma se cambiaron por otras que sirven a cualquier familia (carné de biblioteca, cuentos en la
+    biblioteca, diario de 3 líneas, escribir de verdad 3 veces por semana, segundo idioma serio en la adolescencia). En los pilares queda una
+    línea: si en casa se habla otro idioma, usarlo cada día. La revisión de lenguaje pregunta si habla más que hace 3 meses, sin idioma.
+  - **Metas sin género:** "un adulto valiente, disciplinado y cálido" en vez de "una mujer"; "una mentora" pasa a "una persona mentora";
+    "biografías de mujeres" pasa a "biografías de personas que construyeron algo".
+  - **Pareja:** en inglés las frases para papá dicen "your partner" en vez de "her", y la sección de los miércoles se llama siempre
+    "For your partner". La categoría "Esposo y pareja" se llama "Partner". Las frases de "ser hombre" se quedan: solo las ve quien elige "Papá".
+- `TranslatedAssetsTest.englishIsForAnyFamily` revisa todo el plan y las frases en inglés: falla si aparece she, her, daughter, girl, boy,
+  son, wife, husband o Spanish fuera de la pubertad.
+- **Sigue sin revisión de una persona nativa [Seguro].** Antes de publicar en inglés conviene que alguien nativo lo lea.
+
+## Fondo animado (7.3)
+
+- **Qué hace:** un fondo de pantalla animado de Android (`PhraseWallpaperService`) que dibuja la frase sobre un degradado. Cada parte del
+  día (0–5, 6–11, 12–17, 18–23, las mismas franjas con que se eligen las frases) trae una frase nueva y su propio color: azul noche,
+  verde azulado, tierra y ciruela, cuatro de los ocho degradados del fondo fijo, ya probados con contraste de 4.5:1 para la letra blanca.
+  Al cambiar, una frase se funde con la siguiente en 1,6 s.
+- **Cada cuánto:** cuatro veces al día. "Cada pocas horas" (SPEC) con una razón: la frase va con la hora. No hay ajuste de frecuencia.
+- **Batería:** nada corre con el fondo oculto. Si cambia la franja con la pantalla apagada, el cambio espera a que se vea el fondo y
+  entonces se funde. Cada cambio dibuja una imagen; fuera del fundido, el fondo es una imagen quieta.
+- **Cómo se pone:** Ajustes → Fondo de pantalla → "Poner fondo animado" abre la vista previa del sistema con su botón para ponerlo. Android
+  no deja que una app ponga un fondo animado sin esa pantalla. Si el teléfono no tiene la vista previa directa se abre la lista de fondos
+  animados, y si no admite fondos animados (`android.software.live_wallpaper`, declarado como opcional) se dice así.
+- **Activo:** la tarjeta y Ajustes ("Animado") lo detectan con `WallpaperManager.wallpaperInfo`. Para quitarlo se elige otro fondo en el
+  teléfono; la app no puede volver al anterior (igual que con el fondo fijo).
+- **Con el fondo fijo:** al ponerse el animado se apaga la rotación del fijo, que si no lo reemplazaría en su siguiente turno. Si después
+  se pulsa "Aplicar ahora" en el fijo, el fijo reemplaza al animado.
+- **La frase:** la misma regla que el fondo fijo (modo discreto, quién usa la app, sin repetir la anterior) y la misma frase guardada. La
+  franja de la frase se guarda, así que si Android reinicia el fondo se ve la misma frase y no una nueva. La vista previa del sistema nunca
+  cambia la frase. Esa franja no va en la copia.
+- **Colores del sistema fijos:** el fondo le dice a Android que sus colores son los de la app (verde y tierra), siempre los mismos. Si
+  dijera los de cada degradado, en Android 12+ el tema del teléfono cambiaría cuatro veces al día y las apps abiertas se reiniciarían (SPEC 14).
+- **Sin foto:** el animado usa solo degradados (SPEC 7.3). La foto sigue en el fondo fijo.
+- **No probado en un teléfono real [Seguro]:** las pruebas dibujan los cuadros, el fundido, la elección de frase por franja y que Android
+  encuentre el servicio y lea su descripción. El servicio corriendo sobre un teléfono no se puede probar aquí.
+
+## Sin cambios en privacidad
 
 - La app sigue sin permiso de internet, sin cuentas y sin analíticas. La copia automática de Android (Auto Backup) sigue apagada.

@@ -14,9 +14,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Each translation of the plan and the phrases is the Spanish original with only the texts
- * changed: same shape, same ids, confidence, links, categories, moments and voice. So a
- * phrase or a task checked in one language is the same one in the other.
+ * Each translation of the plan and the phrases has the Spanish original's shape with only the
+ * texts changed: same ids, confidence, links, categories, moments and voice. So a phrase or a
+ * task checked in one language is the same one in the other. The English texts are adapted for
+ * English-speaking families, not translated word for word (see [englishIsForAnyFamily]).
  */
 class TranslatedAssetsTest {
 
@@ -72,6 +73,30 @@ class TranslatedAssetsTest {
     assertEquals(123, book.phrases.size)
     val long = book.phrases.filter { it.text.length > 140 }.map { it.id }
     assertEquals("over the 140-character limit", emptyList<String>(), long)
+  }
+
+  /**
+   * The Spanish plan was written for one family: a daughter, Spanish at home. The English one
+   * is for any family: the child is "your child" or "they", the partner is "your partner",
+   * and nothing assumes a second language at home.
+   */
+  @Test fun englishIsForAnyFamily() {
+    val assumes = Regex("""\b(she|her|hers|herself|daughters?|girls?|boys?|son|wife|husband|Spanish)\b""", RegexOption.IGNORE_CASE)
+    val plan = Json.parseToJsonElement(TestAssets.read(AssetParser.path("en", AssetParser.PLAN_FILE)))
+    val texts = buildList { collect("plan", plan, this) }.toMutableList()
+    texts += TestAssets.phrases("en").phrases.map { it.id to it.text }
+    // Puberty is the one place where girls and boys differ on purpose.
+    val found = texts.filter { (_, text) -> assumes.containsMatchIn(text) && "puberty" !in text }
+      .map { (path, text) -> "$path: $text" }
+    assertEquals(emptyList<String>(), found)
+  }
+
+  private fun collect(path: String, e: JsonElement, out: MutableList<Pair<String, String>>) {
+    when (e) {
+      is JsonObject -> e.forEach { (k, v) -> if (k != "url") collect("$path.$k", v, out) }
+      is JsonArray -> e.forEachIndexed { i, v -> collect("$path.$i", v, out) }
+      is JsonPrimitive -> if (e.isString) out += path to e.content
+    }
   }
 
   @Test fun contentFollowsTheLanguage() {

@@ -15,11 +15,13 @@ El texto del plan y de las frases vive en `app/src/main/assets/` y no se copia a
 | 2 | Frases en pantalla: widget, fondo, notificación diaria, mis frases, 123 frases nuevas | Hecha |
 | 3 | Frases en notificación grande (3 al día), resumen semanal, "Para ella", revisión trimestral con recordatorios, exportar/importar/borrar | Hecha |
 | 4 | Menos texto, íconos e ilustraciones propias, tema claro/oscuro, inglés | Hecha |
-| — | Fondo animado y preparación para la Play Store | Pendiente |
+| 4b | Inglés para cualquier familia, fondo animado | Hecha |
+| — | Preparación para la Play Store | Pendiente |
 
 ## Tema e idioma
 
 - **Claro u oscuro:** Ajustes → Apariencia → Tema → Sistema, Claro u Oscuro. "Sistema" sigue al modo del teléfono.
+- **Fondo animado:** Ajustes → Fondo de pantalla → Poner fondo animado. La frase y el color cambian con la hora del día.
 - **Idioma:** la app sale en español si el teléfono está en español y en inglés si está en cualquier otro idioma.
   En Android 13 o más nuevo se puede elegir aparte en Ajustes → Apariencia → Idioma.
 

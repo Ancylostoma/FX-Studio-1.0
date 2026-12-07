@@ -135,6 +135,10 @@ class ScreenPrefsRepository(private val store: DataStore<Preferences>) {
   suspend fun setWallpaperUsePhoto(value: Boolean) = store.edit { it[WP_PHOTO] = value }
   suspend fun setWallpaperPhrase(id: String) = store.edit { it[WP_PHRASE] = id }
 
+  /** The part of the day whose phrase the animated wallpaper shows (see LiveSchedule.slotKey). */
+  val liveSlot: Flow<String?> = store.data.map { it[LIVE_SLOT] }
+  suspend fun setLiveSlot(key: String) = store.edit { it[LIVE_SLOT] = key }
+
   suspend fun setNotificationsEnabled(value: Boolean) = store.edit { it[NOTIF_ENABLED] = value }
   suspend fun setSlotTime(slot: PhraseSlot, time: LocalTime) = store.edit { it[slotTimeKey(slot)] = timeToMinutes(time) }
   suspend fun setSlotEnabled(slot: PhraseSlot, value: Boolean) = store.edit { it[slotOnKey(slot)] = value }
@@ -165,6 +169,7 @@ class ScreenPrefsRepository(private val store: DataStore<Preferences>) {
     val WP_GRADIENT = intPreferencesKey("wallpaper_gradient")
     val WP_PHOTO = booleanPreferencesKey("wallpaper_use_photo")
     val WP_PHRASE = stringPreferencesKey("wallpaper_phrase_id")
+    val LIVE_SLOT = stringPreferencesKey("live_wallpaper_slot")
 
     val NOTIF_ENABLED = booleanPreferencesKey("notif_enabled")
     /** The night slot keeps the phase 2 key, so a time chosen then is kept. */

@@ -208,6 +208,17 @@
     <string name="wallpaper_status_off">Off.</string>
     <string name="settings_wallpaper_on">On</string>
     <string name="settings_wallpaper_off">Off</string>
+
+    <!-- Animated wallpaper (SPEC 7.3) -->
+    <string name="live_label">Raíz: phrase of the day</string>
+    <string name="live_description">A phrase that changes with the time of day.</string>
+    <string name="live_title">Animated wallpaper</string>
+    <string name="live_body">The phrase and the color change with the time of day, with a soft fade.</string>
+    <string name="live_set">Set animated wallpaper</string>
+    <string name="live_active">On. To remove it, pick another wallpaper in your phone\'s settings.</string>
+    <string name="live_unsupported">This phone doesn\'t support animated wallpapers.</string>
+    <string name="live_static_title">Still wallpaper</string>
+    <string name="settings_wallpaper_live">Animated</string>
     <string name="wallpaper_apply">Apply now</string>
     <string name="wallpaper_disable">Turn off</string>
     <string name="wallpaper_restore_hint">To go back to your previous wallpaper, choose it in the phone\'s settings.</string>
@@ -273,7 +284,7 @@
     <string name="today_week_hard">Tough week. Tomorrow, just reading and special play: that is enough.</string>
 
     <!-- Phase 3: husband part (SPEC 6.9, reduced) -->
-    <string name="couple_title_she">For her</string>
+    <string name="couple_title_she">For your partner</string>
     <string name="couple_title_partner">For your partner</string>
     <string name="couple_ask">Ask today: how are you, really?</string>
     <string name="couple_ask_body">Listen without fixing. You don\'t need to have the answer.</string>
