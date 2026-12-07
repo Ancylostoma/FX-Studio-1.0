@@ -51,6 +51,8 @@ import com.ancylostoma.raiz.ui.review.ReviewViewModel
 import com.ancylostoma.raiz.ui.settings.DataViewModel
 import com.ancylostoma.raiz.ui.settings.SettingsScreen
 import com.ancylostoma.raiz.ui.settings.SettingsViewModel
+import com.ancylostoma.raiz.ui.talk.TalkScreen
+import com.ancylostoma.raiz.ui.talk.TalkViewModel
 import com.ancylostoma.raiz.ui.today.SpecialPlayScreen
 import com.ancylostoma.raiz.ui.today.TodayScreen
 import com.ancylostoma.raiz.ui.today.TodayViewModel
@@ -67,6 +69,7 @@ import kotlinx.serialization.Serializable
 @Serializable object PhrasesRoute
 @Serializable object SettingsRoute
 @Serializable object SpecialPlayRoute
+@Serializable object TalkRoute
 @Serializable object WallpaperRoute
 @Serializable data class ReadRoute(val phraseId: String)
 @Serializable object ReviewRoute
@@ -90,6 +93,7 @@ private val tabs = listOf(
 private fun NavDestination?.title(): Int = when {
   this?.hasRoute(WallpaperRoute::class) == true -> R.string.wallpaper_title
   this?.hasRoute(ReviewRoute::class) == true -> R.string.review_title
+  this?.hasRoute(TalkRoute::class) == true -> R.string.talk_title
   else -> R.string.play_title
 }
 
@@ -129,9 +133,10 @@ fun RaizApp(settingsFlow: Flow<UserSettings>, openTarget: StateFlow<OpenTarget?>
       composable<TodayRoute> {
         TodayScreen(
           vm = appViewModel { c, _ ->
-            TodayViewModel(c.prefs, c.progress, c.phrases, c.couple, { c.stageResolver }, c.clock)
+            TodayViewModel(c.prefs, c.progress, c.phrases, c.couple, { c.stageResolver }, c.clock, c.microphone.exists)
           },
           onSpecialPlay = { nav.navigate(SpecialPlayRoute) },
+          onTalk = { nav.navigate(TalkRoute) },
           onSeeAllTasks = { nav.navigateToTab(PlanRoute) },
           onReadPhrase = { nav.navigate(ReadRoute(it)) },
           modifier = Modifier.padding(padding),
@@ -162,6 +167,12 @@ fun RaizApp(settingsFlow: Flow<UserSettings>, openTarget: StateFlow<OpenTarget?>
       }
       composable<SpecialPlayRoute> {
         SpecialPlayScreen(childName = s.childName, modifier = Modifier.padding(padding))
+      }
+      composable<TalkRoute> {
+        TalkScreen(
+          appViewModel { c, _ -> TalkViewModel(c.talk, c.microphone, c.prefs, c.clock) },
+          modifier = Modifier.padding(padding),
+        )
       }
       composable<ReadRoute> { entry ->
         val id = entry.toRoute<ReadRoute>().phraseId

@@ -6,7 +6,6 @@ import com.ancylostoma.raiz.data.CoupleRepository
 import com.ancylostoma.raiz.data.PhraseRepository
 import com.ancylostoma.raiz.data.ProgressRepository
 import com.ancylostoma.raiz.data.db.WeeklyChore
-import com.ancylostoma.raiz.data.prefs.Caregiver
 import com.ancylostoma.raiz.data.prefs.UserPrefsRepository
 import com.ancylostoma.raiz.domain.Age
 import com.ancylostoma.raiz.domain.AgeCalculator
@@ -48,10 +47,8 @@ enum class Greeting {
 
 /** The husband part (SPEC 6.9, reduced): Wednesday section and the weekly chore. */
 data class CoupleState(
-  /** Wednesday: show the folded "Para ella" section. */
+  /** Wednesday: show the folded "Para tu pareja" section. */
   val coupleDay: Boolean = false,
-  /** "Papá" reads "ella"; anyone else reads "tu pareja". */
-  val partnerIsShe: Boolean = true,
   /** Chore not done yet, from this week or an earlier one. */
   val pending: WeeklyChore? = null,
   /** This week's chore if it is already done. */
@@ -75,6 +72,8 @@ data class TodayUiState(
   val earlierTasks: List<BlockTask> = emptyList(),
   val week: WeekSummary? = null,
   val couple: CoupleState = CoupleState(),
+  /** "Ida y vuelta": the phone has a microphone and the child is still learning to talk. */
+  val showTalk: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -85,6 +84,7 @@ class TodayViewModel(
   private val couple: CoupleRepository,
   private val resolverProvider: () -> StageResolver,
   private val clock: Clock,
+  private val hasMicrophone: Boolean = false,
 ) : ViewModel() {
 
   private val today = MutableStateFlow(LocalDate.now(clock))
@@ -138,11 +138,9 @@ class TodayViewModel(
   private val couplePart = combine(
     today.flatMapLatest { day -> couple.week(day).map { day to it } },
     couple.pending,
-    prefs.settings.map { it.caregiver }.distinctUntilChanged(),
-  ) { (day, week), pending, caregiver ->
+  ) { (day, week), pending ->
     CoupleState(
       coupleDay = CoupleRepository.isCoupleDay(day),
-      partnerIsShe = caregiver == Caregiver.DAD,
       pending = pending,
       doneThisWeek = week?.takeIf { it.done },
     )
@@ -170,6 +168,7 @@ class TodayViewModel(
       earlierTasks = plan.earlier,
       week = WeeklySummary.compute(day, plan.habits.map { it.id }, byDay, firstUse),
       couple = coupleState,
+      showTalk = hasMicrophone && plan.age != null && plan.age.totalMonths < TALK_UNTIL_MONTHS,
     )
   }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUiState())
 
@@ -211,5 +210,10 @@ class TodayViewModel(
 
   fun setChoreDone(chore: WeeklyChore, done: Boolean) {
     viewModelScope.launch { couple.setDone(chore, done) }
+  }
+
+  companion object {
+    /** The research on conversational turns is about the first years; after six it is school talk. */
+    const val TALK_UNTIL_MONTHS = 72
   }
 }

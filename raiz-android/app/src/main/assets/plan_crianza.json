@@ -9,19 +9,19 @@
   },
   "principios": [
     {
-      "texto": "A los 15 meses, lo que más predice su futuro no son materias. Es el vínculo seguro, la cantidad de conversación real con ella, el sueño y el juego libre. Fichas, apps \"educativas\" y lectura forzada antes de tiempo no dan una ventaja que dure.",
+      "texto": "A los 15 meses, lo que más predice el futuro de tu hijo o hija no son las materias. Es el vínculo seguro, la cantidad de conversación real, el sueño y el juego libre. Fichas, apps \"educativas\" y lectura forzada antes de tiempo no dan una ventaja que dure.",
       "confianza": "Seguro"
     },
     {
-      "texto": "Ella va a copiar lo que ve, no lo que le digas. Si quieres una mujer valiente, disciplinada y cálida, el plan empieza por cómo manejas tú el enojo, el teléfono, el dinero y tus propios errores delante de ella.",
+      "texto": "Tu peque va a copiar lo que ve, no lo que le digas. Si quieres criar a una persona valiente, con disciplina y calidez, el plan empieza por cómo manejas tú el enojo, el teléfono, el dinero y tus propios errores delante de sus ojos.",
       "confianza": "Seguro"
     },
     {
-      "texto": "El riesgo principal de este plan no es la falta de ambición, sino el exceso. Una niña empujada a rendir tiende a la ansiedad y al perfeccionismo, lo contrario de una líder segura. Por eso cada etapa protege tiempo libre sin agenda.",
+      "texto": "El riesgo principal de este plan no es la falta de ambición, sino el exceso. Un niño o una niña con presión por rendir tiende a la ansiedad y al perfeccionismo, lo contrario de liderar con seguridad. Por eso cada etapa protege tiempo libre sin agenda.",
       "confianza": "Probable"
     },
     {
-      "texto": "Nadie puede fabricar una líder. Puedes darle capacidad, carácter y opciones; quién será lo decide ella. El éxito de este plan se mide en si a los 18 puede elegir bien y sostener lo que elige, no en si cumple tu idea de futuro.",
+      "texto": "Nadie puede fabricar liderazgo. Puedes darle capacidad, carácter y opciones; quién llegará a ser lo decide tu hijo o hija. El éxito de este plan se mide en si a los 18 puede elegir bien y sostener lo que elige, no en si cumple tu idea de futuro.",
       "confianza": "Seguro"
     },
     {
@@ -35,14 +35,14 @@
       "nombre": "Vínculo seguro",
       "produce": "Valentía para explorar y pedir ayuda sin vergüenza",
       "confianza": "Seguro",
-      "como_se_entrena": "Responder a sus señales, consolar antes de corregir, 10 min diarios de juego que ella dirige"
+      "como_se_entrena": "Responder a sus señales, consolar antes de corregir, 10 min diarios de juego que dirige tu peque"
     },
     {
       "id": 2,
       "nombre": "Lenguaje y conversación",
       "produce": "Razonamiento, lectura, capacidad de convencer",
       "confianza": "Seguro",
-      "como_se_entrena": "Ida y vuelta constante (ella \"saca\", tú \"devuelves\"), lectura diaria, español en casa e inglés fuera"
+      "como_se_entrena": "Ida y vuelta constante (tu peque \"saca\", tú \"devuelves\"), lectura diaria y, si en casa hay dos idiomas, los dos cada día"
     },
     {
       "id": 3,
@@ -63,7 +63,7 @@
       "nombre": "Valentía y autonomía",
       "produce": "Iniciativa y decisión",
       "confianza": "Probable",
-      "como_se_entrena": "Riesgo calibrado (trepar, hablar con extraños seguros), tareas reales, dejarla fallar sin rescatarla"
+      "como_se_entrena": "Riesgo calibrado (trepar, hablar con extraños seguros), tareas reales, dejar que falle sin salir al rescate"
     },
     {
       "id": 6,
@@ -75,7 +75,7 @@
     {
       "id": 7,
       "nombre": "Carácter y calidez",
-      "produce": "Que la gente confíe en ella y la siga",
+      "produce": "Que la gente confíe y quiera seguir su ejemplo",
       "confianza": "Probable",
       "como_se_entrena": "Nombrar emociones, reparar el daño que causa, honestidad, servir a otros"
     }
@@ -172,7 +172,7 @@
       {
         "id": "h2",
         "titulo": "Lectura 15–20 min",
-        "detalle": "2–3 libros, repetir los mismos, dejar que ella señale y \"cuente\".",
+        "detalle": "2–3 libros, repetir los mismos, dejar que señale y \"cuente\".",
         "confianza": "Seguro"
       },
       {
@@ -190,13 +190,13 @@
       {
         "id": "h5",
         "titulo": "Juego especial 10 min",
-        "detalle": "ella elige y dirige, tú imitas y describes; sin teléfono, sin enseñar, sin corregir.",
+        "detalle": "tu peque elige y dirige, tú imitas y describes; sin teléfono, sin enseñar, sin corregir.",
         "confianza": "Probable"
       },
       {
         "id": "h6",
         "titulo": "Comida en familia sin pantallas",
-        "detalle": "que coma sola, aunque ensucie.",
+        "detalle": "que coma sin ayuda, aunque ensucie.",
         "confianza": "Probable"
       },
       {
@@ -220,7 +220,7 @@
       {
         "id": "h10",
         "titulo": "Tu teléfono guardado",
-        "detalle": "durante comidas, juego y rutina de dormir: ella aprende el uso del teléfono mirándote.",
+        "detalle": "durante comidas, juego y rutina de dormir: tu peque aprende el uso del teléfono mirándote.",
         "confianza": "Probable"
       }
     ]
@@ -297,13 +297,13 @@
           "etiqueta": "3–5 años",
           "desde_meses": 36,
           "hasta_meses": 72,
-          "valor": "Tú le lees; ella \"lee\" dibujos"
+          "valor": "Tú le lees; tu peque \"lee\" dibujos"
         },
         {
           "etiqueta": "6–12 años",
           "desde_meses": 72,
           "hasta_meses": 156,
-          "valor": "Ella lee 20–30 min por gusto; tú sigues leyéndole hasta los 10"
+          "valor": "Lee 20–30 min por gusto; tú sigues leyéndole hasta los 10"
         },
         {
           "etiqueta": "13–18 años",
@@ -443,7 +443,7 @@
       },
       "notas": [
         {
-          "texto": "Los hitos de los CDC son lo que logra al menos el 75 % de los niños a esa edad. Si falta uno, se consulta al pediatra sin esperar; no es para compararla.",
+          "texto": "Los hitos de los CDC son lo que logra al menos el 75 % de los niños a esa edad. Si falta uno, se consulta al pediatra sin esperar; no sirven para comparar.",
           "confianza": "Seguro"
         }
       ],
@@ -461,12 +461,12 @@
             },
             {
               "id": "e1-b1-t2",
-              "texto": "Armar una biblioteca de 15–20 libros de cartón, sobre todo en español; dejar 5 a la vista y rotarlos cada semana.",
+              "texto": "Armar una biblioteca de 15–20 libros de cartón; dejar 5 a la vista y rotarlos cada semana.",
               "confianza": null
             },
             {
               "id": "e1-b1-t3",
-              "texto": "Decidir la política de idiomas: español en casa siempre; el inglés llega por guardería, escuela y entorno.",
+              "texto": "Sacar el carné de la biblioteca e ir una vez por semana; dejar que elija un libro.",
               "confianza": "Probable"
             },
             {
@@ -476,7 +476,7 @@
             },
             {
               "id": "e1-b1-t5",
-              "texto": "Inscribirla en natación para niños de 1–3 años con un adulto en el agua; revisar cercas y alarmas de cualquier piscina cercana.",
+              "texto": "Inscribir a tu peque en natación para niños de 1–3 años con un adulto en el agua; revisar cercas y alarmas de cualquier piscina cercana.",
               "confianza": "Seguro"
             },
             {
@@ -504,7 +504,7 @@
             },
             {
               "id": "e1-b2-t2",
-              "texto": "Hitos de 18 meses (CDC): se aleja pero mira que estés cerca, señala para mostrarte algo, intenta decir 3+ palabras además de mamá/papá, sigue una orden simple sin gestos, imita tareas de casa, garabatea, sube y baja del sofá sola.",
+              "texto": "Hitos de 18 meses (CDC): se aleja pero mira que estés cerca, señala para mostrarte algo, intenta decir 3+ palabras además de mamá/papá, sigue una orden simple sin gestos, imita tareas de casa, garabatea, sube y baja del sofá sin ayuda.",
               "confianza": null
             },
             {
@@ -595,7 +595,7 @@
             },
             {
               "id": "e1-b4-t5",
-              "texto": "Natación: soplar burbujas, patear agarrada al borde, flotar boca arriba con apoyo.",
+              "texto": "Natación: soplar burbujas, patear agarrándose al borde, flotar boca arriba con apoyo.",
               "confianza": null
             }
           ]
@@ -675,7 +675,7 @@
             },
             {
               "id": "e2-b1-t4",
-              "texto": "Lavarse las manos sola; poner las servilletas en la mesa.",
+              "texto": "Lavarse las manos sin ayuda; poner las servilletas en la mesa.",
               "confianza": null
             },
             {
@@ -703,7 +703,7 @@
             },
             {
               "id": "e2-b2-t2",
-              "texto": "Control de esfínteres solo cuando muestre señales (avisa, pasa horas seca, le interesa).",
+              "texto": "Control de esfínteres solo cuando muestre señales (avisa, pasa horas sin mojar el pañal, le interesa).",
               "confianza": null
             },
             {
@@ -736,12 +736,12 @@
           "tareas": [
             {
               "id": "e2-b3-t1",
-              "texto": "Juego de roles (doctora, tienda, maestra): practica hablar, negociar y dirigir.",
+              "texto": "Juego de roles (consultorio, tienda, escuela): practica hablar, negociar y dirigir.",
               "confianza": null
             },
             {
               "id": "e2-b3-t2",
-              "texto": "Valentía social: que ella entregue el dinero al cajero o salude al vecino, con tu apoyo al lado.",
+              "texto": "Valentía social: que entregue el dinero en la caja o salude al vecino, con tu apoyo al lado.",
               "confianza": null
             },
             {
@@ -756,7 +756,7 @@
             },
             {
               "id": "e2-b3-t5",
-              "texto": "Natación: entrar y salir sola de la piscina, girar y volver al borde.",
+              "texto": "Natación: entrar y salir de la piscina sin ayuda, girar y volver al borde.",
               "confianza": null
             }
           ]
@@ -789,7 +789,7 @@
             },
             {
               "id": "e2-b4-t5",
-              "texto": "Si en casa todo es español, asegurar exposición diaria al inglés fuera (preescolar, amigos, biblioteca).",
+              "texto": "Cuentacuentos en la biblioteca o un grupo de juego una vez por semana: palabras nuevas de otros adultos y niños.",
               "confianza": "Probable"
             }
           ]
@@ -846,7 +846,7 @@
             },
             {
               "id": "e3-b1-t6",
-              "texto": "Vestirse casi sola (tú solo ayudas con botones).",
+              "texto": "Vestirse casi sin ayuda (tú solo ayudas con botones).",
               "confianza": null
             }
           ]
@@ -917,7 +917,7 @@
             },
             {
               "id": "e3-b3-t6",
-              "texto": "Conflictos con amigas: preguntar \"¿qué puedes hacer?\" antes de resolvérselo.",
+              "texto": "Conflictos con sus amistades: preguntar \"¿qué puedes hacer?\" antes de resolvérselo.",
               "confianza": null
             }
           ]
@@ -935,7 +935,7 @@
             },
             {
               "id": "e3-b4-t2",
-              "texto": "Sonidos de las letras; leer palabras sencillas solo si ella lo pide.",
+              "texto": "Sonidos de las letras; leer palabras sencillas solo si lo pide.",
               "confianza": null
             },
             {
@@ -974,7 +974,7 @@
       },
       "notas": [
         {
-          "texto": "La trampa de esta etapa es que el español quede solo hablado. Si no aprende a leer y escribir en español, a los 12 lo habrá perdido para todo lo serio.",
+          "texto": "La trampa de esta etapa es que leer se vuelva tarea. Sigue leyendo en voz alta aunque ya lea sin ayuda: los libros por encima de su nivel siguen siendo de donde salen más palabras nuevas.",
           "confianza": "Probable"
         }
       ],
@@ -987,7 +987,7 @@
           "tareas": [
             {
               "id": "e4-b1-t1",
-              "texto": "Leer palabras sencillas en inglés y en español cuando ella esté lista.",
+              "texto": "Leer palabras sencillas cuando llegue el momento, sin presión.",
               "confianza": null
             },
             {
@@ -1030,12 +1030,12 @@
             },
             {
               "id": "e4-b2-t2",
-              "texto": "Diario de 3 líneas, alternando español e inglés.",
+              "texto": "Diario de 3 líneas: algo que pasó, cómo se sintió, una pregunta.",
               "confianza": null
             },
             {
               "id": "e4-b2-t3",
-              "texto": "Lectura y escritura en español 3 veces por semana (cuentos, cartas a familiares).",
+              "texto": "Escribir de verdad 3 veces por semana: una carta a un familiar, una lista, un cuento.",
               "confianza": null
             },
             {
@@ -1083,17 +1083,17 @@
             },
             {
               "id": "e4-b3-t4",
-              "texto": "Cocinar un desayuno sencillo sola, con supervisión.",
+              "texto": "Cocinar un desayuno sencillo sin ayuda, con supervisión.",
               "confianza": null
             },
             {
               "id": "e4-b3-t5",
-              "texto": "Primer proyecto de servicio: donar juguetes que eligió ella, ayudar a un vecino mayor.",
+              "texto": "Primer proyecto de servicio: donar juguetes que haya elegido, ayudar a un vecino mayor.",
               "confianza": null
             },
             {
               "id": "e4-b3-t6",
-              "texto": "Libertad progresiva: ir sola a casa de una amiga cercana, comprar algo en una tienda mientras esperas fuera.",
+              "texto": "Libertad progresiva: ir sin ti a casa de una amistad que viva cerca, comprar algo en una tienda mientras esperas fuera.",
               "confianza": "Probable"
             }
           ]
@@ -1111,7 +1111,7 @@
             },
             {
               "id": "e4-b4-t2",
-              "texto": "Libros por capítulos y biografías de mujeres que construyeron algo.",
+              "texto": "Libros por capítulos y biografías de personas que construyeron algo.",
               "confianza": null
             },
             {
@@ -1131,7 +1131,7 @@
             },
             {
               "id": "e4-b4-t6",
-              "texto": "Primera conversación sobre la pubertad: en las niñas puede empezar desde los 8 años, así que llegar antes que el cuerpo.",
+              "texto": "Primera conversación sobre la pubertad: puede empezar desde los 8 años en las niñas y los 9 en los niños, así que llegar antes que el cuerpo.",
               "confianza": "Seguro"
             }
           ]
@@ -1150,7 +1150,7 @@
       },
       "notas": [
         {
-          "texto": "El teléfono es la decisión más difícil de esta etapa. Jonathan Haidt propone teléfono básico sin internet hasta los ~14 y nada de redes sociales antes de los 16; su tesis es influyente pero discutida entre investigadores. La AAP (2026) no fija una edad segura y pide decidir según la madurez de cada niña.",
+          "texto": "El teléfono es la decisión más difícil de esta etapa. Jonathan Haidt propone teléfono básico sin internet hasta los ~14 y nada de redes sociales antes de los 16; su tesis es influyente pero discutida entre investigadores. La AAP (2026) no fija una edad segura y pide decidir según la madurez de cada niño o niña.",
           "confianza": "Probable"
         }
       ],
@@ -1163,7 +1163,7 @@
           "tareas": [
             {
               "id": "e5-b1-t1",
-              "texto": "Conversación continua sobre pubertad, cuerpo y menstruación; un libro para niñas que lea a solas y luego comenten.",
+              "texto": "Conversación continua sobre la pubertad, el cuerpo y sus cambios (menstruación, voz, vello); un libro para su edad que lea a solas y luego comenten.",
               "confianza": null
             },
             {
@@ -1178,7 +1178,7 @@
             },
             {
               "id": "e5-b1-t4",
-              "texto": "Proyecto anual que elige ella (feria de ciencias, maqueta, un corto en video).",
+              "texto": "Proyecto anual que elija (feria de ciencias, maqueta, un corto en video).",
               "confianza": null
             },
             {
@@ -1196,12 +1196,12 @@
           "tareas": [
             {
               "id": "e5-b2-t1",
-              "texto": "Cuenta de ahorro a su nombre; ella anota depósitos y ve crecer el saldo.",
+              "texto": "Cuenta de ahorro a su nombre; anota los depósitos y ve crecer el saldo.",
               "confianza": null
             },
             {
               "id": "e5-b2-t2",
-              "texto": "Presupuesto de su propio cumpleaños con un tope fijo: ella decide en qué gastarlo.",
+              "texto": "Presupuesto de su propio cumpleaños con un tope fijo: decide en qué gastarlo.",
               "confianza": null
             },
             {
@@ -1267,7 +1267,7 @@
             },
             {
               "id": "e5-b4-t2",
-              "texto": "Proyecto con impacto: voluntariado sostenido 3+ meses o una recaudación que ella organiza.",
+              "texto": "Proyecto con impacto: voluntariado sostenido 3+ meses o una recaudación que organice.",
               "confianza": null
             },
             {
@@ -1277,7 +1277,7 @@
             },
             {
               "id": "e5-b4-t4",
-              "texto": "Una mentora fuera de la familia (entrenadora, profesora, profesional que admire).",
+              "texto": "Una persona mentora fuera de la familia (entrenador, profesora, profesional que admire).",
               "confianza": null
             },
             {
@@ -1296,7 +1296,7 @@
       "desde_meses": 156,
       "hasta_meses": 228,
       "foco": {
-        "texto": "que ella dirija su vida con tu respaldo. Tu papel pasa de jefe a asesor: cada año le das más decisiones y más consecuencias reales.",
+        "texto": "que dirija su vida con tu respaldo. Tu papel pasa de jefe a asesor: cada año le das más decisiones y más consecuencias reales.",
         "confianza": "Probable"
       },
       "notas": [
@@ -1314,7 +1314,7 @@
           "tareas": [
             {
               "id": "e6-b1-t1",
-              "texto": "Álgebra cuando esté lista; ensayo argumentativo de 5 párrafos.",
+              "texto": "Álgebra cuando llegue el momento; ensayo argumentativo de 5 párrafos.",
               "confianza": null
             },
             {
@@ -1342,7 +1342,7 @@
           "tareas": [
             {
               "id": "e6-b2-t1",
-              "texto": "Smartphone con reglas escritas que ella ayudó a redactar.",
+              "texto": "Smartphone con reglas escritas que ayudó a redactar.",
               "confianza": null
             },
             {
@@ -1380,7 +1380,7 @@
             },
             {
               "id": "e6-b3-t3",
-              "texto": "Español académico (curso avanzado o examen oficial) o un tercer idioma.",
+              "texto": "Un segundo idioma en serio (curso avanzado o examen oficial); si en casa se habla otro, ese primero.",
               "confianza": null
             },
             {
@@ -1426,17 +1426,17 @@
           "tareas": [
             {
               "id": "e6-b5-t1",
-              "texto": "Decidir el rumbo con ella al mando: universidad, carrera técnica o emprendimiento; visitar opciones.",
+              "texto": "Decidir el rumbo con tu hijo o hija al mando: universidad, carrera técnica o emprendimiento; visitar opciones.",
               "confianza": null
             },
             {
               "id": "e6-b5-t2",
-              "texto": "Ensayo personal y solicitudes, escritos por ella.",
+              "texto": "Ensayo personal y solicitudes, que escribe por su cuenta.",
               "confianza": null
             },
             {
               "id": "e6-b5-t3",
-              "texto": "Una semana viviendo \"como adulta\" en casa: presupuesto, compras, comidas, sus propias citas.",
+              "texto": "Una semana de \"vida adulta\" en casa: presupuesto, compras, comidas, sus propias citas.",
               "confianza": null
             }
           ]
@@ -1469,7 +1469,7 @@
   ],
   "errores_a_evitar": [
     {
-      "error": "Elogiar la inteligencia (\"¡qué lista eres!\")",
+      "error": "Elogiar la inteligencia (\"¡qué inteligente eres!\")",
       "por_que": "En 6 estudios con niños de 5.º grado, el elogio a la inteligencia bajó la motivación tras un fracaso más que el elogio al esfuerzo",
       "en_su_lugar": "Elogiar estrategia y esfuerzo concretos: \"probaste otra forma y funcionó\"",
       "confianza": "Seguro"
@@ -1499,15 +1499,15 @@
       "confianza": "Suposición"
     },
     {
-      "error": "Rescatarla de cada frustración",
+      "error": "Rescatar a tu peque de cada frustración",
       "por_que": "Le quita la práctica de tolerar el malestar, base de la valentía",
       "en_su_lugar": "Esperar 10 segundos antes de ayudar; preguntar \"¿qué podrías probar?\"",
       "confianza": "Probable"
     },
     {
-      "error": "Compararla con otros niños",
+      "error": "Comparar a tu peque con otros niños",
       "por_que": "Enseña que su valor depende de ganar",
-      "en_su_lugar": "Compararla solo con ella misma hace 6 meses",
+      "en_su_lugar": "Comparar solo con su propio progreso de hace 6 meses",
       "confianza": "Probable"
     },
     {
@@ -1517,8 +1517,8 @@
       "confianza": "Probable"
     },
     {
-      "error": "Hablar mal de su madre o padre delante de ella",
-      "por_que": "La obliga a elegir lealtades y daña su seguridad",
+      "error": "Hablar mal de su madre o padre delante de tu peque",
+      "por_que": "Le obliga a elegir lealtades y daña su seguridad",
       "en_su_lugar": "Desacuerdos entre adultos, a solas",
       "confianza": "Probable"
     },
@@ -1539,7 +1539,7 @@
     {
       "area": "Sueño",
       "pregunta": "¿Duerme las horas de su edad casi todos los días?",
-      "alerta": "Ronca, se despierta mucho, vive cansada",
+      "alerta": "Ronca, se despierta mucho, vive con cansancio",
       "accion": "Revisar rutina; pediatra si sigue"
     },
     {
@@ -1550,9 +1550,9 @@
     },
     {
       "area": "Lenguaje",
-      "pregunta": "¿Habla más, en español, que hace 3 meses?",
-      "alerta": "Estancada o solo responde en inglés",
-      "accion": "Más lectura y conversación en español"
+      "pregunta": "¿Habla más que hace 3 meses?",
+      "alerta": "Sin avances o pierde palabras",
+      "accion": "Más lectura y conversación de ida y vuelta; si no cambia, consultar al pediatra"
     },
     {
       "area": "Autocontrol",
@@ -1562,7 +1562,7 @@
     },
     {
       "area": "Curiosidad",
-      "pregunta": "¿Pregunta, inventa juegos, insiste en hacerlo sola?",
+      "pregunta": "¿Pregunta, inventa juegos, insiste en hacerlo sin ayuda?",
       "alerta": "Pide pantalla para todo",
       "accion": "Reducir pantallas; más tiempo al aire libre"
     },
@@ -1576,7 +1576,7 @@
       "area": "Tú",
       "pregunta": "¿Cumpliste el núcleo diario el 80 % de los días? ¿Gritaste más de lo que querías?",
       "alerta": "Agotamiento, irritabilidad",
-      "accion": "Pedir apoyo, recortar compromisos propios: tu desgaste también la cría"
+      "accion": "Pedir apoyo, recortar compromisos propios: tu desgaste también pesa en tu peque"
     }
   ],
   "fuentes": [
@@ -1679,6 +1679,16 @@
       "tema": "Teléfono y redes",
       "titulo": "Haidt, las cuatro normas",
       "url": "https://www.anxiousgeneration.com/pdfs/four-norms.pdf"
+    },
+    {
+      "tema": "Conversación",
+      "titulo": "Gilkerson et al., Pediatrics (2018): turnos de conversación a los 18–24 meses y lenguaje diez años después",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6192025"
+    },
+    {
+      "tema": "Conversación",
+      "titulo": "Romeo et al., Psychological Science (2018): turnos de conversación y actividad cerebral del lenguaje",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5945324"
     }
   ]
 }

@@ -8,6 +8,7 @@ import com.ancylostoma.raiz.data.PhraseRepository
 import com.ancylostoma.raiz.data.ProgressRepository
 import com.ancylostoma.raiz.data.ReviewRepository
 import com.ancylostoma.raiz.data.ScreenPhraseRepository
+import com.ancylostoma.raiz.data.TalkRepository
 import com.ancylostoma.raiz.data.assets.ContentRepository
 import com.ancylostoma.raiz.data.backup.BackupRepository
 import com.ancylostoma.raiz.data.db.RaizDatabase
@@ -16,6 +17,7 @@ import com.ancylostoma.raiz.data.prefs.ScreenPrefsRepository
 import com.ancylostoma.raiz.data.prefs.UserPrefsRepository
 import com.ancylostoma.raiz.domain.PhrasePicker
 import com.ancylostoma.raiz.domain.StageResolver
+import com.ancylostoma.raiz.talk.Microphone
 import com.ancylostoma.raiz.wallpaper.LiveWallpaperModel
 import com.ancylostoma.raiz.wallpaper.WallpaperController
 import com.ancylostoma.raiz.work.DailyPhraseNotifier
@@ -58,6 +60,9 @@ class AppContainer(context: Context) {
   val phrases: PhraseRepository by lazy {
     PhraseRepository(content, database.phraseDao(), prefs, screenPrefs, PhrasePicker(), clock)
   }
+
+  val talk: TalkRepository by lazy { TalkRepository(database.talkDao(), clock) }
+  val microphone = Microphone(appContext)
 
   val screenPhrases: ScreenPhraseRepository by lazy { ScreenPhraseRepository(phrases, screenPrefs) }
   val wallpaper: WallpaperController by lazy { WallpaperController(appContext, screenPhrases, screenPrefs) }

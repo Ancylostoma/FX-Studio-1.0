@@ -98,6 +98,18 @@ interface ReviewDao {
   suspend fun insert(review: Review): Long
 }
 
+/** One day of "Ida y vuelta": every session of that day added up. */
+data class TalkDay(val date: LocalDate, val turns: Int, val seconds: Int)
+
+@Dao
+interface TalkDao {
+  @Insert
+  suspend fun insert(session: TalkSession): Long
+
+  @Query("SELECT date, SUM(turns) AS turns, SUM(seconds) AS seconds FROM talk_session WHERE date BETWEEN :from AND :to GROUP BY date ORDER BY date")
+  fun observeDays(from: LocalDate, to: LocalDate): Flow<List<TalkDay>>
+}
+
 /** Every table the person's data lives in, for the copy file (SPEC 6.10). */
 data class BackupTables(
   val tasks: List<TaskState>,
@@ -106,6 +118,7 @@ data class BackupTables(
   val chores: List<WeeklyChore>,
   val favorites: List<FavoritePhrase>,
   val customPhrases: List<CustomPhrase>,
+  val talks: List<TalkSession> = emptyList(),
 )
 
 /** Export, import and "Borrar todos mis datos": all tables at once, in one transaction. */
@@ -117,6 +130,7 @@ abstract class BackupDao {
   @Query("SELECT * FROM weekly_chore ORDER BY weekStart") abstract suspend fun chores(): List<WeeklyChore>
   @Query("SELECT * FROM favorite_phrase ORDER BY phraseId") abstract suspend fun favorites(): List<FavoritePhrase>
   @Query("SELECT * FROM custom_phrase ORDER BY id") abstract suspend fun customPhrases(): List<CustomPhrase>
+  @Query("SELECT * FROM talk_session ORDER BY id") abstract suspend fun talks(): List<TalkSession>
 
   @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun insertTasks(rows: List<TaskState>)
   @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun insertHabits(rows: List<HabitLog>)
@@ -124,6 +138,7 @@ abstract class BackupDao {
   @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun insertChores(rows: List<WeeklyChore>)
   @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun insertFavorites(rows: List<FavoritePhrase>)
   @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun insertCustomPhrases(rows: List<CustomPhrase>)
+  @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun insertTalks(rows: List<TalkSession>)
 
   @Query("DELETE FROM task_state") abstract suspend fun clearTasks()
   @Query("DELETE FROM habit_log") abstract suspend fun clearHabits()
@@ -132,10 +147,11 @@ abstract class BackupDao {
   @Query("DELETE FROM favorite_phrase") abstract suspend fun clearFavorites()
   @Query("DELETE FROM custom_phrase") abstract suspend fun clearCustomPhrases()
   @Query("DELETE FROM shown_phrase") abstract suspend fun clearShown()
+  @Query("DELETE FROM talk_session") abstract suspend fun clearTalks()
 
   @Transaction
   open suspend fun read(): BackupTables =
-    BackupTables(tasks(), habits(), reviews(), chores(), favorites(), customPhrases())
+    BackupTables(tasks(), habits(), reviews(), chores(), favorites(), customPhrases(), talks())
 
   @Transaction
   open suspend fun clearAll() {
@@ -146,6 +162,7 @@ abstract class BackupDao {
     clearFavorites()
     clearCustomPhrases()
     clearShown()
+    clearTalks()
   }
 
   /** All or nothing: if any insert fails, the data that was there stays. */
@@ -158,5 +175,6 @@ abstract class BackupDao {
     insertChores(tables.chores)
     insertFavorites(tables.favorites)
     insertCustomPhrases(tables.customPhrases)
+    insertTalks(tables.talks)
   }
 }

@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "notas": "Versión 2: frases para crecer como persona, esposo, padre y hombre, a pedido del dueño de la app. Se conservan sin cambios de texto (y con el mismo id) las frases de la versión 1 que encajan; las demás se retiraron. Las nuevas (f111 en adelante) son originales, escritas para esta app; no son citas de terceros. Tono: directo y corto, sin culpa, sin positividad forzada y sin sermones. 'voz: masculina' marca frases escritas para un padre y esposo; las demás son neutras de género. 'momento' sirve para rotar según la hora. Ninguna frase lleva 'seguridad'.",
+  "notas": "Versión 2: frases para crecer como persona, pareja, padre o madre. Las nuevas (f111 en adelante) son originales, escritas para esta app; no son citas de terceros. Tono: directo y corto, sin culpa, sin positividad forzada y sin sermones. 'voz: masculina' marca frases escritas para un padre; las demás son neutras de género. 'momento' sirve para rotar según la hora. Ninguna frase lleva 'seguridad'. Edición para cualquier familia: no se da por hecho si es niña o niño, y la pareja es \"tu pareja\".",
   "categorias": [
     {
       "id": "persona",
@@ -16,7 +16,7 @@
     },
     {
       "id": "esposo",
-      "nombre": "Esposo y compañero"
+      "nombre": "Pareja"
     },
     {
       "id": "fuerza",
@@ -198,7 +198,7 @@
       "id": "f127",
       "categoria": "hombre",
       "momento": "manana",
-      "texto": "Lo que haces hoy es lo que tu hija va a esperar de un hombre.",
+      "texto": "Lo que haces hoy es lo que tus hijos van a esperar de un hombre.",
       "voz": "masculina"
     },
     {
@@ -258,13 +258,13 @@
       "id": "f128",
       "categoria": "padre",
       "momento": "cualquiera",
-      "texto": "Tu hija aprenderá cómo merece ser tratada mirando cómo la tratas tú."
+      "texto": "Tus hijos aprenden cómo merecen ser tratados mirando cómo los tratas tú."
     },
     {
       "id": "f129",
       "categoria": "padre",
       "momento": "cualquiera",
-      "texto": "Cada vez que cumples lo que le prometes, tu hija aprende a confiar."
+      "texto": "Cada promesa que cumples enseña a tus hijos a confiar."
     },
     {
       "id": "f130",
@@ -276,20 +276,20 @@
       "id": "f131",
       "categoria": "padre",
       "momento": "cualquiera",
-      "texto": "Tu hija no necesita un padre perfecto. Necesita uno que esté.",
+      "texto": "Tus hijos no necesitan un padre perfecto. Necesitan uno que esté.",
       "voz": "masculina"
     },
     {
       "id": "f132",
       "categoria": "padre",
       "momento": "tarde",
-      "texto": "Mírala a los ojos cuando te hable. Está aprendiendo que lo que dice importa."
+      "texto": "Mira a tus hijos a los ojos cuando te hablen. Están aprendiendo que lo que dicen importa."
     },
     {
       "id": "f133",
       "categoria": "padre",
       "momento": "cualquiera",
-      "texto": "La paciencia que tienes con ella hoy será la voz que escuche dentro de sí mañana."
+      "texto": "La paciencia que tienes hoy con tus hijos será la voz que escuchen dentro de sí mañana."
     },
     {
       "id": "f19",
@@ -313,21 +313,21 @@
       "id": "f89",
       "categoria": "esposo",
       "momento": "cualquiera",
-      "texto": "Ella también puede estar al límite. Pregúntale cómo está de verdad y escucha sin arreglar.",
+      "texto": "Tu pareja también puede estar al límite. Pregúntale cómo está de verdad y escucha sin arreglar.",
       "voz": "masculina"
     },
     {
       "id": "f90",
       "categoria": "esposo",
       "momento": "cualquiera",
-      "texto": "Un esposo fuerte no gana la discusión. Gana la relación.",
+      "texto": "Un hombre fuerte no gana la discusión con su pareja. Gana la relación.",
       "voz": "masculina"
     },
     {
       "id": "f93",
       "categoria": "esposo",
       "momento": "cualquiera",
-      "texto": "No necesitas tener la respuesta. Necesitas estar de su lado.",
+      "texto": "No necesitas tener la respuesta. Necesitas estar del lado de tu pareja.",
       "voz": "masculina"
     },
     {
@@ -341,7 +341,7 @@
       "id": "f95",
       "categoria": "esposo",
       "momento": "noche",
-      "texto": "Cuando los dos están agotados, el enemigo es el cansancio, no ella.",
+      "texto": "Cuando los dos están agotados, el enemigo es el cansancio, no tu pareja.",
       "voz": "masculina"
     },
     {
@@ -355,14 +355,14 @@
       "id": "f134",
       "categoria": "esposo",
       "momento": "manana",
-      "texto": "Dile hoy algo que admiras de ella. En voz alta.",
+      "texto": "Dile hoy a tu pareja algo que admiras. En voz alta.",
       "voz": "masculina"
     },
     {
       "id": "f135",
       "categoria": "esposo",
       "momento": "cualquiera",
-      "texto": "Un buen esposo no espera a que le pidan ayuda. Ve lo que falta y lo hace.",
+      "texto": "Un buen compañero no espera a que le pidan ayuda. Ve lo que falta y lo hace.",
       "voz": "masculina"
     },
     {
@@ -375,7 +375,7 @@
       "id": "f137",
       "categoria": "esposo",
       "momento": "cualquiera",
-      "texto": "Tu hija aprende cómo es el amor mirando cómo tratas a su mamá.",
+      "texto": "Tus hijos aprenden cómo es el amor mirando cómo tratas a tu pareja.",
       "voz": "masculina"
     },
     {
@@ -587,7 +587,7 @@
       "id": "f99",
       "categoria": "calma",
       "momento": "cualquiera",
-      "texto": "El enojo nunca se descarga en los niños ni en ella. Se descarga caminando, entrenando o hablando.",
+      "texto": "El enojo nunca se descarga en los niños ni en tu pareja. Se descarga caminando, entrenando o hablando.",
       "voz": "masculina"
     },
     {
@@ -607,7 +607,7 @@
       "id": "f149",
       "categoria": "calma",
       "momento": "tarde",
-      "texto": "Baja la voz cuando la situación sube. Ella aprende a calmarse mirándote."
+      "texto": "Baja la voz cuando la situación sube. Tus hijos aprenden a calmarse mirándote."
     },
     {
       "id": "f30",
@@ -647,7 +647,7 @@
       "id": "f150",
       "categoria": "proposito",
       "momento": "tarde",
-      "texto": "Trabajas por ellas. Que el trabajo no te quite el tiempo con ellas."
+      "texto": "Trabajas por tu familia. Que el trabajo no te quite el tiempo en casa."
     },
     {
       "id": "f151",
@@ -666,7 +666,7 @@
       "id": "f153",
       "categoria": "proposito",
       "momento": "tarde",
-      "texto": "El dinero se recupera. Las tardes con tu hija, no."
+      "texto": "El dinero se recupera. Las tardes con tus hijos, no."
     },
     {
       "id": "f154",
@@ -684,7 +684,7 @@
       "id": "f156",
       "categoria": "gratitud",
       "momento": "cualquiera",
-      "texto": "Agradece en voz alta: a tu pareja, a un compañero, a tu hija."
+      "texto": "Agradece en voz alta: a tu pareja, a un compañero, a tus hijos."
     },
     {
       "id": "f157",

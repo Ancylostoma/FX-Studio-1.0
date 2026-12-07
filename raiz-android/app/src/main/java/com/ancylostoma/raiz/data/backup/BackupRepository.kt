@@ -13,6 +13,7 @@ import com.ancylostoma.raiz.data.db.CustomPhrase
 import com.ancylostoma.raiz.data.db.FavoritePhrase
 import com.ancylostoma.raiz.data.db.HabitLog
 import com.ancylostoma.raiz.data.db.Review
+import com.ancylostoma.raiz.data.db.TalkSession
 import com.ancylostoma.raiz.data.db.TaskState
 import com.ancylostoma.raiz.data.db.WeeklyChore
 import com.ancylostoma.raiz.data.prefs.UserPrefsRepository
@@ -94,6 +95,7 @@ class BackupRepository(
       chores = t.chores.map { ChoreRow(it.weekStart.toString(), it.text, it.done) },
       favorites = t.favorites.map { it.phraseId },
       customPhrases = t.customPhrases.map { CustomRow(it.id, it.text, it.category) },
+      talks = t.talks.map { TalkRow(it.id, it.date.toString(), it.startedAt, it.seconds, it.turns) },
     )
     return json.encodeToString(BackupFile.serializer(), file)
   }
@@ -177,6 +179,10 @@ class BackupRepository(
         require(it.category.isNotBlank() && it.category.length <= MAX_ID)
         CustomPhrase(it.id, it.text, it.category)
       },
+      talks = file.talks.map {
+        require(it.id > 0 && it.seconds in 0..MAX_TALK_SECONDS && it.turns in 0..MAX_TALK_TURNS)
+        TalkSession(it.id, LocalDate.parse(it.date), it.startedAt, it.seconds, it.turns)
+      },
     )
 
     val summary = BackupSummary(
@@ -197,6 +203,9 @@ class BackupRepository(
     const val MAX_BYTES = 5 * 1024 * 1024
     const val MIME = "application/json"
     private const val MAX_ID = 200
+    /** A session stops by itself long before this; a larger value is a damaged copy. */
+    private const val MAX_TALK_SECONDS = 24 * 60 * 60
+    private const val MAX_TALK_TURNS = 100_000
     private val APP_FIELD = Regex("\"app\"\\s*:\\s*\"$APP\"")
 
     private val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")

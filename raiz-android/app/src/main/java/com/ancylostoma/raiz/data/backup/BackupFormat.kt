@@ -38,6 +38,18 @@ data class BackupFile(
   @SerialName("encargos") val chores: List<ChoreRow> = emptyList(),
   @SerialName("favoritas") val favorites: List<String> = emptyList(),
   @SerialName("mis_frases") val customPhrases: List<CustomRow> = emptyList(),
+  // Added after format 1 shipped; optional, so older copies still read and older apps skip it.
+  @SerialName("conversaciones") val talks: List<TalkRow> = emptyList(),
+)
+
+/** An "Ida y vuelta" session: when, how long and how many turns. There is never any sound. */
+@Serializable
+data class TalkRow(
+  @SerialName("id") val id: Long,
+  @SerialName("fecha") val date: String,
+  @SerialName("inicio") val startedAt: Long,
+  @SerialName("segundos") val seconds: Int,
+  @SerialName("turnos") val turns: Int,
 )
 
 @Serializable

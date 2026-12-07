@@ -284,7 +284,6 @@
     <string name="today_week_hard">Tough week. Tomorrow, just reading and special play: that is enough.</string>
 
     <!-- Phase 3: husband part (SPEC 6.9, reduced) -->
-    <string name="couple_title_she">For your partner</string>
     <string name="couple_title_partner">For your partner</string>
     <string name="couple_ask">Ask today: how are you, really?</string>
     <string name="couple_ask_body">Listen without fixing. You don\'t need to have the answer.</string>
@@ -350,4 +349,43 @@
     <string name="data_problem_damaged">The copy is damaged or incomplete. Nothing was changed.</string>
     <string name="data_problem_too_big">That file is too big to be a Raíz copy.</string>
     <string name="data_problem_unreadable">Could not open the file.</string>
+
+    <!-- Back and forth: conversational turns -->
+    <string name="today_talk">Back and forth</string>
+    <string name="today_talk_body">Talk with your little one and count how often you answer each other.</string>
+    <string name="talk_title">Back and forth</string>
+    <string name="talk_intro_named">Talk with %1$s as usual. The app counts the turns: you say something, %1$s answers, you reply. Studies link these exchanges to stronger language, more than the number of words a child hears.</string>
+    <string name="talk_intro">Talk with your little one as usual. The app counts the turns: you say something, they answer, you reply. Studies link these exchanges to stronger language, more than the number of words a child hears.</string>
+    <string name="talk_privacy">It only listens while this screen is open. It doesn\'t record or keep any sound, it only counts. And the app has no internet access.</string>
+    <string name="talk_start">Start listening</string>
+    <string name="talk_again">Again</string>
+    <string name="talk_stop">Finish</string>
+    <plurals name="talk_turns">
+        <item quantity="one">turn</item>
+        <item quantity="other">turns</item>
+    </plurals>
+    <plurals name="talk_minutes">
+        <item quantity="one">in %d minute</item>
+        <item quantity="other">in %d minutes</item>
+    </plurals>
+    <string name="talk_under_a_minute">in under a minute</string>
+    <string name="talk_you">You</string>
+    <string name="talk_child">Your child</string>
+    <string name="talk_hint">Ask something and wait. Give them a few seconds to answer.</string>
+    <string name="talk_limit">It stops by itself after 15 minutes or when you leave this screen.</string>
+    <string name="talk_elapsed_cd">Time: %1$s</string>
+    <string name="talk_not_saved">It was too short to keep.</string>
+    <string name="talk_microphone_failed">The microphone couldn\'t be used. Another app may be using it.</string>
+    <string name="talk_denied">Without microphone access it can\'t count. You can allow it in your phone\'s settings.</string>
+    <string name="talk_open_settings">Open settings</string>
+    <string name="talk_week">Last 7 days</string>
+    <plurals name="talk_week_total">
+        <item quantity="one">%d turn in total</item>
+        <item quantity="other">%d turns in total</item>
+    </plurals>
+    <plurals name="talk_day_cd">
+        <item quantity="one">%1$s: %2$d turn</item>
+        <item quantity="other">%1$s: %2$d turns</item>
+    </plurals>
+    <string name="talk_estimate">It\'s an estimate, not an exact measure: the TV, other children or a high-pitched adult voice can confuse it. Use it to see whether today had more or less conversation than other days.</string>
 </resources>

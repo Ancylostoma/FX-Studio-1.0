@@ -1,5 +1,6 @@
 package com.ancylostoma.raiz.ui
 
+import android.Manifest
 import android.app.Activity
 import android.app.WallpaperManager
 import android.content.pm.PackageManager
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.isNotSelected
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -30,6 +32,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import com.ancylostoma.raiz.MainActivity
+import com.ancylostoma.raiz.talk.TurnCounter
+import com.ancylostoma.raiz.talk.TurnCounterTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -45,6 +49,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowAudioRecord
 import org.robolectric.shadows.ShadowToast
 import java.io.File
 import java.time.LocalDate
@@ -157,7 +162,7 @@ class AppFlowTest {
     scrollTo("Tu teléfono guardado").assertExists() // habit 10
     scrollTo("Fijar hora de dormir y la rutina de 5 pasos").assertExists() // e1-b1-t1
     scrollTo("Armar una biblioteca de 15–20 libros").assertExists() // e1-b1-t2
-    scrollTo("Decidir la política de idiomas").assertExists() // e1-b1-t3
+    scrollTo("Sacar el carné de la biblioteca").assertExists() // e1-b1-t3
     compose.onAllNodesWithText("Empezar los 10 min diarios").fetchSemanticsNodes().let { assertEquals("only 3 tasks", 0, it.size) }
     // Titles only: the how-to of a task opens from its info button.
     assertEquals(0, compose.onAllNodesWithText("Baño, dientes, cuento", substring = true).fetchSemanticsNodes().size)
@@ -215,6 +220,63 @@ class AppFlowTest {
     scrollTo("10 min de juego especial").performClick()
     waitForText("Tu peque dirige. Tú imitas y describes. Teléfono abajo.")
     shot("12_special_play")
+  }
+
+  /** "Ida y vuelta": the card on Today, the privacy promise, a session in real time and its week. */
+  @Test fun idaYVueltaCountsAConversation() {
+    val app = ApplicationProvider.getApplicationContext<RaizApplication>()
+    shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_MICROPHONE, true)
+    shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+    // Dad and toddler taking turns, then quiet; delivered at twice real time, as a microphone would.
+    val sound = TurnCounterTest.Recording()
+      .pause(0.3).voice(120.0, 1.0).pause(0.6).voice(400.0, 0.5)
+      .pause(0.6).voice(125.0, 0.9).pause(0.5).voice(390.0, 0.5).pause(0.4)
+      .shorts()
+    var position = 0
+    ShadowAudioRecord.setSource(object : ShadowAudioRecord.AudioRecordSource {
+      override fun readInShortArray(audioData: ShortArray, offsetInShorts: Int, sizeInShorts: Int, isBlocking: Boolean): Int {
+        Thread.sleep(sizeInShorts * 500L / TurnCounter.SAMPLE_RATE)
+        val n = minOf(sizeInShorts, sound.size - position)
+        if (n <= 0) {
+          audioData.fill(0, offsetInShorts, offsetInShorts + sizeInShorts)
+          return sizeInShorts
+        }
+        sound.copyInto(audioData, offsetInShorts, position, position + n)
+        position += n
+        return n
+      }
+    })
+    try {
+      waitForText("Elegir fecha de nacimiento")
+      pickBirthDate(LocalDate.now().minusMonths(20))
+      compose.onNode(hasSetTextAction() and hasText("Nombre (opcional)")).performScrollTo().performTextInput("Sofía")
+      compose.onNodeWithText("Siguiente").performScrollTo().performClick()
+      waitForText("Antes de empezar")
+      compose.onNodeWithText("Empezar").performScrollTo().performClick()
+
+      waitForText("FRASE DEL DÍA") // Today is loaded
+      scrollTo("cuántas veces se responden")
+      shot("39_today_talk_card")
+      compose.onNodeWithText("Ida y vuelta").performClick()
+      waitForText("No graba ni guarda el sonido")
+      waitForText("Habla con Sofía como siempre")
+      shot("40_talk_intro")
+
+      compose.onNodeWithText("Empezar a escuchar").performClick()
+      waitAfterWork("three turns") {
+        compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("3 idas y vueltas")))
+          .fetchSemanticsNodes().isNotEmpty()
+      }
+      compose.onNodeWithText("Pregunta algo y espera", substring = true).assertExists()
+      shot("41_talk_listening")
+
+      compose.onNodeWithText("Terminar").performClick()
+      waitForTextAfterWork("Otra vez")
+      waitForTextAfterWork("3 idas y vueltas en total")
+      shot("42_talk_result")
+    } finally {
+      ShadowAudioRecord.clearSource()
+    }
   }
 
   /** Phase 2: own phrases, actions on a phrase, the screens settings and the wallpaper. */

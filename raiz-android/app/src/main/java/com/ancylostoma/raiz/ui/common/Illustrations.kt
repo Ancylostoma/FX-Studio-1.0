@@ -228,3 +228,24 @@ fun BlocksArt(modifier: Modifier = Modifier, size: Dp = 56.dp) = Art(size, modif
   block(52f, 56f, 36f, Ink.ochre, Ink.paper)
   rotate(-8f, pivot = g.o(50f, 36f)) { block(32f, 18f, 36f, Ink.blue, Ink.paper) }
 }
+
+/** "Ida y vuelta": a big speech bubble and a small one answering it. */
+@Composable
+fun TalkArt(modifier: Modifier = Modifier, size: Dp = 56.dp) = Art(size, modifier) { g ->
+  fun bubble(x: Float, y: Float, w: Float, h: Float, color: Color, tailLeft: Boolean) {
+    drawRoundRect(color, g.o(x, y), g.s(w, h), CornerRadius(g.r(h * 0.42f)))
+    val tail = Path().apply {
+      val base = y + h - 1f
+      if (tailLeft) {
+        moveTo(g.r(x + w * 0.16f), g.r(base)); lineTo(g.r(x + w * 0.06f), g.r(base + 11f)); lineTo(g.r(x + w * 0.40f), g.r(base))
+      } else {
+        moveTo(g.r(x + w * 0.84f), g.r(base)); lineTo(g.r(x + w * 0.94f), g.r(base + 11f)); lineTo(g.r(x + w * 0.60f), g.r(base))
+      }
+      close()
+    }
+    drawPath(tail, color)
+    for (i in -1..1) drawCircle(Ink.paper, g.r(h * 0.09f), g.o(x + w / 2 + i * w * 0.2f, y + h / 2))
+  }
+  bubble(6f, 10f, 60f, 36f, Ink.green, tailLeft = true)
+  bubble(44f, 52f, 48f, 28f, Ink.ochre, tailLeft = false)
+}

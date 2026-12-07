@@ -26,10 +26,15 @@ class Converters {
     FavoritePhrase::class,
     CustomPhrase::class,
     ShownPhrase::class,
+    TalkSession::class,
   ],
-  version = 2,
+  version = 3,
   exportSchema = true,
-  autoMigrations = [AutoMigration(from = 1, to = 2, spec = RaizDatabase.DropWeeklyCheck::class)],
+  autoMigrations = [
+    AutoMigration(from = 1, to = 2, spec = RaizDatabase.DropWeeklyCheck::class),
+    // Version 3: "Ida y vuelta" sessions, a new table.
+    AutoMigration(from = 2, to = 3),
+  ],
 )
 @TypeConverters(Converters::class)
 abstract class RaizDatabase : RoomDatabase() {
@@ -39,6 +44,7 @@ abstract class RaizDatabase : RoomDatabase() {
   abstract fun choreDao(): ChoreDao
   abstract fun reviewDao(): ReviewDao
   abstract fun backupDao(): BackupDao
+  abstract fun talkDao(): TalkDao
 
   /** Version 2: the Sunday check was removed, together with its answers. */
   @DeleteTable(tableName = "weekly_check")

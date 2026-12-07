@@ -1163,7 +1163,7 @@
           "tareas": [
             {
               "id": "e5-b1-t1",
-              "texto": "Ongoing conversation about puberty and the body; a book for their age that they read alone and then you talk about.",
+              "texto": "Ongoing conversation about puberty, the body and its changes (periods, voice, body hair); a book for their age that they read alone and then you talk about.",
               "confianza": null
             },
             {
@@ -1380,7 +1380,7 @@
             },
             {
               "id": "e6-b3-t3",
-              "texto": "A second language at a serious level (advanced course or official exam).",
+              "texto": "A second language at a serious level (advanced course or official exam); if another one is spoken at home, that one first.",
               "confianza": null
             },
             {
@@ -1679,6 +1679,16 @@
       "tema": "Phones and social media",
       "titulo": "Haidt, the four norms",
       "url": "https://www.anxiousgeneration.com/pdfs/four-norms.pdf"
+    },
+    {
+      "tema": "Conversation",
+      "titulo": "Gilkerson et al., Pediatrics (2018): conversational turns at 18–24 months and language ten years later",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6192025"
+    },
+    {
+      "tema": "Conversation",
+      "titulo": "Romeo et al., Psychological Science (2018): conversational turns and language-related brain activity",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5945324"
     }
   ]
 }

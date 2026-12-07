@@ -13,6 +13,9 @@
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <!-- Animated wallpaper (SPEC 7.3): optional, the app works without it. -->
     <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
+    <!-- "Ida y vuelta" listens only while its screen is open; tablets without a microphone skip it. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application
         android:name=".RaizApplication"

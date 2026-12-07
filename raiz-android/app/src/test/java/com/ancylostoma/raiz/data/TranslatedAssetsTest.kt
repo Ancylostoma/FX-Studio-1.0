@@ -91,6 +91,21 @@ class TranslatedAssetsTest {
     assertEquals(emptyList<String>(), found)
   }
 
+  /**
+   * The Spanish plan started as one family's (a daughter, Spanish at home). Now it is for any
+   * family too: "tu peque" or "tu hijo o hija", "sin ayuda" instead of "sola", "tu pareja".
+   */
+  @Test fun spanishIsForAnyFamily() {
+    val assumes = Regex("""\b(ella|ellas|niña|niñas|hija|hijas|esposa|sola|español|inglés)\b""", RegexOption.IGNORE_CASE)
+    val plan = Json.parseToJsonElement(TestAssets.read(AssetParser.PLAN_FILE))
+    val texts = buildList { collect("plan", plan, this) }.toMutableList()
+    texts += TestAssets.phrases("es").phrases.map { it.id to it.text }
+    // Puberty is the one place where girls and boys differ on purpose; "hijo o hija" names both.
+    val found = texts.filter { (_, text) -> assumes.containsMatchIn(text.replace("hijo o hija", "")) && "pubertad" !in text && "niño o niña" !in text && "niño o una niña" !in text }
+      .map { (path, text) -> "$path: $text" }
+    assertEquals(emptyList<String>(), found)
+  }
+
   private fun collect(path: String, e: JsonElement, out: MutableList<Pair<String, String>>) {
     when (e) {
       is JsonObject -> e.forEach { (k, v) -> if (k != "url") collect("$path.$k", v, out) }

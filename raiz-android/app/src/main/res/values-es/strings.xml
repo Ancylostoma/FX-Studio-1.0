@@ -284,7 +284,6 @@
     <string name="today_week_hard">Semana dura. Mañana, solo lectura y juego especial: con eso basta.</string>
 
     <!-- Phase 3: husband part (SPEC 6.9, reduced) -->
-    <string name="couple_title_she">Para ella</string>
     <string name="couple_title_partner">Para tu pareja</string>
     <string name="couple_ask">Pregúntale hoy: ¿cómo estás de verdad?</string>
     <string name="couple_ask_body">Escucha sin arreglar. No hace falta tener la respuesta.</string>
@@ -350,4 +349,47 @@
     <string name="data_problem_damaged">La copia está dañada o incompleta. No se cambió nada.</string>
     <string name="data_problem_too_big">Ese archivo es demasiado grande para ser una copia de Raíz.</string>
     <string name="data_problem_unreadable">No se pudo abrir el archivo.</string>
+
+    <!-- Ida y vuelta: conversational turns -->
+    <string name="today_talk">Ida y vuelta</string>
+    <string name="today_talk_body">Habla con tu peque y cuenta cuántas veces se responden.</string>
+    <string name="talk_title">Ida y vuelta</string>
+    <string name="talk_intro_named">Habla con %1$s como siempre. La app cuenta cada ida y vuelta: tú dices algo, %1$s responde, tú contestas. Los estudios relacionan esas idas y vueltas con un mejor lenguaje, más que la cantidad de palabras que oye.</string>
+    <string name="talk_intro">Habla con tu peque como siempre. La app cuenta cada ida y vuelta: tú dices algo, responde, tú contestas. Los estudios relacionan esas idas y vueltas con un mejor lenguaje, más que la cantidad de palabras que oye.</string>
+    <string name="talk_privacy">Solo escucha mientras esta pantalla está abierta. No graba ni guarda el sonido: solo cuenta. Y la app no tiene internet.</string>
+    <string name="talk_start">Empezar a escuchar</string>
+    <string name="talk_again">Otra vez</string>
+    <string name="talk_stop">Terminar</string>
+    <plurals name="talk_turns">
+        <item quantity="one">ida y vuelta</item>
+        <item quantity="many">idas y vueltas</item>
+        <item quantity="other">idas y vueltas</item>
+    </plurals>
+    <plurals name="talk_minutes">
+        <item quantity="one">en %d minuto</item>
+        <item quantity="many">en %d minutos</item>
+        <item quantity="other">en %d minutos</item>
+    </plurals>
+    <string name="talk_under_a_minute">en menos de un minuto</string>
+    <string name="talk_you">Tú</string>
+    <string name="talk_child">Tu peque</string>
+    <string name="talk_hint">Pregunta algo y espera. Dale unos segundos para responder.</string>
+    <string name="talk_limit">Se detiene sola a los 15 minutos o al salir de esta pantalla.</string>
+    <string name="talk_elapsed_cd">Tiempo: %1$s</string>
+    <string name="talk_not_saved">Duró muy poco y no se guardó.</string>
+    <string name="talk_microphone_failed">No se pudo usar el micrófono. Puede que otra app lo esté usando.</string>
+    <string name="talk_denied">Sin permiso para el micrófono no puede contar. Puedes darlo en los ajustes del teléfono.</string>
+    <string name="talk_open_settings">Abrir ajustes</string>
+    <string name="talk_week">Últimos 7 días</string>
+    <plurals name="talk_week_total">
+        <item quantity="one">%d ida y vuelta en total</item>
+        <item quantity="many">%d idas y vueltas en total</item>
+        <item quantity="other">%d idas y vueltas en total</item>
+    </plurals>
+    <plurals name="talk_day_cd">
+        <item quantity="one">%1$s: %2$d ida y vuelta</item>
+        <item quantity="many">%1$s: %2$d idas y vueltas</item>
+        <item quantity="other">%1$s: %2$d idas y vueltas</item>
+    </plurals>
+    <string name="talk_estimate">Es una estimación, no una medida exacta: la tele, otros niños o una voz adulta aguda pueden confundirla. Sirve para ver si hoy hubo más o menos conversación que otros días.</string>
 </resources>

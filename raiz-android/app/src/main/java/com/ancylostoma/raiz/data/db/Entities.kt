@@ -54,3 +54,13 @@ data class ShownPhrase(
   val phraseId: String,
   val shownAt: Long,
 )
+
+/** One "Ida y vuelta" session: only the counts, never the sound (version 3). */
+@Entity(tableName = "talk_session")
+data class TalkSession(
+  @PrimaryKey(autoGenerate = true) val id: Long = 0,
+  val date: LocalDate,
+  val startedAt: Long,
+  val seconds: Int,
+  val turns: Int,
+)

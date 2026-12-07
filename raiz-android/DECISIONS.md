@@ -192,7 +192,8 @@ revisión trimestral con recordatorios y exportar, importar y borrar.
 
 ### Para ella (6.9, solo lo de esposo)
 
-- Los miércoles aparece en Hoy una sección plegada: "Para ella" si usa la app papá, "Para tu pareja" si no.
+- Los miércoles aparece en Hoy una sección plegada: "Para ella" si usa la app papá, "Para tu pareja" si no. (Después pasó a llamarse
+  siempre "Para tu pareja": ver "Plan en español para cualquier familia".)
 - Dentro: "Pregúntale hoy: ¿cómo estás de verdad?" con "Escucha sin arreglar. No hace falta tener la respuesta." y "Esta semana, de esto me
   encargo yo": sugerencias (las de la SPEC) u "Otra cosa" con texto libre de hasta 80 caracteres.
 - El encargo es de la semana (de lunes a domingo). Se muestra en Hoy todos los días hasta marcarlo como hecho, aunque pase la semana.
@@ -288,7 +289,8 @@ después Play Store". La preparación para la Play Store queda para la siguiente
 
 ### Inglés para familias de habla inglesa
 
-- **El plan en español es el de esta familia** (una hija, español en casa) y se queda igual. El inglés tiene la misma estructura (mismos
+- **El plan en español era el de esta familia** (una hija, español en casa); después también se hizo neutral (ver "Plan en español para
+  cualquier familia"). El inglés tiene la misma estructura (mismos
   ids, bloques y niveles de confianza), pero el texto está escrito para cualquier familia:
   - **La niña o el niño:** "your child" y "they", nunca "she" ni "girl". La única excepción es la pubertad, donde se nombran niñas y niños
     porque empieza a edades distintas (desde los 8 y los 9).
@@ -328,6 +330,60 @@ después Play Store". La preparación para la Play Store queda para la siguiente
 - **No probado en un teléfono real [Seguro]:** las pruebas dibujan los cuadros, el fundido, la elección de frase por franja y que Android
   encuentre el servicio y lea su descripción. El servicio corriendo sobre un teléfono no se puede probar aquí.
 
-## Sin cambios en privacidad
+## Plan en español para cualquier familia
+
+- **Cambio pedido por el dueño:** el plan y las frases en español también se escriben para cualquier familia, como el inglés. Es una
+  excepción a SPEC 15 ("no reescribir el texto del plan"), hecha a pedido. Ids, bloques, niveles de confianza y fuentes no cambian.
+  - **Tu peque:** "tu peque", "tu hijo o hija" o frases sin sujeto, en vez de "ella" o "tu hija". La pubertad sigue nombrando a niñas y
+    niños, porque empieza a edades distintas.
+  - **Sin "español en casa":** las mismas tareas que el inglés (biblioteca, cuentos, diario, escribir de verdad, segundo idioma). En los
+    pilares queda "si en casa hay dos idiomas, los dos cada día".
+  - **Pareja:** las frases para papá dicen "tu pareja"; la categoría "Esposo y pareja" se llama "Pareja" y la sección de los miércoles se
+    llama siempre "Para tu pareja", también si usa la app papá (antes decía "Para ella"). Las frases de "ser hombre" se quedan: solo las ve
+    quien elige "Papá".
+- `TranslatedAssetsTest.spanishIsForAnyFamily` revisa todo el texto en español: falla si aparece ella, niña, hija, esposa, sola, español
+  o inglés fuera de la pubertad y de "hijo o hija". "A solas" es neutral y se permite.
+- **Las copias de antes siguen sirviendo:** los ids no cambiaron, así que las casillas marcadas y las favoritas se mantienen.
+
+## Ida y vuelta: contador de conversación
+
+- **Qué es:** una pantalla que escucha mientras hablas con tu peque y cuenta las idas y vueltas (tú dices algo, responde, tú contestas).
+  Está en Hoy, debajo del juego especial, hasta los 6 años y solo si el teléfono tiene micrófono. Muestra el número en grande, el tiempo,
+  quién habla y, al terminar, el total de la sesión y los últimos 7 días.
+- **Por qué esto [Probable]:** es lo que la investigación sobre lenguaje temprano mide y lo que más se relaciona con el resultado. Gilkerson
+  et al. (Pediatrics, 2018) encontraron que los turnos de conversación a los 18–24 meses se relacionan con el lenguaje y el CI verbal 10 años
+  después; Romeo et al. (Psychological Science, 2018) los relacionaron con la actividad del área de Broca y el lenguaje a los 4–6 años, más
+  que la cantidad de palabras. Ambos son estudios de correlación, no de causa. Hasta ahora contar turnos pedía un grabador aparte (LENA)
+  que se usa en investigación y en programas, no en casa. No encontramos otra app de crianza que lo haga en el teléfono y sin grabar.
+- **Cómo cuenta (`talk/TurnCounter`):** en el teléfono y en tiempo real, en trozos de 32 ms:
+  1. Voz: un trozo más fuerte que el ruido del cuarto (dos veces el nivel de ruido, que se va midiendo) y con un tono claro (YIN, 60–900 Hz).
+  2. Segmentos: trozos con voz unidos si la pausa es de menos de 300 ms; los de menos de 150 ms no cuentan.
+  3. Quién: los adultos hablan más grave que los niños pequeños. Los segmentos de la sesión se separan en dos grupos por tono; el más agudo
+     es la niña o el niño solo si es al menos 1,3 veces más agudo y pasa de 250 Hz. Si no, todo es una sola voz y no hay turnos.
+  4. Turno: una voz y después la otra con menos de 5 s entre las dos, la ventana que usa la investigación.
+  El tiempo sale de la cantidad de sonido procesado, no del reloj.
+- **Privacidad:** el sonido va del micrófono al contador en trozos de 100 ms y se pisa con el siguiente. No se escribe en ningún lado y la
+  app sigue sin internet. Se guarda solo la fecha, la hora de inicio, los segundos y el número de turnos (tabla `talk_session`). El micrófono
+  se usa solo con la pantalla abierta: salir de la app termina la sesión (girar el teléfono no). Se para sola a los 15 minutos. Las sesiones
+  de menos de 5 s no se guardan.
+- **Permiso:** `RECORD_AUDIO`, pedido la primera vez que se pulsa "Empezar a escuchar". Si se niega, la pantalla lo explica y ofrece abrir
+  los ajustes del teléfono. `android.hardware.microphone` es opcional: en una tableta sin micrófono la tarjeta no aparece.
+- **Sin rachas ni metas:** no hay objetivo diario, récord ni felicitaciones. Solo el número de hoy y la semana, para comparar días (SPEC 15).
+- **Base de datos 3:** nueva tabla `talk_session` con `AutoMigration(2→3)`; `schemas/3.json` está en el repositorio. Probado: una base de
+  la versión 1 y otra de la 2 abren con sus datos.
+- **Copia:** las sesiones van en `"conversaciones"`. Es un campo opcional, así que el formato sigue siendo 1: una copia de antes se importa
+  (sin sesiones) y una app de antes ignora el campo. "Borrar todos mis datos" también las borra.
+- **Límites conocidos [Seguro]:** probado solo con voces sintéticas (tono con armónicos, vibrato y ruido). Con esas:
+  - Acierta: cuarto tranquilo, ruido de unos -25 dBFS (cocina con movimiento), papá a 120 Hz, mamá a 210 Hz, mamá con voz aguda de "habla
+    para bebés" a 300 Hz frente a 430 Hz, y una niña o un niño 16 dB más bajo que el adulto.
+  - Falla: ruido muy fuerte (-20 dBFS, como una aspiradora cerca) y un niño tan bajo como el ruido del cuarto.
+  - Se confunde con: la tele o la radio con voces, dos niños, dos adultos de voz muy distinta (un hombre y una mujer cuentan como "adulto y
+    niño" si ella pasa de 250 Hz y es 1,3 veces más aguda), y una persona adulta de voz aguda.
+- **Precisión en una casa real [Suposición]:** no medida. LENA, con un grabador hecho para esto, tiene un error grande en turnos de
+  conversación por sesión; un teléfono sobre la mesa lo hará peor. Por eso la pantalla dice "Es una estimación" y sirve para comparar días,
+  no para evaluar a nadie. No se probó en un teléfono real.
+
+## Privacidad
 
 - La app sigue sin permiso de internet, sin cuentas y sin analíticas. La copia automática de Android (Auto Backup) sigue apagada.
+- Nuevo permiso: micrófono, solo para Ida y vuelta, sin grabar (ver arriba).

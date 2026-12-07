@@ -308,6 +308,10 @@ Fondo animado, interfaz en inglés y preparación para la Play Store (icono, cap
 > **Nota (fase 4 hecha en parte):** a pedido del dueño se hizo primero la simplificación, íconos e ilustraciones propias, el selector de tema,
 > el inglés (interfaz y contenido, adaptado para familias de habla inglesa) y el fondo animado. Falta la preparación para la Play Store.
 > Detalles en `DECISIONS.md`, "Fase 4" y "Fondo animado (7.3)".
+>
+> **Nota (añadido, fuera de la SPEC original):** a pedido del dueño, el plan y las frases en español se reescribieron para cualquier familia
+> (excepción a la sección 15), y se agregó "Ida y vuelta", un contador de turnos de conversación con el micrófono que no graba. Usa el
+> permiso `RECORD_AUDIO`. Detalles en `DECISIONS.md`, "Plan en español para cualquier familia" e "Ida y vuelta".
 
 ## 13. Generar el APK
 

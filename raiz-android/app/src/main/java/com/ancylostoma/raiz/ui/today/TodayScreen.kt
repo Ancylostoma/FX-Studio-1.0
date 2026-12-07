@@ -69,6 +69,7 @@ import com.ancylostoma.raiz.ui.common.ConfidenceChip
 import com.ancylostoma.raiz.ui.common.ExpandableCard
 import com.ancylostoma.raiz.ui.common.SectionCard
 import com.ancylostoma.raiz.ui.common.SectionTitle
+import com.ancylostoma.raiz.ui.common.TalkArt
 import com.ancylostoma.raiz.ui.common.TaskCheckRow
 import com.ancylostoma.raiz.ui.common.TimeOfDayArt
 import com.ancylostoma.raiz.ui.common.formatAge
@@ -84,6 +85,7 @@ import java.util.Locale
 fun TodayScreen(
   vm: TodayViewModel,
   onSpecialPlay: () -> Unit,
+  onTalk: () -> Unit,
   onSeeAllTasks: () -> Unit,
   onReadPhrase: (String) -> Unit,
   modifier: Modifier = Modifier,
@@ -146,6 +148,8 @@ fun TodayScreen(
     }
 
     item { SpecialPlayCard(onSpecialPlay) }
+
+    if (state.showTalk) item { TalkCard(onTalk) }
 
     if (state.couple.coupleDay || state.couple.pending != null) {
       item { CoupleCard(state.couple, onChoose = vm::chooseChore, onDone = vm::setChoreDone) }
@@ -370,6 +374,42 @@ private fun SpecialPlayCard(onClick: () -> Unit) {
   }
 }
 
+/** "Ida y vuelta": the conversational turn counter, for the years when talk is learnt. */
+@Composable
+private fun TalkCard(onClick: () -> Unit) {
+  Row(
+    Modifier
+      .fillMaxWidth()
+      .clip(MaterialTheme.shapes.large)
+      .background(MaterialTheme.colorScheme.tertiaryContainer)
+      .clickable(role = Role.Button, onClick = onClick)
+      .padding(horizontal = 20.dp, vertical = 18.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    TalkArt(size = 52.dp)
+    Spacer(Modifier.width(14.dp))
+    Column(Modifier.weight(1f)) {
+      Text(
+        stringResource(R.string.today_talk),
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onTertiaryContainer,
+      )
+      Text(
+        stringResource(R.string.today_talk_body),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f),
+      )
+    }
+    Spacer(Modifier.width(12.dp))
+    Box(
+      Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiary),
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(sym(R.drawable.sym_mic), contentDescription = null, tint = MaterialTheme.colorScheme.onTertiary)
+    }
+  }
+}
+
 /**
  * SPEC 6.9, husband part only: on Wednesdays a folded section with "Pregúntale hoy" and the
  * weekly chore; other days only the chore, until it is done. No reminders.
@@ -387,7 +427,7 @@ private fun CoupleCard(c: CoupleState, onChoose: (String, (Boolean) -> Unit) -> 
     return
   }
   ExpandableCard(
-    title = stringResource(if (c.partnerIsShe) R.string.couple_title_she else R.string.couple_title_partner),
+    title = stringResource(R.string.couple_title_partner),
     icon = sym(R.drawable.sym_favorite),
   ) {
     Text(stringResource(R.string.couple_ask), style = MaterialTheme.typography.titleMedium)

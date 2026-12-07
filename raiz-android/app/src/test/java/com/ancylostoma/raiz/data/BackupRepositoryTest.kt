@@ -26,6 +26,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -114,6 +115,9 @@ class BackupRepositoryTest {
     db.phraseDao().addFavorite(FavoritePhrase("f-003"))
     db.phraseDao().addFavorite(FavoritePhrase("c1"))
     db.phraseDao().recordShown(ShownPhrase(phraseId = "f-001", shownAt = 1L))
+    val talk = TalkRepository(db.talkDao(), clock)
+    talk.save(startedAt = clock.millis() - 86_400_000, elapsedMs = 420_000, turns = 38)
+    talk.save(startedAt = clock.millis() - 3_600_000, elapsedMs = 180_000, turns = 12)
     photo.writeText("jpeg")
   }
 
@@ -146,6 +150,7 @@ class BackupRepositoryTest {
     val wallpaper = fresh.screen.wallpaper.first()
     assertEquals(old.screen.wallpaper.first().copy(enabled = false, usePhoto = false), wallpaper)
     assertEquals(old.db.backupDao().read(), fresh.db.backupDao().read())
+    assertEquals(listOf(38, 12), fresh.db.backupDao().talks().map { it.turns })
     assertTrue(ReviewRepository(fresh.db.reviewDao(), fresh.reminders, clock).history.first().single().answers[0].note == "Duerme a las 8")
 
     // And exporting again gives the very same file.
@@ -200,12 +205,28 @@ class BackupRepositoryTest {
     assertEquals(ImportCheck.Reason.DAMAGED, reason(good.replace("\"quiet_start_minutes\": 1380", "\"quiet_start_minutes\": 5000")))
     assertEquals(ImportCheck.Reason.DAMAGED, reason(good.replace("\"caregiver\": \"DAD\"", "\"caregiver\": \"ABUELO\"")))
     assertEquals(ImportCheck.Reason.DAMAGED, reason(good.replace("Llevar la ropa a la lavandería", "x".repeat(81))))
+    assertEquals(ImportCheck.Reason.DAMAGED, reason(good.replace("\"turnos\": 38", "\"turnos\": -1")))
 
     // A setting from a newer build of the same format is ignored, not a reason to refuse.
     val withExtra = good.replace("\"ajustes\": {", "\"ajustes\": {\n        \"algo_nuevo\": true,")
     assertTrue(phone.backup.check(withExtra) is ImportCheck.Ready)
 
     assertEquals("nothing was touched", "Mateo", phone.user.settings.first().childName)
+  }
+
+  /** Copies made before "Ida y vuelta" have no "conversaciones": they still import. */
+  @Test fun aCopyFromBeforeTalkSessionsStillImports() = runBlocking {
+    val text = Phone().apply { useForMonths() }.backup.export()
+    val root = Json.parseToJsonElement(text).jsonObject
+    assertTrue("conversaciones" in root)
+    val older = JsonObject(root - "conversaciones").toString()
+
+    val phone = Phone()
+    val check = phone.backup.check(older)
+    check as ImportCheck.Ready
+    phone.backup.restore(check.backup)
+    assertTrue(phone.db.backupDao().talks().isEmpty())
+    assertEquals(2, phone.db.backupDao().read().tasks.count { it.done })
   }
 
   @Test fun deleteAllLeavesAnEmptyApp() = runBlocking {
@@ -215,6 +236,7 @@ class BackupRepositoryTest {
     val t = phone.db.backupDao().read()
     assertTrue(t.tasks.isEmpty() && t.habits.isEmpty() && t.reviews.isEmpty())
     assertTrue(t.chores.isEmpty() && t.favorites.isEmpty() && t.customPhrases.isEmpty())
+    assertTrue(t.talks.isEmpty())
     assertTrue(phone.db.phraseDao().recentlyShown(10).isEmpty())
     assertTrue(phone.store.data.first().asMap().isEmpty())
     assertFalse(phone.user.settings.first().onboardingDone)

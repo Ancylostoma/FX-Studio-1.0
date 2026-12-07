@@ -25,6 +25,7 @@ import com.ancylostoma.raiz.ui.today.TodayViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -65,16 +66,22 @@ class TodayViewModelTest {
   @After fun tearDown() = Dispatchers.resetMain()
 
   /** Saves the onboarding first, as the app does: Today only exists after it. */
-  private suspend fun TestScope.build(name: String?, caregiver: Caregiver, day: LocalDate = today): TodayViewModel {
+  private suspend fun TestScope.build(
+    name: String?,
+    caregiver: Caregiver,
+    day: LocalDate = today,
+    months: Long = 15,
+    microphone: Boolean = false,
+  ): TodayViewModel {
     val clock = clockAt(day)
     val store = PreferenceDataStoreFactory.create(scope = backgroundScope) { java.io.File(tmp.newFolder(), "s.preferences_pb") }
     val prefs = UserPrefsRepository(store)
-    prefs.completeOnboarding(day.minusMonths(15), name, caregiver)
+    prefs.completeOnboarding(day.minusMonths(months), name, caregiver)
     val content = TestAssets.content()
     val resolver = StageResolver(content.plan)
     val progress = ProgressRepository(tasks, habits, clock)
     val phrases = PhraseRepository(content, phraseDao, prefs, ScreenPrefsRepository(store), PhrasePicker(Random(1)), clock)
-    return TodayViewModel(prefs, progress, phrases, CoupleRepository(chores), { resolver }, clock)
+    return TodayViewModel(prefs, progress, phrases, CoupleRepository(chores), { resolver }, clock, microphone)
   }
 
   private suspend fun ReceiveTurbine<TodayUiState>.awaitUntil(predicate: (TodayUiState) -> Boolean): TodayUiState {
@@ -108,6 +115,20 @@ class TodayViewModelTest {
       cancelAndIgnoreRemainingEvents()
     }
     vm.viewModelScope.coroutineContext.job.cancelAndJoin()
+  }
+
+  /** "Ida y vuelta" is offered while the child learns to talk, and only with a microphone. */
+  @Test fun talkCardForYoungChildrenOnPhonesWithAMicrophone() = runTest(UnconfinedTestDispatcher()) {
+    suspend fun showTalk(months: Long, microphone: Boolean): Boolean {
+      val vm = build("Sofía", Caregiver.DAD, months = months, microphone = microphone)
+      val shown = vm.state.first { it.age != null }.showTalk
+      vm.viewModelScope.coroutineContext.job.cancelAndJoin()
+      return shown
+    }
+    assertTrue(showTalk(15, microphone = true))
+    assertTrue(showTalk(71, microphone = true))
+    assertFalse("school age", showTalk(72, microphone = true))
+    assertFalse("a tablet without a microphone", showTalk(15, microphone = false))
   }
 
   @Test fun otraChangesThePhraseAndGuardarSavesIt() = runTest(UnconfinedTestDispatcher()) {
@@ -144,7 +165,6 @@ class TodayViewModelTest {
     val vm = build(null, Caregiver.DAD, day = wednesday)
     vm.state.test {
       val s = awaitUntil { !it.loading && it.couple.coupleDay }
-      assertTrue(s.couple.partnerIsShe)
       assertEquals(null, s.couple.pending)
       var saved: Boolean? = null
       vm.chooseChore("  Los baños   de la noche ") { saved = it }
@@ -159,7 +179,6 @@ class TodayViewModelTest {
     friday.state.test {
       val s = awaitUntil { !it.loading && it.couple.pending != null }
       assertFalse(s.couple.coupleDay)
-      assertFalse("not Papá: 'tu pareja'", s.couple.partnerIsShe)
       friday.setChoreDone(s.couple.pending!!, true)
       awaitUntil { it.couple.pending == null }
       cancelAndIgnoreRemainingEvents()

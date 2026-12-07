@@ -16,12 +16,14 @@ El texto del plan y de las frases vive en `app/src/main/assets/` y no se copia a
 | 3 | Frases en notificación grande (3 al día), resumen semanal, "Para ella", revisión trimestral con recordatorios, exportar/importar/borrar | Hecha |
 | 4 | Menos texto, íconos e ilustraciones propias, tema claro/oscuro, inglés | Hecha |
 | 4b | Inglés para cualquier familia, fondo animado | Hecha |
+| 4c | Español para cualquier familia, Ida y vuelta (contador de conversación) | Hecha |
 | — | Preparación para la Play Store | Pendiente |
 
 ## Tema e idioma
 
 - **Claro u oscuro:** Ajustes → Apariencia → Tema → Sistema, Claro u Oscuro. "Sistema" sigue al modo del teléfono.
 - **Fondo animado:** Ajustes → Fondo de pantalla → Poner fondo animado. La frase y el color cambian con la hora del día.
+- **Ida y vuelta:** en Hoy, hasta los 6 años. Escucha mientras hablas con tu peque y cuenta cuántas veces se responden. No graba.
 - **Idioma:** la app sale en español si el teléfono está en español y en inglés si está en cualquier otro idioma.
   En Android 13 o más nuevo se puede elegir aparte en Ajustes → Apariencia → Idioma.
 
@@ -96,7 +98,9 @@ La prueba instrumentada de Room necesita un teléfono o emulador conectado:
   que exportas tú en Ajustes → Tus datos, un archivo JSON que guardas donde quieras. Ahí mismo está "Borrar todos mis datos".
 - No hace llamadas ni lee contactos: nunca `CALL_PHONE` ni `READ_CONTACTS`.
 - Las fuentes del plan se abren en el navegador del teléfono; la app en sí no se conecta a nada.
-- Permisos: notificaciones (las frases y los recordatorios, Android pregunta) y cambiar el fondo de pantalla (sin diálogo). La foto del fondo se elige con el
+- Permisos: notificaciones (las frases y los recordatorios, Android pregunta), micrófono (solo Ida y vuelta, Android pregunta) y cambiar
+  el fondo de pantalla (sin diálogo). El micrófono se usa solo con la pantalla de Ida y vuelta abierta; el sonido se cuenta y se descarta,
+  nunca se guarda. Se guardan la fecha, la duración y el número de turnos. La foto del fondo se elige con el
   selector del sistema, sin permiso de almacenamiento, y se guarda solo dentro de la app.
 
 Esta app no reemplaza a tu pediatra.
