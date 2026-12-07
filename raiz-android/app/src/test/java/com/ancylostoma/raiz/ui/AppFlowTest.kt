@@ -34,6 +34,11 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.performScrollToIndex
+import com.ancylostoma.raiz.data.prefs.ThemeMode
+import com.ancylostoma.raiz.RaizApplication
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -52,7 +57,7 @@ import java.time.format.DateTimeFormatter
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w393dp-h852dp-xxhdpi")
+@Config(qualifiers = "es-w393dp-h852dp-xxhdpi")
 class AppFlowTest {
 
   @get:Rule val compose = createAndroidComposeRule<MainActivity>()
@@ -91,15 +96,27 @@ class AppFlowTest {
     return compose.onNodeWithText(text, substring = true)
   }
 
+  /** Settings sections are folded cards: this opens one by its title. */
+  private fun openCard(title: String) {
+    compose.onNode(hasScrollAction()).performScrollToNode(hasText(title))
+    compose.onNodeWithText(title).performClick()
+    compose.waitForIdle()
+  }
+
+  /** The date picker's own texts (Material) and the typed format, in the test's language. */
+  private class Picker(val open: String, val textMode: String, val field: String, val typed: String, val ok: String, val chosen: String)
+
+  private val spanishPicker = Picker("Elegir fecha de nacimiento", "Cambiar al modo de introducción de texto", "Fecha", "ddMMyyyy", "Aceptar", "Nació el")
+
   /** Enters the birth date through the picker's text mode, as a person typing it would. */
-  private fun pickBirthDate(date: LocalDate) {
-    compose.onNodeWithText("Elegir fecha de nacimiento").performScrollTo().performClick()
-    compose.onNodeWithContentDescription("Switch to text input mode").performClick()
-    compose.onNode(hasSetTextAction() and hasText("Date", substring = true)).performTextInput(
-      date.format(DateTimeFormatter.ofPattern("MMddyyyy")),
+  private fun pickBirthDate(date: LocalDate, p: Picker = spanishPicker) {
+    compose.onNodeWithText(p.open).performScrollTo().performClick()
+    compose.onNodeWithContentDescription(p.textMode).performClick()
+    compose.onNode(hasSetTextAction() and hasText(p.field, substring = true)).performTextInput(
+      date.format(DateTimeFormatter.ofPattern(p.typed)),
     )
-    compose.onNodeWithText("Aceptar").performClick()
-    waitForText("Nació el")
+    compose.onNodeWithText(p.ok).performClick()
+    waitForText(p.chosen)
   }
 
   private fun assertNoCrisisContent() {
@@ -141,6 +158,10 @@ class AppFlowTest {
     scrollTo("Armar una biblioteca de 15–20 libros").assertExists() // e1-b1-t2
     scrollTo("Decidir la política de idiomas").assertExists() // e1-b1-t3
     compose.onAllNodesWithText("Empezar los 10 min diarios").fetchSemanticsNodes().let { assertEquals("only 3 tasks", 0, it.size) }
+    // Titles only: the how-to of a task opens from its info button.
+    assertEquals(0, compose.onAllNodesWithText("Baño, dientes, cuento", substring = true).fetchSemanticsNodes().size)
+    compose.onNodeWithContentDescription("Ver detalle: Fijar hora de dormir y la rutina de 5 pasos").performClick()
+    waitForText("Baño, dientes, cuento, canción, luz.")
     shot("05_today_tasks")
 
     // Checking a task persists and brings the 4th one up.
@@ -158,11 +179,24 @@ class AppFlowTest {
     shot("08_phrases")
 
     compose.onNodeWithText("Ajustes").performClick()
-    waitForText("Quién usa la app")
+    waitForText("Apariencia")
     assertNoCrisisContent()
     shot("09_settings")
-    scrollTo("Licencias de las tipografías").assertExists()
-    shot("10_settings_about")
+    openCard("Tu hija o hijo")
+    waitForText("Quién usa la app")
+    openCard("Tu hija o hijo")
+    openCard("Acerca de")
+    scrollTo("Ver licencias").performClick()
+    scrollTo("Material Symbols").assertExists()
+
+    // Apariencia → Oscuro: the whole app turns dark at once and stays so.
+    openCard("Apariencia")
+    compose.onNodeWithText("Oscuro").performClick()
+    val container = (compose.activity.application as RaizApplication).container
+    compose.waitUntil(5_000) { runBlocking { container.prefs.settings.first().themeMode } == ThemeMode.DARK }
+    waitForText("Tema: Oscuro")
+    compose.onNode(hasScrollAction()).performScrollToIndex(0)
+    shot("10_settings_dark")
   }
 
   @Test fun specialPlayTimer() {
@@ -210,16 +244,18 @@ class AppFlowTest {
 
     // Ajustes: daily phrase with quiet hours, widget, wallpaper, which phrases.
     compose.onNodeWithText("Ajustes").performClick()
-    waitForText("Quién usa la app")
+    waitForText("Apariencia")
+    openCard("Frases en notificación")
     scrollTo("Silencio desde").assertExists()
     compose.onNodeWithText("22:00").assertExists()
     compose.onNodeWithText("20:30").assertExists()
     shot("17_settings_daily")
+    openCard("Qué frases salen")
     scrollTo("Modo discreto").assertExists()
     shot("18_settings_rotation")
 
     // Wallpaper: preview, "Aplicar ahora" sets it, "Desactivar" explains how to go back.
-    scrollTo("Configurar el fondo").performClick()
+    scrollTo("Fondo de pantalla").performClick()
     waitForText("Así se verá")
     compose.waitUntil(15_000) { compose.onAllNodes(hasText("Aplicar ahora") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
     shot("19_wallpaper")
@@ -233,7 +269,7 @@ class AppFlowTest {
     shot("20_wallpaper_off")
   }
 
-  @Config(qualifiers = "w393dp-h852dp-night-xxhdpi")
+  @Config(qualifiers = "es-w393dp-h852dp-night-xxhdpi")
   @Test fun todayInDarkMode() {
     waitForText("Elegir fecha de nacimiento")
     shot("13_onboarding_dark")
@@ -243,6 +279,47 @@ class AppFlowTest {
     compose.onNodeWithText("Empezar").performScrollTo().performClick()
     waitForText("FRASE DEL DÍA")
     shot("14_today_dark")
+  }
+
+  /**
+   * Phase 4: the whole app in English, as on any phone whose language is not Spanish. With a
+   * region, as on a real phone: a bare "en" makes Robolectric pick Material's pseudo-locale.
+   */
+  @Config(qualifiers = "en-rUS-w393dp-h852dp-xxhdpi")
+  @Test fun englishForAnyOtherLanguage() {
+    val picker = Picker("Choose date of birth", "Switch to text input mode", "Date", "MMddyyyy", "OK", "Born on")
+    waitForText("Welcome to Raíz")
+    shot("30_en_onboarding")
+    pickBirthDate(LocalDate.now().minusMonths(15), picker)
+    compose.onNode(hasSetTextAction() and hasText("Name (optional)")).performScrollTo().performTextInput("Sofia")
+    compose.onNodeWithText("Next").performScrollTo().performClick()
+    waitForText("Before you start")
+    compose.onNodeWithText("Start").performScrollTo().performClick()
+
+    // Today: the UI and the plan's content (assets/en) are both in English.
+    waitForText("Today's habits")
+    waitForText("PHRASE OF THE DAY")
+    compose.onNodeWithText("1 year and 3 months").assertExists()
+    compose.onNodeWithText("Stage 1: 15 to 24 months").assertExists()
+    shot("31_en_today")
+    scrollTo("Sleep at a fixed time").assertExists()
+    scrollTo("Set a bedtime and the 5-step routine").assertExists()
+    compose.onNodeWithContentDescription("Show details: Set a bedtime and the 5-step routine").performClick()
+    waitForText("Bath, teeth, story, song, lights.")
+    shot("32_en_today_tasks")
+
+    compose.onNodeWithText("Plan").performClick()
+    waitForText("What matters most at each stage")
+    shot("33_en_plan")
+    compose.onNodeWithText("Phrases").performClick()
+    waitForText("Favorites")
+    waitForText("Growing as a person")
+    shot("34_en_phrases")
+    compose.onNodeWithText("Settings").performClick()
+    waitForText("Appearance")
+    openCard("Appearance")
+    waitForText("Language")
+    shot("35_en_settings")
   }
 
   /** The system file picker, as the app sees it: it asked, and the person chose [file]. */
@@ -270,7 +347,8 @@ class AppFlowTest {
 
     // Ajustes → Tus datos → Exportar: the copy is written to the file the person chose.
     compose.onNodeWithText("Ajustes").performClick()
-    waitForText("Quién usa la app")
+    waitForText("Apariencia")
+    openCard("Tus datos")
     scrollTo("Borrar todos mis datos")
     shot("21_settings_data")
     val copy = File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "raiz-copia.json")

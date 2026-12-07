@@ -143,7 +143,7 @@ class DailyPhraseNotifierTest {
 
   /** Draws the expanded notification as the system builds it, to build/screenshots/ (not a check). */
   @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
-  @org.robolectric.annotation.Config(qualifiers = "w393dp-h852dp-xxhdpi")
+  @org.robolectric.annotation.Config(qualifiers = "es-w393dp-h852dp-xxhdpi")
   @Test fun drawTheBigNotification() = runBlocking {
     at("08:05").maybeNotify()
     val n = posted.single()

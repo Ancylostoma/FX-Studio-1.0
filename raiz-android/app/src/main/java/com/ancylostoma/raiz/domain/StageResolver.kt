@@ -31,7 +31,7 @@ data class DailyHabit(
   val confidence: Confidence?,
 )
 
-class StageResolver(private val plan: ParentingPlan) {
+class StageResolver(val plan: ParentingPlan) {
 
   private val stages = plan.stages.sortedBy { it.number }
   private val allBlocks: List<Block> = stages.flatMap { it.blocks }

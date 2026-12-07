@@ -305,6 +305,9 @@ ViewModels con `StateFlow`. La lógica de `domain/` es Kotlin puro y tiene tests
 
 Fondo animado, interfaz en inglés y preparación para la Play Store (icono, capturas, ficha, política de privacidad que diga que no se recoge ningún dato).
 
+> **Nota (fase 4 hecha en parte):** a pedido del dueño se hizo primero la simplificación, íconos e ilustraciones propias, el selector de tema
+> y el inglés (interfaz y contenido). El fondo animado y la preparación para la Play Store siguen pendientes. Detalles en `DECISIONS.md`, "Fase 4".
+
 ## 13. Generar el APK
 
 - Debug: `./gradlew assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk`.

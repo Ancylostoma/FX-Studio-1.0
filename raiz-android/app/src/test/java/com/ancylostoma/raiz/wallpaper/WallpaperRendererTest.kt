@@ -22,7 +22,7 @@ import kotlin.math.pow
 /** SPEC 7.2: readable on every background, text inside the safe band, 22–34 sp, at most 5 lines. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w393dp-h852dp-xxhdpi")
+@Config(qualifiers = "es-w393dp-h852dp-xxhdpi")
 class WallpaperRendererTest {
 
   private val context = ApplicationProvider.getApplicationContext<Context>()

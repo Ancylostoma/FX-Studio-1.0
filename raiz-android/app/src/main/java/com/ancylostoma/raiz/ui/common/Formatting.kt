@@ -27,7 +27,8 @@ fun formatAge(age: Age): String {
 @Composable
 fun rememberDateFormatter(): DateTimeFormatter {
   val tag = stringResource(R.string.locale_tag)
-  return remember(tag) { DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag(tag)) }
+  val pattern = stringResource(R.string.date_pattern)
+  return remember(tag, pattern) { DateTimeFormatter.ofPattern(pattern, Locale.forLanguageTag(tag)) }
 }
 
 @Composable

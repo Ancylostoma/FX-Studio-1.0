@@ -76,6 +76,7 @@ class BackupRepositoryTest {
   private suspend fun Phone.useForMonths() {
     user.completeOnboarding(today.minusMonths(17), "Sofía", Caregiver.DAD)
     user.setDailyPhrase(com.ancylostoma.raiz.data.prefs.DailyPhrase("f-012", today))
+    user.setThemeMode(com.ancylostoma.raiz.data.prefs.ThemeMode.DARK)
     screen.setActiveCategories(setOf("paciencia", "juego"))
     screen.setIncludeCustom(false)
     screen.setDiscreet(false)

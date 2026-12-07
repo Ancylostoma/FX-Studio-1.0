@@ -99,6 +99,7 @@ Se mantiene, para la fase 3, solo lo de esposo: "Pregúntale hoy: ¿cómo estás
 - **Temporizador de juego especial:** cuenta mientras la pantalla está abierta (la mantiene encendida); no es un temporizador en segundo plano.
 - **Ajustes:** datos de la niña o el niño, quién usa la app, frase del día (hora y horas de silencio), widget, fondo de pantalla, qué frases salen,
   "Tus datos" (exportar, importar y borrar, fase 3), "Acerca de", fuentes del plan y licencias de las tipografías.
+  Desde la fase 4 cada sección va plegada y se añadió "Apariencia" (tema e idioma); ver "Fase 4".
 
 ## Fase 2: frases en la pantalla del teléfono
 
@@ -233,3 +234,60 @@ revisión trimestral con recordatorios y exportar, importar y borrar.
 - **Bienvenida vacía después de borrar:** el borrador de la bienvenida vive mientras la app está abierta; ahora se vacía al terminarla.
   Antes de este arreglo, después de borrar se volvía a ver el nombre y la fecha anteriores.
 
+
+## Fase 4: más simple, más visual y en inglés
+
+Pedido del dueño: "primero la simplificación", "más atractiva comercialmente, quizás con imágenes de bebés o libros o íconos",
+"ponla también en inglés" y "cómo cambio el modo oscuro o claro". El fondo animado y la preparación para la Play Store (7.3 y fase 4 de la
+SPEC) quedan fuera de esta entrega.
+
+### Menos texto
+
+- **Ajustes plegados:** cada sección es una tarjeta cerrada con ícono, título y una línea de estado ("3 frases al día", "Tema: Sistema",
+  "Desactivado"). Se abre solo la que se toca. Se quitaron los párrafos que explicaban cada interruptor.
+- **Tareas con título corto:** `ShortTexts.split` corta cada tarea del plan en un título y un detalle. El corte va en el primer ": ", "; " o ". "
+  (si el título queda de 8 caracteres o más) o antes de un paréntesis final. El detalle se abre con el botón (i) junto al título.
+  No se pierde nada: título y detalle dicen lo mismo que la línea original. Esto evita reescribir a mano las tareas del plan.
+- **Hábitos:** solo el nombre corto con su ícono; el "cómo" queda detrás del botón (i). Sin las líneas de ayuda sobre las listas.
+- Los textos de la interfaz se acortaron donde decían lo mismo dos veces.
+
+### Ilustraciones propias en vez de fotos de bebés
+
+- **No se usan fotos de bebés.** Una foto de stock con licencia comercial cuesta, se ve genérica (la usan cientos de apps) y una foto de un
+  menor real trae permisos de imagen que hay que poder demostrar si Google Play o alguien lo pregunta. Una foto de la familia del dueño
+  dentro de una app pública expone a su hija.
+- **Lo que se hizo:** dibujos vectoriales hechos en código (`Illustrations.kt`), con la paleta de la app y que cambian con el tema oscuro:
+  un bebé leyendo (bienvenida), una carita (Hoy y Ajustes), sol o luna según la hora (Hoy), libros (listas vacías) y bloques (juego especial).
+  No pesan nada, escalan a cualquier tamaño y no tienen licencia de terceros.
+- **Íconos:** 39 íconos de Material Symbols (Apache 2.0, licencia en `assets/licenses/`) como VectorDrawable, uno por hábito, por tema de
+  frases y por sección. Se copiaron solo los que se usan; no se añadió la librería de íconos extendidos (pesa varios MB).
+
+### Tema claro u oscuro
+
+- **Ajustes → Apariencia → Tema:** Sistema (por defecto, sigue al teléfono), Claro u Oscuro. Se guarda en DataStore y va en la copia.
+- La app cambia sus colores en el acto. En Android 12+ también se avisa al sistema (`UiModeManager.setApplicationNightMode`), para que la
+  pantalla de inicio de la app y los diálogos del sistema sigan el mismo tema.
+- **Ese aviso se manda solo después de leer el ajuste guardado:** mandarlo con el valor por defecto recrea la Activity, que vuelve a leer el
+  ajuste y lo vuelve a mandar, en bucle.
+
+### Inglés
+
+- **El inglés es el idioma por defecto** (`values/`) y el español va en `values-es/`. Así un teléfono en español de cualquier país ve la app en
+  español y uno en cualquier otro idioma (portugués, francés...) la ve en inglés, que se entiende en más sitios que el español.
+- **Contenido:** el plan y las frases en inglés están en `assets/en/`, con la misma estructura que los originales en español (mismos ids,
+  mismos bloques). `TranslatedAssetsTest` lo comprueba, igual que el límite de 140 caracteres por frase. El idioma del contenido sale del
+  recurso `locale_tag`, así que siempre coincide con el de la interfaz.
+- **Idioma de la app (Android 13+):** Ajustes → Apariencia → Idioma: Sistema, Español o English, con el selector por app del propio Android
+  (`LocaleManager`, `locales_config.xml`). Antes de Android 13 la app sigue el idioma del teléfono y Ajustes lo dice: elegir idioma ahí exige
+  la librería AppCompat, que la app no usa.
+- **Al cambiar de idioma** Android recrea la pantalla. Los ViewModels todavía tienen el plan en el idioma anterior, así que se descartan y se
+  vuelven a crear, y el widget se redibuja.
+- **Lo que no se traduce:** lo que escribió la persona (sus frases, notas, encargos) y el historial de revisiones, que se guarda con el nombre
+  del área en el idioma en que se hizo.
+- **Límite conocido [Seguro]:** el plan en inglés es una traducción del plan de esta familia: algunas tareas hablan de leer y hablar en
+  español en casa y la niña aparece como "she". Para vender la app a familias de habla inglesa hay que reescribir esas partes, no solo
+  traducirlas. La traducción no la ha revisado una persona nativa.
+
+### Sin cambios
+
+- La app sigue sin permiso de internet, sin cuentas y sin analíticas. La copia automática de Android (Auto Backup) sigue apagada.

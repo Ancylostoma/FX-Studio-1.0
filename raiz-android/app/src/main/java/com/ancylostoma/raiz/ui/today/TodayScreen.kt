@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,62 +19,65 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ancylostoma.raiz.R
+import com.ancylostoma.raiz.data.CoupleRepository
+import com.ancylostoma.raiz.data.db.WeeklyChore
+import com.ancylostoma.raiz.domain.BlockTask
 import com.ancylostoma.raiz.domain.PlanPosition
+import com.ancylostoma.raiz.ui.common.BabyAvatar
+import com.ancylostoma.raiz.ui.common.BlocksArt
+import com.ancylostoma.raiz.ui.common.BooksArt
 import com.ancylostoma.raiz.ui.common.CheckRow
 import com.ancylostoma.raiz.ui.common.ConfidenceChip
 import com.ancylostoma.raiz.ui.common.ExpandableCard
 import com.ancylostoma.raiz.ui.common.SectionCard
 import com.ancylostoma.raiz.ui.common.SectionTitle
+import com.ancylostoma.raiz.ui.common.TaskCheckRow
+import com.ancylostoma.raiz.ui.common.TimeOfDayArt
 import com.ancylostoma.raiz.ui.common.formatAge
+import com.ancylostoma.raiz.ui.common.habitIcon
+import com.ancylostoma.raiz.ui.common.sym
 import com.ancylostoma.raiz.ui.theme.Lora
 import com.ancylostoma.raiz.ui.theme.RaizTheme
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.stringArrayResource
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import com.ancylostoma.raiz.data.CoupleRepository
-import com.ancylostoma.raiz.data.db.WeeklyChore
 
 /** Today (SPEC 6.2): what matters is on the first screen, usable with one hand. */
 @Composable
@@ -106,8 +111,7 @@ fun TodayScreen(
           Row(verticalAlignment = Alignment.CenterVertically) {
             SectionTitle(
               stringResource(R.string.today_habits_title),
-              icon = Icons.Filled.CheckCircle,
-              subtitle = stringResource(R.string.today_habits_hint),
+              icon = sym(R.drawable.sym_task_alt),
               modifier = Modifier.weight(1f),
             )
             Text(
@@ -122,7 +126,10 @@ fun TodayScreen(
               checked = h.id in state.doneHabitIds,
               onCheckedChange = { vm.setHabit(h.id, it) },
               title = h.title,
-              detail = h.detail,
+              detail = h.detail.replaceFirstChar { it.uppercaseChar() },
+              confidence = h.confidence,
+              foldDetail = true,
+              icon = sym(habitIcon(h.id)),
             )
           }
           state.week?.let { w ->
@@ -147,11 +154,7 @@ fun TodayScreen(
     if (state.position !is PlanPosition.Finished) {
       item {
         SectionCard {
-          SectionTitle(
-            stringResource(R.string.today_tasks_title),
-            icon = Icons.Filled.Star,
-            subtitle = stringResource(R.string.today_tasks_hint),
-          )
+          SectionTitle(stringResource(R.string.today_tasks_title), icon = sym(R.drawable.sym_fact_check))
           Spacer(Modifier.padding(top = 2.dp))
           when {
             state.todayBlocksComplete -> Text(
@@ -159,15 +162,12 @@ fun TodayScreen(
               style = MaterialTheme.typography.bodyLarge,
               color = MaterialTheme.colorScheme.primary,
             )
-            state.nextTasks.isEmpty() -> Text(stringResource(R.string.empty_nothing_pending), style = MaterialTheme.typography.bodyLarge)
-            else -> state.nextTasks.forEach { bt ->
-              CheckRow(
-                checked = false,
-                onCheckedChange = { vm.setTask(bt.task.id, it) },
-                title = bt.task.text,
-                confidence = bt.task.confidence,
-              )
+            state.nextTasks.isEmpty() -> Row(verticalAlignment = Alignment.CenterVertically) {
+              BooksArt(size = 56.dp)
+              Spacer(Modifier.width(14.dp))
+              Text(stringResource(R.string.empty_nothing_pending), style = MaterialTheme.typography.bodyLarge)
             }
+            else -> state.nextTasks.forEach { bt -> TaskRow(bt, onDone = { vm.setTask(bt.task.id, it) }) }
           }
           TextButton(onClick = onSeeAllTasks, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(stringResource(R.string.today_tasks_see_all))
@@ -179,15 +179,7 @@ fun TodayScreen(
     if (state.earlierTasks.isNotEmpty() && state.position is PlanPosition.InPlan) {
       item {
         ExpandableCard(title = stringResource(R.string.earlier_title_count, state.earlierTasks.size)) {
-          state.earlierTasks.forEach { bt ->
-            CheckRow(
-              checked = false,
-              onCheckedChange = { vm.setTask(bt.task.id, it) },
-              title = bt.task.text,
-              detail = bt.block.label,
-              confidence = bt.task.confidence,
-            )
-          }
+          state.earlierTasks.forEach { bt -> TaskRow(bt, onDone = { vm.setTask(bt.task.id, it) }, block = bt.block.label) }
         }
       }
     }
@@ -197,26 +189,34 @@ fun TodayScreen(
 @Composable
 private fun Header(state: TodayUiState) {
   val tag = stringResource(R.string.locale_tag)
+  val pattern = stringResource(R.string.today_date_pattern)
   val date = state.date?.let {
-    DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Locale.forLanguageTag(tag)).format(it).replaceFirstChar { c -> c.uppercase() }
+    DateTimeFormatter.ofPattern(pattern, Locale.forLanguageTag(tag)).format(it).replaceFirstChar { c -> c.uppercase() }
   }
-  Column(Modifier.padding(top = 8.dp)) {
-    if (date != null) {
-      Text(date, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+  Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f)) {
+      if (date != null) {
+        Text(date, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+      }
+      Text(
+        stringResource(
+          when (state.greeting) {
+            Greeting.MORNING -> R.string.greeting_morning
+            Greeting.AFTERNOON -> R.string.greeting_afternoon
+            Greeting.NIGHT -> R.string.greeting_night
+          },
+        ),
+        style = MaterialTheme.typography.headlineLarge,
+        modifier = Modifier.semantics { heading() },
+      )
     }
-    Text(
-      stringResource(
-        when (state.greeting) {
-          Greeting.MORNING -> R.string.greeting_morning
-          Greeting.AFTERNOON -> R.string.greeting_afternoon
-          Greeting.NIGHT -> R.string.greeting_night
-        },
-      ),
-      style = MaterialTheme.typography.headlineLarge,
-      modifier = Modifier.semantics { heading() },
-    )
+    TimeOfDayArt(state.greeting, size = 60.dp)
   }
 }
+
+@Composable
+private fun TaskRow(bt: BlockTask, onDone: (Boolean) -> Unit, block: String? = null) =
+  TaskCheckRow(bt.task.text, checked = false, onCheckedChange = onDone, confidence = bt.task.confidence, extra = block)
 
 private val PhraseHeroStyle = TextStyle(fontFamily = Lora, fontSize = 23.sp, lineHeight = 32.sp)
 
@@ -298,24 +298,31 @@ private fun HeroButton(text: String, icon: @Composable () -> Unit, onClick: () -
 private fun AgeStageCard(state: TodayUiState, onSeeHistory: () -> Unit) {
   val age = state.age ?: return
   SectionCard {
-    val ageText = formatAge(age)
-    if (state.childName != null) {
-      Text(state.childName, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      BabyAvatar(size = 60.dp)
+      Spacer(Modifier.width(14.dp))
+      Column(Modifier.weight(1f)) {
+        if (state.childName != null) {
+          Text(state.childName, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+        }
+        Text(formatAge(age), style = MaterialTheme.typography.headlineSmall)
+        val position = state.position
+        if (position is PlanPosition.InPlan) {
+          Text(stringResource(R.string.stage_header, position.stage.number, position.stage.title), style = MaterialTheme.typography.titleSmall)
+        }
+      }
     }
-    Text(ageText, style = MaterialTheme.typography.headlineSmall)
     when (val p = state.position) {
       is PlanPosition.InPlan -> {
-        Spacer(Modifier.padding(top = 2.dp))
-        Text(stringResource(R.string.stage_header, p.stage.number, p.stage.title), style = MaterialTheme.typography.titleMedium)
         Text(
           stringResource(R.string.stage_focus, p.stage.focus.text),
-          style = MaterialTheme.typography.bodyLarge,
+          style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         ConfidenceChip(p.stage.focus.confidence)
       }
       is PlanPosition.BeforePlan -> {
-        Text(stringResource(R.string.plan_not_started, state.firstMonth), style = MaterialTheme.typography.titleMedium)
+        Text(pluralStringResource(R.plurals.plan_not_started, state.firstMonth, state.firstMonth), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.plan_not_started_body), style = MaterialTheme.typography.bodyMedium)
       }
       PlanPosition.Finished -> {
@@ -339,6 +346,8 @@ private fun SpecialPlayCard(onClick: () -> Unit) {
       .padding(horizontal = 20.dp, vertical = 18.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
+    BlocksArt(size = 52.dp)
+    Spacer(Modifier.width(14.dp))
     Column(Modifier.weight(1f)) {
       Text(
         stringResource(R.string.today_special_play),
@@ -372,14 +381,14 @@ private fun CoupleCard(c: CoupleState, onChoose: (String, (Boolean) -> Unit) -> 
   if (!c.coupleDay) {
     val chore = c.pending ?: return
     SectionCard {
-      SectionTitle(choreTitle, icon = Icons.Filled.Home)
+      SectionTitle(choreTitle, icon = sym(R.drawable.sym_cleaning_services))
       CheckRow(checked = false, onCheckedChange = { onDone(chore, it) }, title = chore.text)
     }
     return
   }
   ExpandableCard(
     title = stringResource(if (c.partnerIsShe) R.string.couple_title_she else R.string.couple_title_partner),
-    icon = Icons.Filled.FavoriteBorder,
+    icon = sym(R.drawable.sym_favorite),
   ) {
     Text(stringResource(R.string.couple_ask), style = MaterialTheme.typography.titleMedium)
     Text(

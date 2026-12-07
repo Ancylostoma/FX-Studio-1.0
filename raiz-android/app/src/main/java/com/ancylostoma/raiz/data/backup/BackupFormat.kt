@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.ancylostoma.raiz.data.AreaAnswer
 import com.ancylostoma.raiz.data.prefs.Caregiver
+import com.ancylostoma.raiz.data.prefs.ThemeMode
 import com.ancylostoma.raiz.data.prefs.WallpaperInterval
 import com.ancylostoma.raiz.data.prefs.WallpaperTarget
 import kotlinx.serialization.SerialName
@@ -107,6 +108,7 @@ internal object BackupSettings {
     date("birth_date"),
     text("child_name", max = 100),
     choice("caregiver", Caregiver.entries),
+    choice("theme_mode", ThemeMode.entries),
     text("daily_phrase_id"),
     date("daily_phrase_date"),
     // Which phrases rotate.

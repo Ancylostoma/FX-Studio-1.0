@@ -1,0 +1,834 @@
+{
+  "version": 2,
+  "notas": "Version 2: phrases to grow as a person, husband, father and man, at the app owner's request. Version 1 phrases that fit are kept with the same id; the rest were retired. The new ones (f111 onward) are original, written for this app; they are not quotes from anyone. Tone: direct and short, no guilt, no forced positivity and no sermons. 'voz: masculina' marks phrases written for a father and husband; the rest are gender-neutral. 'momento' is used to rotate by time of day. No phrase carries 'seguridad'. English translation of the Spanish original.",
+  "categorias": [
+    {
+      "id": "persona",
+      "nombre": "Growing as a person"
+    },
+    {
+      "id": "hombre",
+      "nombre": "Being a man"
+    },
+    {
+      "id": "padre",
+      "nombre": "A present father"
+    },
+    {
+      "id": "esposo",
+      "nombre": "Husband and partner"
+    },
+    {
+      "id": "fuerza",
+      "nombre": "What strength is"
+    },
+    {
+      "id": "disciplina",
+      "nombre": "Discipline and consistency"
+    },
+    {
+      "id": "calma",
+      "nombre": "Calm and patience"
+    },
+    {
+      "id": "proposito",
+      "nombre": "Work and purpose"
+    },
+    {
+      "id": "gratitud",
+      "nombre": "Gratitude"
+    },
+    {
+      "id": "victorias",
+      "nombre": "Small wins"
+    },
+    {
+      "id": "perspectiva",
+      "nombre": "Perspective"
+    }
+  ],
+  "frases": [
+    {
+      "id": "f27",
+      "categoria": "persona",
+      "momento": "noche",
+      "texto": "You're not the mistake you made today."
+    },
+    {
+      "id": "f29",
+      "categoria": "persona",
+      "momento": "cualquiera",
+      "texto": "Comparing yourself to social media is comparing yourself to a shop window."
+    },
+    {
+      "id": "f32",
+      "categoria": "persona",
+      "momento": "noche",
+      "texto": "Doing it differently tomorrow is worth more than punishing yourself tonight."
+    },
+    {
+      "id": "f52",
+      "categoria": "persona",
+      "momento": "cualquiera",
+      "texto": "Taking care of yourself takes nothing from your baby. It gives them an adult with more patience."
+    },
+    {
+      "id": "f54",
+      "categoria": "persona",
+      "momento": "cualquiera",
+      "texto": "Twenty minutes for yourself isn't selfish. It's maintenance."
+    },
+    {
+      "id": "f111",
+      "categoria": "persona",
+      "momento": "cualquiera",
+      "texto": "Getting a little better every day is growth too. You don't need a big change."
+    },
+    {
+      "id": "f112",
+      "categoria": "persona",
+      "momento": "cualquiera",
+      "texto": "Don't compete with anyone. Compete with who you were yesterday."
+    },
+    {
+      "id": "f113",
+      "categoria": "persona",
+      "momento": "noche",
+      "texto": "Read ten pages tonight. In a year, that is several books."
+    },
+    {
+      "id": "f114",
+      "categoria": "persona",
+      "momento": "cualquiera",
+      "texto": "What you repeat every day ends up being who you are."
+    },
+    {
+      "id": "f115",
+      "categoria": "persona",
+      "momento": "manana",
+      "texto": "Keep one small promise you made to yourself today. That's how self-trust is built."
+    },
+    {
+      "id": "f116",
+      "categoria": "persona",
+      "momento": "cualquiera",
+      "texto": "Listen more than you talk. You learn twice as much."
+    },
+    {
+      "id": "f117",
+      "categoria": "persona",
+      "momento": "cualquiera",
+      "texto": "Making mistakes is part of the road. Staying in them isn't."
+    },
+    {
+      "id": "f118",
+      "categoria": "persona",
+      "momento": "noche",
+      "texto": "Before you sleep, think of one thing you would do better tomorrow. Just one."
+    },
+    {
+      "id": "f119",
+      "categoria": "persona",
+      "momento": "cualquiera",
+      "texto": "Your character shows in what you do when no one is watching."
+    },
+    {
+      "id": "f87",
+      "categoria": "hombre",
+      "momento": "cualquiera",
+      "texto": "Your family doesn't need a superhero. It needs a man who comes home whole.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f110",
+      "categoria": "hombre",
+      "momento": "cualquiera",
+      "texto": "Being your family's shelter starts with not being its storm.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f120",
+      "categoria": "hombre",
+      "momento": "cualquiera",
+      "texto": "A man of his word keeps the small promises. That's where trust for the big ones is earned.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f121",
+      "categoria": "hombre",
+      "momento": "cualquiera",
+      "texto": "Being a man isn't about having no fear. It's doing the right thing while afraid.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f122",
+      "categoria": "hombre",
+      "momento": "cualquiera",
+      "texto": "Humility doesn't make you less of a man. It makes you someone worth following.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f123",
+      "categoria": "hombre",
+      "momento": "cualquiera",
+      "texto": "A secure man doesn't need to be right. He needs to do right.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f124",
+      "categoria": "hombre",
+      "momento": "cualquiera",
+      "texto": "Your example speaks louder than your advice."
+    },
+    {
+      "id": "f125",
+      "categoria": "hombre",
+      "momento": "cualquiera",
+      "texto": "A man of integrity is the same at home, at work and with his friends.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f126",
+      "categoria": "hombre",
+      "momento": "cualquiera",
+      "texto": "Owning a mistake in time is the sign of a man who is growing.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f127",
+      "categoria": "hombre",
+      "momento": "manana",
+      "texto": "What you do today is what your daughter will expect from a man.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f14",
+      "categoria": "padre",
+      "momento": "cualquiera",
+      "texto": "Your baby doesn't need a perfect family. They need someone present, and they have you."
+    },
+    {
+      "id": "f28",
+      "categoria": "padre",
+      "momento": "cualquiera",
+      "texto": "Children don't need perfect parents. They need parents who repair."
+    },
+    {
+      "id": "f35",
+      "categoria": "padre",
+      "momento": "tarde",
+      "texto": "Ten minutes of play without a phone are worth more than an hour with your mind elsewhere."
+    },
+    {
+      "id": "f105",
+      "categoria": "padre",
+      "momento": "tarde",
+      "texto": "Real fatherhood shows down on the floor, playing, not in the title.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f106",
+      "categoria": "padre",
+      "momento": "tarde",
+      "texto": "Your baby knows nothing about bills. They know whether you look at their eyes or your phone when you get home.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f107",
+      "categoria": "padre",
+      "momento": "cualquiera",
+      "texto": "Ten minutes of play today weigh more than an expensive toy tomorrow.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f108",
+      "categoria": "padre",
+      "momento": "noche",
+      "texto": "A father who repairs after a bad moment teaches more than one who never fails.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f109",
+      "categoria": "padre",
+      "momento": "noche",
+      "texto": "Every bedtime story is an inheritance that costs no money.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f128",
+      "categoria": "padre",
+      "momento": "cualquiera",
+      "texto": "Your daughter will learn how she deserves to be treated by watching how you treat her."
+    },
+    {
+      "id": "f129",
+      "categoria": "padre",
+      "momento": "cualquiera",
+      "texto": "Every time you keep a promise to her, your daughter learns to trust."
+    },
+    {
+      "id": "f130",
+      "categoria": "padre",
+      "momento": "tarde",
+      "texto": "Ask her something today and listen to the whole answer. That's parenting too."
+    },
+    {
+      "id": "f131",
+      "categoria": "padre",
+      "momento": "cualquiera",
+      "texto": "Your daughter doesn't need a perfect father. She needs one who is there.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f132",
+      "categoria": "padre",
+      "momento": "tarde",
+      "texto": "Look her in the eyes when she talks to you. She is learning that what she says matters."
+    },
+    {
+      "id": "f133",
+      "categoria": "padre",
+      "momento": "cualquiera",
+      "texto": "The patience you have with her today will be the voice she hears inside herself tomorrow."
+    },
+    {
+      "id": "f19",
+      "categoria": "esposo",
+      "momento": "cualquiera",
+      "texto": "Before you complain, ask: \"What's weighing on you?\""
+    },
+    {
+      "id": "f20",
+      "categoria": "esposo",
+      "momento": "cualquiera",
+      "texto": "Sharing the load isn't asking for a favor. It's parenting as a team."
+    },
+    {
+      "id": "f21",
+      "categoria": "esposo",
+      "momento": "cualquiera",
+      "texto": "A \"thank you\" and a \"how are you?\" open what an argument closes."
+    },
+    {
+      "id": "f89",
+      "categoria": "esposo",
+      "momento": "cualquiera",
+      "texto": "She may be at her limit too. Ask how she really is and listen without fixing.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f90",
+      "categoria": "esposo",
+      "momento": "cualquiera",
+      "texto": "A strong husband doesn't win the argument. He wins the relationship.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f93",
+      "categoria": "esposo",
+      "momento": "cualquiera",
+      "texto": "You don't need to have the answer. You need to be on her side.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f94",
+      "categoria": "esposo",
+      "momento": "manana",
+      "texto": "An \"I'll take care of this\" is worth more than ten pieces of advice.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f95",
+      "categoria": "esposo",
+      "momento": "noche",
+      "texto": "When you're both exhausted, the enemy is the tiredness, not her.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f96",
+      "categoria": "esposo",
+      "momento": "cualquiera",
+      "texto": "Apologizing first isn't losing. It's leading.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f134",
+      "categoria": "esposo",
+      "momento": "manana",
+      "texto": "Tell her something you admire about her today. Out loud.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f135",
+      "categoria": "esposo",
+      "momento": "cualquiera",
+      "texto": "A good husband doesn't wait to be asked for help. He sees what is missing and does it.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f136",
+      "categoria": "esposo",
+      "momento": "cualquiera",
+      "texto": "Love shows in the everyday things: a coffee, a message, a chore taken care of."
+    },
+    {
+      "id": "f137",
+      "categoria": "esposo",
+      "momento": "cualquiera",
+      "texto": "Your daughter learns what love looks like by watching how you treat her mom.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f138",
+      "categoria": "esposo",
+      "momento": "tarde",
+      "texto": "Protect your time as a couple. A short walk, just the two of you, counts too."
+    },
+    {
+      "id": "f139",
+      "categoria": "esposo",
+      "momento": "noche",
+      "texto": "Listening without fixing is another way of saying \"I'm with you\"."
+    },
+    {
+      "id": "f49",
+      "categoria": "fuerza",
+      "momento": "cualquiera",
+      "texto": "Asking for help is a skill of strong parents."
+    },
+    {
+      "id": "f73",
+      "categoria": "fuerza",
+      "momento": "cualquiera",
+      "texto": "Being strong isn't about feeling nothing. It's feeling it and not taking it out on your family.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f74",
+      "categoria": "fuerza",
+      "momento": "cualquiera",
+      "texto": "A steady man also says \"I can't handle this alone\". That's why he is still standing.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f75",
+      "categoria": "fuerza",
+      "momento": "cualquiera",
+      "texto": "Staying calm in front of your baby is strength. Hiding from everyone isn't.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f76",
+      "categoria": "fuerza",
+      "momento": "noche",
+      "texto": "Holding it in silently isn't character. It's a debt that comes due with interest.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f77",
+      "categoria": "fuerza",
+      "momento": "cualquiera",
+      "texto": "The ones who hold a home together need someone to hold them too.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f78",
+      "categoria": "fuerza",
+      "momento": "manana",
+      "texto": "You don't have to be whole to do well today. You have to be present.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f80",
+      "categoria": "fuerza",
+      "momento": "cualquiera",
+      "texto": "Whoever calls for backup in time wins the long battle.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f140",
+      "categoria": "fuerza",
+      "momento": "manana",
+      "texto": "Real strength is consistency: showing up on the gray days too."
+    },
+    {
+      "id": "f34",
+      "categoria": "disciplina",
+      "momento": "manana",
+      "texto": "Pick three things for today. The rest aren't failures: they're tomorrow."
+    },
+    {
+      "id": "f50",
+      "categoria": "disciplina",
+      "momento": "manana",
+      "texto": "Eating, drinking water and sleeping aren't luxuries. They're part of the plan."
+    },
+    {
+      "id": "f60",
+      "categoria": "disciplina",
+      "momento": "noche",
+      "texto": "A repeated routine is a gift of safety."
+    },
+    {
+      "id": "f71",
+      "categoria": "disciplina",
+      "momento": "manana",
+      "texto": "Step by step gets you there too."
+    },
+    {
+      "id": "f79",
+      "categoria": "disciplina",
+      "momento": "cualquiera",
+      "texto": "Steadiness is built like a muscle: with rest between sets.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f85",
+      "categoria": "disciplina",
+      "momento": "noche",
+      "texto": "One more shift doesn't fix what an hour of sleep does.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f86",
+      "categoria": "disciplina",
+      "momento": "manana",
+      "texto": "What you can control, do it. What you can't, write it down and let it go for today.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f141",
+      "categoria": "disciplina",
+      "momento": "manana",
+      "texto": "Motivation comes and goes. Habits stay."
+    },
+    {
+      "id": "f142",
+      "categoria": "disciplina",
+      "momento": "manana",
+      "texto": "Do the hard thing first. The rest of the day weighs less."
+    },
+    {
+      "id": "f143",
+      "categoria": "disciplina",
+      "momento": "manana",
+      "texto": "Don't wait until you feel like it. Start for five minutes and the will follows."
+    },
+    {
+      "id": "f144",
+      "categoria": "disciplina",
+      "momento": "noche",
+      "texto": "Go to bed on time. Tomorrow your patience will thank you."
+    },
+    {
+      "id": "f145",
+      "categoria": "disciplina",
+      "momento": "noche",
+      "texto": "Get tomorrow ready tonight. You take the rush out of the day."
+    },
+    {
+      "id": "f146",
+      "categoria": "disciplina",
+      "momento": "cualquiera",
+      "texto": "A small habit you keep is worth more than a big plan you never start."
+    },
+    {
+      "id": "f147",
+      "categoria": "disciplina",
+      "momento": "manana",
+      "texto": "Take care of your body: it's what you hold your family up with."
+    },
+    {
+      "id": "f26",
+      "categoria": "calma",
+      "momento": "cualquiera",
+      "texto": "Did you yell? Repair: get down to their level, apologize and give a hug. That teaches too."
+    },
+    {
+      "id": "f31",
+      "categoria": "calma",
+      "momento": "noche",
+      "texto": "Forgiving yourself today leaves you more patience for tomorrow."
+    },
+    {
+      "id": "f40",
+      "categoria": "calma",
+      "momento": "tarde",
+      "texto": "Before you walk in the door, take three breaths. You'll arrive better."
+    },
+    {
+      "id": "f44",
+      "categoria": "calma",
+      "momento": "cualquiera",
+      "texto": "Breathe slowly: four in, six out. Calm is contagious."
+    },
+    {
+      "id": "f91",
+      "categoria": "calma",
+      "momento": "noche",
+      "texto": "If you're overwhelmed, say \"I need 20 minutes and I'll be back\". And come back.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f97",
+      "categoria": "calma",
+      "momento": "tarde",
+      "texto": "Hot chest, clenched jaw: step out for a moment. That's control, not running away.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f98",
+      "categoria": "calma",
+      "momento": "noche",
+      "texto": "Today's anger may be built-up tiredness. Sleep first, then decide.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f99",
+      "categoria": "calma",
+      "momento": "cualquiera",
+      "texto": "Anger never gets taken out on the kids or on her. Let it out walking, training or talking.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f103",
+      "categoria": "calma",
+      "momento": "cualquiera",
+      "texto": "Your children learn to handle their anger by watching how you handle yours.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f148",
+      "categoria": "calma",
+      "momento": "cualquiera",
+      "texto": "Responding isn't the same as reacting. There is one breath between them."
+    },
+    {
+      "id": "f149",
+      "categoria": "calma",
+      "momento": "tarde",
+      "texto": "Lower your voice when the situation rises. She learns to calm down by watching you."
+    },
+    {
+      "id": "f30",
+      "categoria": "proposito",
+      "momento": "manana",
+      "texto": "Working to support your family is also taking care of it."
+    },
+    {
+      "id": "f81",
+      "categoria": "proposito",
+      "momento": "tarde",
+      "texto": "What you bring home isn't just money. It's also how you arrive.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f82",
+      "categoria": "proposito",
+      "momento": "tarde",
+      "texto": "Work pays the bills. Ten minutes on the floor with your baby pay for something else.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f83",
+      "categoria": "proposito",
+      "momento": "cualquiera",
+      "texto": "Worrying about money doesn't make you a bad provider. It makes you responsible.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f88",
+      "categoria": "proposito",
+      "momento": "tarde",
+      "texto": "Working hard is one form of love. Coming home with patience is another.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f150",
+      "categoria": "proposito",
+      "momento": "tarde",
+      "texto": "You work for them. Don't let work take away your time with them."
+    },
+    {
+      "id": "f151",
+      "categoria": "proposito",
+      "momento": "tarde",
+      "texto": "Leave work at work. At home they need all of you.",
+      "voz": "masculina"
+    },
+    {
+      "id": "f152",
+      "categoria": "proposito",
+      "momento": "manana",
+      "texto": "Put a name to one goal for this year. What isn't named isn't built."
+    },
+    {
+      "id": "f153",
+      "categoria": "proposito",
+      "momento": "tarde",
+      "texto": "Money can be earned back. Afternoons with your daughter can't."
+    },
+    {
+      "id": "f154",
+      "categoria": "gratitud",
+      "momento": "noche",
+      "texto": "Name three good things from today, even small ones."
+    },
+    {
+      "id": "f155",
+      "categoria": "gratitud",
+      "momento": "tarde",
+      "texto": "Someone at home was happy to see you today. That's wealth."
+    },
+    {
+      "id": "f156",
+      "categoria": "gratitud",
+      "momento": "cualquiera",
+      "texto": "Say thanks out loud: to your partner, to a coworker, to your daughter."
+    },
+    {
+      "id": "f157",
+      "categoria": "gratitud",
+      "momento": "cualquiera",
+      "texto": "What you take for granted today is what someone else is asking for."
+    },
+    {
+      "id": "f158",
+      "categoria": "gratitud",
+      "momento": "manana",
+      "texto": "Start the day being grateful for something specific. It changes the tone of everything else."
+    },
+    {
+      "id": "f159",
+      "categoria": "gratitud",
+      "momento": "tarde",
+      "texto": "When you get home, arrive as if you were arriving at what matters most."
+    },
+    {
+      "id": "f11",
+      "categoria": "victorias",
+      "momento": "cualquiera",
+      "texto": "Just because no one sees it doesn't mean it doesn't count. What you do matters."
+    },
+    {
+      "id": "f57",
+      "categoria": "victorias",
+      "momento": "noche",
+      "texto": "You read them a story today. That stays."
+    },
+    {
+      "id": "f58",
+      "categoria": "victorias",
+      "momento": "cualquiera",
+      "texto": "Every time you comfort your baby, you build their courage."
+    },
+    {
+      "id": "f59",
+      "categoria": "victorias",
+      "momento": "noche",
+      "texto": "You were there today. That's what their body will remember most."
+    },
+    {
+      "id": "f61",
+      "categoria": "victorias",
+      "momento": "cualquiera",
+      "texto": "Your baby doesn't keep count of your mistakes. They keep count of your hugs."
+    },
+    {
+      "id": "f62",
+      "categoria": "victorias",
+      "momento": "noche",
+      "texto": "One more day holding up your family. You did it again."
+    },
+    {
+      "id": "f63",
+      "categoria": "victorias",
+      "momento": "cualquiera",
+      "texto": "The small things of every day are the big things of their childhood."
+    },
+    {
+      "id": "f64",
+      "categoria": "victorias",
+      "momento": "cualquiera",
+      "texto": "Today counts even if no one applauds."
+    },
+    {
+      "id": "f160",
+      "categoria": "victorias",
+      "momento": "noche",
+      "texto": "You did something right today. Name it before you sleep."
+    },
+    {
+      "id": "f41",
+      "categoria": "perspectiva",
+      "momento": "madrugada",
+      "texto": "Long nights end. This one too."
+    },
+    {
+      "id": "f48",
+      "categoria": "perspectiva",
+      "momento": "madrugada",
+      "texto": "You sleep little now. It won't be like this forever."
+    },
+    {
+      "id": "f65",
+      "categoria": "perspectiva",
+      "momento": "cualquiera",
+      "texto": "This stage is intense and short. Both are true."
+    },
+    {
+      "id": "f66",
+      "categoria": "perspectiva",
+      "momento": "cualquiera",
+      "texto": "You don't have to enjoy every minute to love this stage."
+    },
+    {
+      "id": "f67",
+      "categoria": "perspectiva",
+      "momento": "noche",
+      "texto": "A year from now, this day will weigh less."
+    },
+    {
+      "id": "f68",
+      "categoria": "perspectiva",
+      "momento": "cualquiera",
+      "texto": "You are raising someone who will understand you one day."
+    },
+    {
+      "id": "f69",
+      "categoria": "perspectiva",
+      "momento": "cualquiera",
+      "texto": "Today's hard moments don't erase the good you are building."
+    },
+    {
+      "id": "f70",
+      "categoria": "perspectiva",
+      "momento": "noche",
+      "texto": "A bad day isn't bad parenting."
+    },
+    {
+      "id": "f72",
+      "categoria": "perspectiva",
+      "momento": "manana",
+      "texto": "Today is another chance, and you will be there."
+    },
+    {
+      "id": "f161",
+      "categoria": "perspectiva",
+      "momento": "tarde",
+      "texto": "Twenty years from now you will miss this noise in the house."
+    },
+    {
+      "id": "f162",
+      "categoria": "perspectiva",
+      "momento": "madrugada",
+      "texto": "Nothing gets solved at this hour. Breathe slowly and go back to sleep."
+    },
+    {
+      "id": "f163",
+      "categoria": "perspectiva",
+      "momento": "madrugada",
+      "texto": "The days are long, but the years go fast. You will miss this too."
+    }
+  ]
+}

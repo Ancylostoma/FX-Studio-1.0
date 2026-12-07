@@ -1,0 +1,1684 @@
+{
+  "version": 1,
+  "titulo": "Parenting plan from 15 months to 18 years",
+  "nota_fechas": "Ranges are in months of age; the app works out the real dates from the date of birth.",
+  "etiquetas_confianza": {
+    "Seguro": "solid evidence",
+    "Probable": "strong inference",
+    "Suposición": "own judgment to fill in what the evidence doesn't say"
+  },
+  "principios": [
+    {
+      "texto": "At 15 months, what best predicts her future isn't school subjects. It is a secure bond, the amount of real conversation with her, sleep and free play. Flashcards, \"educational\" apps and early forced reading give no lasting advantage.",
+      "confianza": "Seguro"
+    },
+    {
+      "texto": "She will copy what she sees, not what you tell her. If you want a brave, disciplined and warm woman, the plan starts with how you handle anger, your phone, money and your own mistakes in front of her.",
+      "confianza": "Seguro"
+    },
+    {
+      "texto": "The main risk of this plan isn't too little ambition but too much. A girl pushed to perform tends toward anxiety and perfectionism, the opposite of a confident leader. That is why every stage protects free time with no agenda.",
+      "confianza": "Probable"
+    },
+    {
+      "texto": "No one can manufacture a leader. You can give her ability, character and options; who she becomes is her choice. This plan succeeds if at 18 she can choose well and stick with what she chooses, not if she fits your idea of her future.",
+      "confianza": "Seguro"
+    },
+    {
+      "texto": "The plan is built for a father who works and studies: the daily core fits in 60–90 minutes of real presence, spread across routines that already exist (meals, bath, bedtime). Doing it on 80% of days is enough; consistency beats intensity.",
+      "confianza": "Suposición"
+    }
+  ],
+  "pilares": [
+    {
+      "id": 1,
+      "nombre": "Secure bond",
+      "produce": "Courage to explore and to ask for help without shame",
+      "confianza": "Seguro",
+      "como_se_entrena": "Respond to her signals, comfort before correcting, 10 min a day of play that she leads"
+    },
+    {
+      "id": 2,
+      "nombre": "Language and conversation",
+      "produce": "Reasoning, reading, the ability to persuade",
+      "confianza": "Seguro",
+      "como_se_entrena": "Constant back-and-forth (she \"serves\", you \"return\"), daily reading, Spanish at home and English outside"
+    },
+    {
+      "id": 3,
+      "nombre": "Self-control (executive functions)",
+      "produce": "Adult health, finances and behavior",
+      "confianza": "Seguro",
+      "como_se_entrena": "Routines, waiting her turn, games with rules, finishing what she starts"
+    },
+    {
+      "id": 4,
+      "nombre": "Body",
+      "produce": "Energy, steady mood, attention",
+      "confianza": "Seguro",
+      "como_se_entrena": "Fixed sleep, 3 h of movement a day, real food, swimming"
+    },
+    {
+      "id": 5,
+      "nombre": "Courage and independence",
+      "produce": "Initiative and decisiveness",
+      "confianza": "Probable",
+      "como_se_entrena": "Measured risk (climbing, talking to safe strangers), real chores, letting her fail without rescuing her"
+    },
+    {
+      "id": 6,
+      "nombre": "Thinking and knowledge",
+      "produce": "Competence in whatever she chooses",
+      "confianza": "Probable",
+      "como_se_entrena": "Reading, math through play, science through questions, writing, coding, money"
+    },
+    {
+      "id": 7,
+      "nombre": "Character and warmth",
+      "produce": "People trust her and follow her",
+      "confianza": "Probable",
+      "como_se_entrena": "Naming emotions, repairing the harm she causes, honesty, serving others"
+    }
+  ],
+  "enfasis_por_etapa": [
+    {
+      "pilar_id": 1,
+      "niveles": [
+        3,
+        3,
+        3,
+        2,
+        2,
+        3
+      ]
+    },
+    {
+      "pilar_id": 2,
+      "niveles": [
+        3,
+        3,
+        3,
+        3,
+        2,
+        2
+      ]
+    },
+    {
+      "pilar_id": 3,
+      "niveles": [
+        2,
+        3,
+        3,
+        3,
+        2,
+        2
+      ]
+    },
+    {
+      "pilar_id": 4,
+      "niveles": [
+        3,
+        3,
+        3,
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "pilar_id": 5,
+      "niveles": [
+        1,
+        2,
+        2,
+        3,
+        3,
+        3
+      ]
+    },
+    {
+      "pilar_id": 6,
+      "niveles": [
+        1,
+        1,
+        2,
+        3,
+        3,
+        3
+      ]
+    },
+    {
+      "pilar_id": 7,
+      "niveles": [
+        1,
+        2,
+        2,
+        3,
+        3,
+        3
+      ]
+    }
+  ],
+  "habitos_nucleo": {
+    "desde_meses": 15,
+    "hasta_meses": 36,
+    "habitos": [
+      {
+        "id": "h1",
+        "titulo": "Sleep at a fixed time",
+        "detalle": "(±30 min, weekends too): 11–14 h in 24 h, naps included.",
+        "confianza": "Seguro"
+      },
+      {
+        "id": "h2",
+        "titulo": "Reading 15–20 min",
+        "detalle": "2–3 books, repeat the same ones, let her point and \"tell\".",
+        "confianza": "Seguro"
+      },
+      {
+        "id": "h3",
+        "titulo": "Back-and-forth conversation",
+        "detalle": "narrate what you are doing, ask a question, wait 5 seconds for her answer (gesture, sound or word) and answer back.",
+        "confianza": "Seguro"
+      },
+      {
+        "id": "h4",
+        "titulo": "Movement, 3 h spread out",
+        "detalle": "park, walking, climbing, dancing; outdoors when possible.",
+        "confianza": "Seguro"
+      },
+      {
+        "id": "h5",
+        "titulo": "Special play 10 min",
+        "detalle": "she chooses and leads, you copy and describe; no phone, no teaching, no correcting.",
+        "confianza": "Probable"
+      },
+      {
+        "id": "h6",
+        "titulo": "Family meal without screens",
+        "detalle": "let her feed herself, even if it gets messy.",
+        "confianza": "Probable"
+      },
+      {
+        "id": "h7",
+        "titulo": "One real chore",
+        "detalle": "putting toys in a basket, taking the diaper to the trash.",
+        "confianza": "Probable"
+      },
+      {
+        "id": "h8",
+        "titulo": "No screens except video calls",
+        "detalle": "with family; no TV in the background.",
+        "confianza": "Seguro"
+      },
+      {
+        "id": "h9",
+        "titulo": "Same bedtime routine",
+        "detalle": "bath, teeth, story, song, lights out.",
+        "confianza": "Seguro"
+      },
+      {
+        "id": "h10",
+        "titulo": "Your phone put away",
+        "detalle": "during meals, play and the bedtime routine: she learns how to use a phone by watching you.",
+        "confianza": "Probable"
+      }
+    ]
+  },
+  "habitos_por_edad": [
+    {
+      "habito": "Sleep (h in 24 h)",
+      "por_rango": [
+        {
+          "etiqueta": "15 mo–2 yrs",
+          "desde_meses": 15,
+          "hasta_meses": 36,
+          "valor": "11–14 with naps"
+        },
+        {
+          "etiqueta": "3–5 yrs",
+          "desde_meses": 36,
+          "hasta_meses": 72,
+          "valor": "10–13 with naps"
+        },
+        {
+          "etiqueta": "6–12 yrs",
+          "desde_meses": 72,
+          "hasta_meses": 156,
+          "valor": "9–12"
+        },
+        {
+          "etiqueta": "13–18 yrs",
+          "desde_meses": 156,
+          "hasta_meses": 228,
+          "valor": "8–10"
+        }
+      ]
+    },
+    {
+      "habito": "Movement",
+      "por_rango": [
+        {
+          "etiqueta": "15 mo–2 yrs",
+          "desde_meses": 15,
+          "hasta_meses": 36,
+          "valor": "180 min, any intensity"
+        },
+        {
+          "etiqueta": "3–5 yrs",
+          "desde_meses": 36,
+          "hasta_meses": 72,
+          "valor": "180 min, 60 of them vigorous"
+        },
+        {
+          "etiqueta": "6–12 yrs",
+          "desde_meses": 72,
+          "hasta_meses": 156,
+          "valor": "60+ min moderate to vigorous"
+        },
+        {
+          "etiqueta": "13–18 yrs",
+          "desde_meses": 156,
+          "hasta_meses": 228,
+          "valor": "60+ min; one serious sport"
+        }
+      ]
+    },
+    {
+      "habito": "Reading",
+      "por_rango": [
+        {
+          "etiqueta": "15 mo–2 yrs",
+          "desde_meses": 15,
+          "hasta_meses": 36,
+          "valor": "You read to her"
+        },
+        {
+          "etiqueta": "3–5 yrs",
+          "desde_meses": 36,
+          "hasta_meses": 72,
+          "valor": "You read to her; she \"reads\" pictures"
+        },
+        {
+          "etiqueta": "6–12 yrs",
+          "desde_meses": 72,
+          "hasta_meses": 156,
+          "valor": "She reads 20–30 min for fun; you keep reading to her until 10"
+        },
+        {
+          "etiqueta": "13–18 yrs",
+          "desde_meses": 156,
+          "hasta_meses": 228,
+          "valor": "30+ min; include nonfiction"
+        }
+      ]
+    },
+    {
+      "habito": "Screens",
+      "por_rango": [
+        {
+          "etiqueta": "15 mo–2 yrs",
+          "desde_meses": 15,
+          "hasta_meses": 36,
+          "valor": "Video calls only"
+        },
+        {
+          "etiqueta": "3–5 yrs",
+          "desde_meses": 36,
+          "hasta_meses": 72,
+          "valor": "Up to ~1 h of quality content, with an adult"
+        },
+        {
+          "etiqueta": "6–12 yrs",
+          "desde_meses": 72,
+          "hasta_meses": 156,
+          "valor": "Written family plan; nothing in the bedroom"
+        },
+        {
+          "etiqueta": "13–18 yrs",
+          "desde_meses": 156,
+          "hasta_meses": 228,
+          "valor": "Negotiated plan; phone out of the bedroom at night"
+        }
+      ]
+    },
+    {
+      "habito": "Household chores",
+      "por_rango": [
+        {
+          "etiqueta": "15 mo–2 yrs",
+          "desde_meses": 15,
+          "hasta_meses": 36,
+          "valor": "1 with help"
+        },
+        {
+          "etiqueta": "3–5 yrs",
+          "desde_meses": 36,
+          "hasta_meses": 72,
+          "valor": "2–3 fixed ones"
+        },
+        {
+          "etiqueta": "6–12 yrs",
+          "desde_meses": 72,
+          "hasta_meses": 156,
+          "valor": "Weekly ones + cooking"
+        },
+        {
+          "etiqueta": "13–18 yrs",
+          "desde_meses": 156,
+          "hasta_meses": 228,
+          "valor": "Manages her clothes, appointments and money"
+        }
+      ]
+    },
+    {
+      "habito": "Conversation",
+      "por_rango": [
+        {
+          "etiqueta": "15 mo–2 yrs",
+          "desde_meses": 15,
+          "hasta_meses": 36,
+          "valor": "Narrating and back-and-forth"
+        },
+        {
+          "etiqueta": "3–5 yrs",
+          "desde_meses": 36,
+          "hasta_meses": 72,
+          "valor": "\"Why do you think…?\""
+        },
+        {
+          "etiqueta": "6–12 yrs",
+          "desde_meses": 72,
+          "hasta_meses": 156,
+          "valor": "A friendly debate topic at dinner"
+        },
+        {
+          "etiqueta": "13–18 yrs",
+          "desde_meses": 156,
+          "hasta_meses": 228,
+          "valor": "A one-on-one outing every week"
+        }
+      ]
+    },
+    {
+      "habito": "Reflection",
+      "por_rango": [
+        {
+          "etiqueta": "15 mo–2 yrs",
+          "desde_meses": 15,
+          "hasta_meses": 36,
+          "valor": "—"
+        },
+        {
+          "etiqueta": "3–5 yrs",
+          "desde_meses": 36,
+          "hasta_meses": 72,
+          "valor": "\"Best part of the day\" at bedtime"
+        },
+        {
+          "etiqueta": "6–12 yrs",
+          "desde_meses": 72,
+          "hasta_meses": 156,
+          "valor": "3-line journal"
+        },
+        {
+          "etiqueta": "13–18 yrs",
+          "desde_meses": 156,
+          "hasta_meses": 228,
+          "valor": "Weekly review of goals"
+        }
+      ]
+    }
+  ],
+  "etapas": [
+    {
+      "id": "e1",
+      "numero": 1,
+      "titulo": "15 to 24 months",
+      "desde_meses": 15,
+      "hasta_meses": 25,
+      "foco": {
+        "texto": "bond, language, body and routines. No formal \"subjects\".",
+        "confianza": null
+      },
+      "notas": [
+        {
+          "texto": "CDC milestones are what at least 75% of children achieve by that age. If one is missing, see the pediatrician without waiting; they aren't for comparing her.",
+          "confianza": "Seguro"
+        }
+      ],
+      "bloques": [
+        {
+          "id": "e1-b1",
+          "etiqueta": "15–16 months",
+          "desde_meses": 15,
+          "hasta_meses": 17,
+          "tareas": [
+            {
+              "id": "e1-b1-t1",
+              "texto": "Set a bedtime and the 5-step routine (bath, teeth, story, song, lights).",
+              "confianza": null
+            },
+            {
+              "id": "e1-b1-t2",
+              "texto": "Build a library of 15–20 board books, mostly in Spanish; keep 5 in sight and rotate them every week.",
+              "confianza": null
+            },
+            {
+              "id": "e1-b1-t3",
+              "texto": "Decide the language policy: Spanish at home, always; English comes through daycare, school and the world around her.",
+              "confianza": "Probable"
+            },
+            {
+              "id": "e1-b1-t4",
+              "texto": "Start the daily 10 min of special play.",
+              "confianza": null
+            },
+            {
+              "id": "e1-b1-t5",
+              "texto": "Sign her up for swimming for ages 1–3 with an adult in the water; check the fences and alarms of any nearby pool.",
+              "confianza": "Seguro"
+            },
+            {
+              "id": "e1-b1-t6",
+              "texto": "Open-ended toys: blocks, shape sorters, balls, bucket and spade, a doll, a play kitchen. Out with battery toys that \"play by themselves\".",
+              "confianza": "Probable"
+            },
+            {
+              "id": "e1-b1-t7",
+              "texto": "Offer 2 choices several times a day (\"red shirt or blue?\").",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e1-b2",
+          "etiqueta": "17–18 months",
+          "desde_meses": 17,
+          "hasta_meses": 19,
+          "tareas": [
+            {
+              "id": "e1-b2-t1",
+              "texto": "18-month checkup: general developmental and autism screening.",
+              "confianza": "Seguro"
+            },
+            {
+              "id": "e1-b2-t2",
+              "texto": "18-month milestones (CDC): moves away from you but looks to make sure you are close, points to show you something, tries to say 3+ words besides mama/dada, follows a simple direction without gestures, copies household chores, scribbles, climbs on and off the couch alone.",
+              "confianza": null
+            },
+            {
+              "id": "e1-b2-t3",
+              "texto": "First fixed chore: putting toys in the basket before bath time.",
+              "confianza": null
+            },
+            {
+              "id": "e1-b2-t4",
+              "texto": "Name emotions out loud: \"you are frustrated because the tower fell\".",
+              "confianza": null
+            },
+            {
+              "id": "e1-b2-t5",
+              "texto": "Dialogic reading: ask \"what is that?\", wait and expand her answer (\"dog… a big dog!\").",
+              "confianza": "Seguro"
+            },
+            {
+              "id": "e1-b2-t6",
+              "texto": "Open cup and spoon at every meal, even if she spills.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e1-b3",
+          "etiqueta": "19–20 months",
+          "desde_meses": 19,
+          "hasta_meses": 21,
+          "tareas": [
+            {
+              "id": "e1-b3-t1",
+              "texto": "3–4 piece puzzles; sorting objects by color and size.",
+              "confianza": null
+            },
+            {
+              "id": "e1-b3-t2",
+              "texto": "Count out loud in daily life (stairs, grapes), without making her repeat.",
+              "confianza": null
+            },
+            {
+              "id": "e1-b3-t3",
+              "texto": "Music every day: songs with gestures, a drum, maracas.",
+              "confianza": null
+            },
+            {
+              "id": "e1-b3-t4",
+              "texto": "Playground with climbing structures: your hand near, not on her.",
+              "confianza": "Probable"
+            },
+            {
+              "id": "e1-b3-t5",
+              "texto": "Pretend play: feeding the doll, \"talking on the phone\".",
+              "confianza": null
+            },
+            {
+              "id": "e1-b3-t6",
+              "texto": "One outing a week with other children (playgroup, story time at the library).",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e1-b4",
+          "etiqueta": "21–22 months",
+          "desde_meses": 21,
+          "hasta_meses": 23,
+          "tareas": [
+            {
+              "id": "e1-b4-t1",
+              "texto": "Limits always with the same script: name the emotion, set the limit, offer an alternative (\"You are angry. We don't bite. You can bite this ring\").",
+              "confianza": null
+            },
+            {
+              "id": "e1-b4-t2",
+              "texto": "Wait for short turns (5–10 s) in ball games.",
+              "confianza": null
+            },
+            {
+              "id": "e1-b4-t3",
+              "texto": "Dressing in parts: taking off her socks, putting an arm in the sleeve.",
+              "confianza": null
+            },
+            {
+              "id": "e1-b4-t4",
+              "texto": "Add one word to each of her sentences: if she says \"water\", you say \"cold water?\".",
+              "confianza": null
+            },
+            {
+              "id": "e1-b4-t5",
+              "texto": "Swimming: blowing bubbles, kicking while holding the edge, floating on her back with support.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e1-b5",
+          "etiqueta": "23–24 months",
+          "desde_meses": 23,
+          "hasta_meses": 25,
+          "tareas": [
+            {
+              "id": "e1-b5-t1",
+              "texto": "24-month checkup: second developmental and autism screening.",
+              "confianza": null
+            },
+            {
+              "id": "e1-b5-t2",
+              "texto": "2-year milestones (CDC): puts 2 words together (\"more milk\"), points to pictures in a book when you ask, shows 2 body parts, notices when someone is sad, kicks a ball, runs, eats with a spoon.",
+              "confianza": null
+            },
+            {
+              "id": "e1-b5-t3",
+              "texto": "Choose daycare or preschool for ages 2–3: play-based, small groups, teachers who talk with the children; no worksheets or desks.",
+              "confianza": "Probable"
+            },
+            {
+              "id": "e1-b5-t4",
+              "texto": "Introduce the first game with rules (memory with 4 pairs).",
+              "confianza": null
+            },
+            {
+              "id": "e1-b5-t5",
+              "texto": "Don't force potty training: most children are ready between 2 and 3 years old.",
+              "confianza": "Seguro"
+            },
+            {
+              "id": "e1-b5-t6",
+              "texto": "First six-month review with the table in the \"Quarterly review\" section.",
+              "confianza": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e2",
+      "numero": 2,
+      "titulo": "2 to 3 years",
+      "desde_meses": 24,
+      "hasta_meses": 36,
+      "foco": {
+        "texto": "language explosion, independence and handling emotions. Tantrums start here: they aren't bad behavior, they are a brain that can't brake yet.",
+        "confianza": "Seguro"
+      },
+      "notas": [],
+      "bloques": [
+        {
+          "id": "e2-b1",
+          "etiqueta": "24–27 months",
+          "desde_meses": 24,
+          "hasta_meses": 27,
+          "tareas": [
+            {
+              "id": "e2-b1-t1",
+              "texto": "Gradual start at daycare or preschool (if it applies): short days for the first weeks.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b1-t2",
+              "texto": "Open questions every day: \"what happened?\", \"and then?\".",
+              "confianza": null
+            },
+            {
+              "id": "e2-b1-t3",
+              "texto": "Balance bike; jumping with both feet; running at the park.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b1-t4",
+              "texto": "Washing her hands by herself; putting the napkins on the table.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b1-t5",
+              "texto": "Calm corner (cushions, a book about emotions) to use together, never as punishment.",
+              "confianza": "Probable"
+            },
+            {
+              "id": "e2-b1-t6",
+              "texto": "Large interlocking blocks and taller and taller buildings.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e2-b2",
+          "etiqueta": "27–30 months",
+          "desde_meses": 27,
+          "hasta_meses": 30,
+          "tareas": [
+            {
+              "id": "e2-b2-t1",
+              "texto": "30-month checkup: developmental screening.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b2-t2",
+              "texto": "Potty training only when she shows signs (tells you, stays dry for hours, is interested).",
+              "confianza": null
+            },
+            {
+              "id": "e2-b2-t3",
+              "texto": "Colors and shapes inside play, never as a test.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b2-t4",
+              "texto": "Count objects up to 5, touching each one with a finger.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b2-t5",
+              "texto": "Free art: finger paint, play dough, chunky crayons.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b2-t6",
+              "texto": "Body safety: the correct names of all body parts and the rule \"your body is yours; no one asks you to keep secrets\".",
+              "confianza": "Seguro"
+            }
+          ]
+        },
+        {
+          "id": "e2-b3",
+          "etiqueta": "30–33 months",
+          "desde_meses": 30,
+          "hasta_meses": 33,
+          "tareas": [
+            {
+              "id": "e2-b3-t1",
+              "texto": "Role play (doctor, store, teacher): she practices talking, negotiating and leading.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b3-t2",
+              "texto": "Social courage: she hands the money to the cashier or says hello to the neighbor, with you right beside her.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b3-t3",
+              "texto": "First self-control games: \"red light, green light\", \"Simon says\", freeze.",
+              "confianza": "Probable"
+            },
+            {
+              "id": "e2-b3-t4",
+              "texto": "Kitchen and backyard science: sink or float, planting a seed and watering it.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b3-t5",
+              "texto": "Swimming: getting in and out of the pool by herself, turning around and going back to the edge.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e2-b4",
+          "etiqueta": "33–36 months",
+          "desde_meses": 33,
+          "hasta_meses": 36,
+          "tareas": [
+            {
+              "id": "e2-b4-t1",
+              "texto": "3-year checkup and review of the CDC 3-year milestones.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b4-t2",
+              "texto": "2–3 fixed chores: plate to the sink, dirty clothes to the hamper, watering a plant.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b4-t3",
+              "texto": "A real apology = repairing: if she knocks over another child's tower, she helps rebuild it.",
+              "confianza": null
+            },
+            {
+              "id": "e2-b4-t4",
+              "texto": "\"Best part of the day\" at bedtime (first gratitude habit).",
+              "confianza": null
+            },
+            {
+              "id": "e2-b4-t5",
+              "texto": "If home is all Spanish, make sure of daily exposure to English outside (preschool, friends, library).",
+              "confianza": "Probable"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e3",
+      "numero": 3,
+      "titulo": "3 to 5 years",
+      "desde_meses": 36,
+      "hasta_meses": 60,
+      "foco": {
+        "texto": "self-control, early reading and number skills through play, and first responsibilities. Reading early isn't the goal; arriving at kindergarten eager to learn is.",
+        "confianza": "Probable"
+      },
+      "notas": [
+        {
+          "texto": "Playing a linear numbered board game (like Chutes and Ladders) for a few 15-min sessions improves preschoolers' number sense; playing the same board with colors instead of numbers doesn't.",
+          "confianza": "Seguro"
+        }
+      ],
+      "bloques": [
+        {
+          "id": "e3-b1",
+          "etiqueta": "3 to 3½ years",
+          "desde_meses": 36,
+          "hasta_meses": 42,
+          "tareas": [
+            {
+              "id": "e3-b1-t1",
+              "texto": "Play-based preschool (see \"Mistakes to avoid\").",
+              "confianza": null
+            },
+            {
+              "id": "e3-b1-t2",
+              "texto": "Reading with prediction: \"what do you think will happen?\" before turning the page.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b1-t3",
+              "texto": "Phonological awareness through play: rhymes, clapping syllables (\"but-ter-fly\").",
+              "confianza": null
+            },
+            {
+              "id": "e3-b1-t4",
+              "texto": "Numbered board games 2–3 times a week.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b1-t5",
+              "texto": "Keep up swimming + gymnastics or dance for coordination.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b1-t6",
+              "texto": "Getting dressed almost by herself (you only help with buttons).",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e3-b2",
+          "etiqueta": "3½ to 4 years",
+          "desde_meses": 42,
+          "hasta_meses": 48,
+          "tareas": [
+            {
+              "id": "e3-b2-t1",
+              "texto": "The letters of her name; writing it with help if she shows interest.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b2-t2",
+              "texto": "Memory and turn-taking games; 12–24 piece puzzles.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b2-t3",
+              "texto": "Social courage: ordering her own food at a restaurant.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b2-t4",
+              "texto": "New fixed chore: setting the whole table.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b2-t5",
+              "texto": "Safety: her full name, her parents' names and what to do if she gets lost (look for a mom with children or an employee).",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e3-b3",
+          "etiqueta": "4 to 4½ years",
+          "desde_meses": 48,
+          "hasta_meses": 54,
+          "tareas": [
+            {
+              "id": "e3-b3-t1",
+              "texto": "4-year checkup.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b3-t2",
+              "texto": "Counting to 20; adding with objects (\"you have 3 grapes, I give you 2\").",
+              "confianza": null
+            },
+            {
+              "id": "e3-b3-t3",
+              "texto": "Science: magnifying glass, insects, kitchen mixtures; a notebook where she draws what she sees.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b3-t4",
+              "texto": "Early music class (rhythm, singing); a formal instrument around 5–6.",
+              "confianza": "Suposición"
+            },
+            {
+              "id": "e3-b3-t5",
+              "texto": "Move up to a bike with pedals.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b3-t6",
+              "texto": "Conflicts with friends: ask \"what can you do?\" before solving it for her.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e3-b4",
+          "etiqueta": "4½ to 5 years",
+          "desde_meses": 54,
+          "hasta_meses": 60,
+          "tareas": [
+            {
+              "id": "e3-b4-t1",
+              "texto": "Swimming: survival skills (floating, treading water, reaching an exit); front crawl usually comes at 5–6.",
+              "confianza": "Seguro"
+            },
+            {
+              "id": "e3-b4-t2",
+              "texto": "Letter sounds; reading simple words only if she asks.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b4-t3",
+              "texto": "Money: three piggy banks (spend, save, give) with real coins.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b4-t4",
+              "texto": "A parent's phone number and the home address by heart.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b4-t5",
+              "texto": "Family \"show and tell\": standing up to present a drawing or project, 1 minute.",
+              "confianza": null
+            },
+            {
+              "id": "e3-b4-t6",
+              "texto": "5-year checkup and getting ready for kindergarten.",
+              "confianza": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e4",
+      "numero": 4,
+      "titulo": "5 to 8 years",
+      "desde_meses": 60,
+      "hasta_meses": 108,
+      "foco": {
+        "texto": "reading for pleasure, a solid math foundation, one sport and one instrument, and growing freedom. This is where pillar 6 (knowledge) starts to weigh more.",
+        "confianza": "Probable"
+      },
+      "notas": [
+        {
+          "texto": "The trap at this stage is Spanish staying spoken only. If she doesn't learn to read and write in Spanish, by 12 she will have lost it for anything serious.",
+          "confianza": "Probable"
+        }
+      ],
+      "bloques": [
+        {
+          "id": "e4-b1",
+          "etiqueta": "5 years, kindergarten",
+          "desde_meses": 60,
+          "hasta_meses": 72,
+          "tareas": [
+            {
+              "id": "e4-b1-t1",
+              "texto": "Reading simple words in English and in Spanish when she is ready.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b1-t2",
+              "texto": "Writing her name and short words; drawing and \"writing\" her own stories.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b1-t3",
+              "texto": "Counting to 100; adding up to 10 with objects.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b1-t4",
+              "texto": "Bike without training wheels; basic front crawl in swimming.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b1-t5",
+              "texto": "Board games with simple strategy (checkers, Uno): losing without falling apart is part of the training.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b1-t6",
+              "texto": "First responsibility with real consequences: caring for a plant or a fish.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e4-b2",
+          "etiqueta": "6 years",
+          "desde_meses": 72,
+          "hasta_meses": 84,
+          "tareas": [
+            {
+              "id": "e4-b2-t1",
+              "texto": "Her own reading 20 min a day, and you keep reading her books above her level.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b2-t2",
+              "texto": "3-line journal, alternating Spanish and English.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b2-t3",
+              "texto": "Reading and writing in Spanish 3 times a week (stories, letters to relatives).",
+              "confianza": null
+            },
+            {
+              "id": "e4-b2-t4",
+              "texto": "Addition and subtraction through play; measuring ingredients when cooking.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b2-t5",
+              "texto": "A team sport + swimming.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b2-t6",
+              "texto": "Small fixed weekly allowance; extra only for jobs beyond her usual chores.",
+              "confianza": "Suposición"
+            },
+            {
+              "id": "e4-b2-t7",
+              "texto": "Weekly chores: making her bed, packing her backpack.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e4-b3",
+          "etiqueta": "7 years",
+          "desde_meses": 84,
+          "hasta_meses": 96,
+          "tareas": [
+            {
+              "id": "e4-b3-t1",
+              "texto": "An instrument (piano or guitar) 15 min a day.",
+              "confianza": "Suposición"
+            },
+            {
+              "id": "e4-b3-t2",
+              "texto": "Visual block coding (ScratchJr, then Scratch).",
+              "confianza": null
+            },
+            {
+              "id": "e4-b3-t3",
+              "texto": "Chess or strategy games as a family once a week.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b3-t4",
+              "texto": "Cooking a simple breakfast by herself, with supervision.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b3-t5",
+              "texto": "First service project: donating toys she chose, helping an elderly neighbor.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b3-t6",
+              "texto": "Growing freedom: going alone to a nearby friend's house, buying something in a store while you wait outside.",
+              "confianza": "Probable"
+            }
+          ]
+        },
+        {
+          "id": "e4-b4",
+          "etiqueta": "8 years",
+          "desde_meses": 96,
+          "hasta_meses": 108,
+          "tareas": [
+            {
+              "id": "e4-b4-t1",
+              "texto": "Multiplication tables mastered before the end of the year.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b4-t2",
+              "texto": "Chapter books and biographies of women who built something.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b4-t3",
+              "texto": "Public speaking: presenting a 3-minute topic at home or in class.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b4-t4",
+              "texto": "First business: selling something (lemonade, crafts) and working out cost, price and profit.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b4-t5",
+              "texto": "Emergencies: when and how to call 911 and what to say.",
+              "confianza": null
+            },
+            {
+              "id": "e4-b4-t6",
+              "texto": "First conversation about puberty: in girls it can start as early as 8, so get there before her body does.",
+              "confianza": "Seguro"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e5",
+      "numero": 5,
+      "titulo": "9 to 12 years",
+      "desde_meses": 108,
+      "hasta_meses": 156,
+      "foco": {
+        "texto": "thinking and arguing, handling money, leading small things and reaching adolescence with the conversation still open. What isn't talked about with you now will be talked about with the internet later.",
+        "confianza": "Probable"
+      },
+      "notas": [
+        {
+          "texto": "The phone is the hardest decision of this stage. Jonathan Haidt proposes a basic phone without internet until ~14 and no social media before 16; his thesis is influential but disputed among researchers. The AAP (2026) sets no safe age and asks families to decide based on each girl's maturity.",
+          "confianza": "Probable"
+        }
+      ],
+      "bloques": [
+        {
+          "id": "e5-b1",
+          "etiqueta": "9 years",
+          "desde_meses": 108,
+          "hasta_meses": 120,
+          "tareas": [
+            {
+              "id": "e5-b1-t1",
+              "texto": "Ongoing conversation about puberty, the body and periods; a book for girls that she reads alone and then you talk about.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b1-t2",
+              "texto": "One-page opinion essay: position + 3 reasons + one counterargument.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b1-t3",
+              "texto": "Fractions and mental math in daily life (discounts, tips).",
+              "confianza": null
+            },
+            {
+              "id": "e5-b1-t4",
+              "texto": "A yearly project she chooses (science fair, a model, a short video).",
+              "confianza": null
+            },
+            {
+              "id": "e5-b1-t5",
+              "texto": "If she needs to keep in touch, a basic phone or a watch with calls, not a smartphone.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e5-b2",
+          "etiqueta": "10 years",
+          "desde_meses": 120,
+          "hasta_meses": 132,
+          "tareas": [
+            {
+              "id": "e5-b2-t1",
+              "texto": "A savings account in her name; she records deposits and watches the balance grow.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b2-t2",
+              "texto": "Budget for her own birthday with a fixed cap: she decides what to spend it on.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b2-t3",
+              "texto": "Advanced block coding; her first game or animation of her own.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b2-t4",
+              "texto": "Leading something small: organizing a game, a sale or an outing with friends.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b2-t5",
+              "texto": "Choosing a sport or an art to go deeper in (serious training, not just recess).",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e5-b3",
+          "etiqueta": "11 years",
+          "desde_meses": 132,
+          "hasta_meses": 144,
+          "tareas": [
+            {
+              "id": "e5-b3-t1",
+              "texto": "Pre-algebra and proportional reasoning.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b3-t2",
+              "texto": "Debate at home: arguing the side she disagrees with on a topic, then her own.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b3-t3",
+              "texto": "First real code (Python) or a simple app that solves something at home.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b3-t4",
+              "texto": "Cooking a full dinner for the family once a week.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b3-t5",
+              "texto": "Babysitting and first aid course for preteens.",
+              "confianza": "Probable"
+            }
+          ]
+        },
+        {
+          "id": "e5-b4",
+          "etiqueta": "12 years",
+          "desde_meses": 144,
+          "hasta_meses": 156,
+          "tareas": [
+            {
+              "id": "e5-b4-t1",
+              "texto": "Rules for using AI: a tutor for understanding, never a shortcut for handing in work; always check the sources.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b4-t2",
+              "texto": "A project with impact: sustained volunteering for 3+ months or a fundraiser she organizes.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b4-t3",
+              "texto": "Online safety, consent and healthy relationships: short, frequent conversations, not a single talk.",
+              "confianza": null
+            },
+            {
+              "id": "e5-b4-t4",
+              "texto": "A female mentor outside the family (a coach, a teacher, a professional she admires).",
+              "confianza": null
+            },
+            {
+              "id": "e5-b4-t5",
+              "texto": "Decide as a family the smartphone plan for 13–14, in writing and with her input.",
+              "confianza": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e6",
+      "numero": 6,
+      "titulo": "13 to 18 years",
+      "desde_meses": 156,
+      "hasta_meses": 228,
+      "foco": {
+        "texto": "she runs her own life with your backing. Your role moves from boss to adviser: each year you give her more decisions and more real consequences.",
+        "confianza": "Probable"
+      },
+      "notas": [
+        {
+          "texto": "The risk of this stage is pressure to perform. A 2019 report by the U.S. National Academies classed students at high-achieving schools as an at-risk group, alongside children in poverty, because of the pressure to excel. Anxiety and depression are more common there.",
+          "confianza": "Seguro"
+        }
+      ],
+      "bloques": [
+        {
+          "id": "e6-b1",
+          "etiqueta": "13 years",
+          "desde_meses": 156,
+          "hasta_meses": 168,
+          "tareas": [
+            {
+              "id": "e6-b1-t1",
+              "texto": "Algebra when she is ready; 5-paragraph argumentative essay.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b1-t2",
+              "texto": "First informal paid job (pet sitting, helping neighbors).",
+              "confianza": null
+            },
+            {
+              "id": "e6-b1-t3",
+              "texto": "Negotiated media plan; phone and tablet sleep outside the bedroom.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b1-t4",
+              "texto": "A one-on-one outing with you every week, even if it is a 30-min coffee.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e6-b2",
+          "etiqueta": "14 years",
+          "desde_meses": 168,
+          "hasta_meses": 180,
+          "tareas": [
+            {
+              "id": "e6-b2-t1",
+              "texto": "Smartphone with written rules that she helped draft.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b2-t2",
+              "texto": "Choosing demanding courses only in 1–2 areas she loves, not in all of them.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b2-t3",
+              "texto": "Debate, Model UN or a club where she has to speak and persuade.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b2-t4",
+              "texto": "A debit card and a monthly allowance for her clothes and outings; when it runs out, it runs out.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e6-b3",
+          "etiqueta": "15 years",
+          "desde_meses": 180,
+          "hasta_meses": 192,
+          "tareas": [
+            {
+              "id": "e6-b3-t1",
+              "texto": "First summer job or a real internship.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b3-t2",
+              "texto": "Finances: compound interest, credit, why consumer debt is expensive.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b3-t3",
+              "texto": "Academic Spanish (advanced course or official exam) or a third language.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b3-t4",
+              "texto": "Leadership project: leading a team toward a measurable goal (money raised, an event, a product).",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e6-b4",
+          "etiqueta": "16 years",
+          "desde_meses": 192,
+          "hasta_meses": 204,
+          "tareas": [
+            {
+              "id": "e6-b4-t1",
+              "texto": "Driver's license and responsibility for the cost of gas or insurance.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b4-t2",
+              "texto": "Social media, if the family followed the proposal for 16, after a conversation about comparison and algorithms.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b4-t3",
+              "texto": "College courses in high school (dual enrollment) if they exist and interest her.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b4-t4",
+              "texto": "Teaching something to younger children: leading starts with helping others grow.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e6-b5",
+          "etiqueta": "17 years",
+          "desde_meses": 204,
+          "hasta_meses": 216,
+          "tareas": [
+            {
+              "id": "e6-b5-t1",
+              "texto": "Deciding the path with her in charge: university, technical career or a business of her own; visit the options.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b5-t2",
+              "texto": "Personal essay and applications, written by her.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b5-t3",
+              "texto": "A week living \"as an adult\" at home: budget, shopping, meals, her own appointments.",
+              "confianza": null
+            }
+          ]
+        },
+        {
+          "id": "e6-b6",
+          "etiqueta": "18 years",
+          "desde_meses": 216,
+          "hasta_meses": 228,
+          "tareas": [
+            {
+              "id": "e6-b6-t1",
+              "texto": "Independence checklist: her own bank account, understanding a rental lease, health insurance, basic taxes, booking and keeping her medical appointments.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b6-t2",
+              "texto": "Knowing how to cook 10 dishes and being trained in CPR and first aid.",
+              "confianza": null
+            },
+            {
+              "id": "e6-b6-t3",
+              "texto": "Closing conversation: from today your opinion is advice, not an order; the decision is hers.",
+              "confianza": null
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errores_a_evitar": [
+    {
+      "error": "Praising intelligence (\"you're so smart!\")",
+      "por_que": "In 6 studies with 5th graders, praise for intelligence lowered motivation after a failure more than praise for effort did",
+      "en_su_lugar": "Praise concrete strategy and effort: \"you tried another way and it worked\"",
+      "confianza": "Seguro"
+    },
+    {
+      "error": "Hitting, yelling or humiliating",
+      "por_que": "The AAP concludes it increases aggression and doesn't teach self-control",
+      "en_su_lugar": "Limit script: emotion, limit, alternative, logical consequence",
+      "confianza": "Seguro"
+    },
+    {
+      "error": "Background TV and screens as a babysitter",
+      "por_que": "Linked to less language and fewer social-emotional skills",
+      "en_su_lugar": "Open-ended toys and a task beside you while you work",
+      "confianza": "Seguro"
+    },
+    {
+      "error": "Academic worksheet preschool",
+      "por_que": "In the Tennessee study, children from a state pre-K did worse and had more discipline problems in 6th grade",
+      "en_su_lugar": "Preschool based on play and conversation",
+      "confianza": "Probable"
+    },
+    {
+      "error": "A schedule packed with activities",
+      "por_que": "Without free time there is no invented play, no useful boredom and no rest",
+      "en_su_lugar": "At most 2 fixed activities a week until age 8",
+      "confianza": "Suposición"
+    },
+    {
+      "error": "Rescuing her from every frustration",
+      "por_que": "It takes away her practice at tolerating discomfort, the basis of courage",
+      "en_su_lugar": "Wait 10 seconds before helping; ask \"what could you try?\"",
+      "confianza": "Probable"
+    },
+    {
+      "error": "Comparing her with other children",
+      "por_que": "It teaches that her worth depends on winning",
+      "en_su_lugar": "Compare her only with herself 6 months ago",
+      "confianza": "Probable"
+    },
+    {
+      "error": "Threats you don't carry out",
+      "por_que": "It teaches that your words mean nothing",
+      "en_su_lugar": "Announce only consequences you will carry out, small and immediate",
+      "confianza": "Probable"
+    },
+    {
+      "error": "Speaking badly of her mother or father in front of her",
+      "por_que": "It forces her to choose sides and damages her sense of safety",
+      "en_su_lugar": "Disagreements between adults, in private",
+      "confianza": "Probable"
+    },
+    {
+      "error": "Food as a reward or punishment",
+      "por_que": "It ties food to emotions instead of to hunger",
+      "en_su_lugar": "Rewards with time together, not with sweets",
+      "confianza": "Probable"
+    }
+  ],
+  "revision_trimestral": [
+    {
+      "area": "Development",
+      "pregunta": "Does she meet the CDC milestones for her age?",
+      "alerta": "She is missing a milestone or loses a skill she had",
+      "accion": "Pediatrician now; don't wait for the next checkup"
+    },
+    {
+      "area": "Sleep",
+      "pregunta": "Does she sleep the hours for her age almost every day?",
+      "alerta": "She snores, wakes up a lot, is always tired",
+      "accion": "Review the routine; pediatrician if it continues"
+    },
+    {
+      "area": "Bond",
+      "pregunta": "Does she come to you when she gets hurt and then go back to exploring?",
+      "alerta": "She doesn't calm down with you or avoids contact",
+      "accion": "More special play; ask a professional if it persists"
+    },
+    {
+      "area": "Language",
+      "pregunta": "Does she talk more, in Spanish, than 3 months ago?",
+      "alerta": "Stalled, or she only answers in English",
+      "accion": "More reading and conversation in Spanish"
+    },
+    {
+      "area": "Self-control",
+      "pregunta": "Does she recover from tantrums sooner?",
+      "alerta": "Longer and more frequent tantrums",
+      "accion": "Check sleep, hunger and routine before discipline"
+    },
+    {
+      "area": "Curiosity",
+      "pregunta": "Does she ask questions, invent games, insist on doing it herself?",
+      "alerta": "She asks for a screen for everything",
+      "accion": "Cut back screens; more time outdoors"
+    },
+    {
+      "area": "Character",
+      "pregunta": "Does she help, share, make amends when she hurts someone?",
+      "alerta": "She always blames others",
+      "accion": "Model the apology and the repair yourself"
+    },
+    {
+      "area": "You",
+      "pregunta": "Did you keep the daily core on 80% of days? Did you yell more than you wanted?",
+      "alerta": "Exhaustion, irritability",
+      "accion": "Ask for support, cut back your own commitments: your burnout raises her too"
+    }
+  ],
+  "fuentes": [
+    {
+      "tema": "Sleep",
+      "titulo": "AASM, consensus on pediatric sleep hours (2016)",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4877308"
+    },
+    {
+      "tema": "Movement",
+      "titulo": "WHO, guidelines on physical activity, sedentary behavior and sleep for children under 5 (2019)",
+      "url": "https://www.ncbi.nlm.nih.gov/books/NBK541173/"
+    },
+    {
+      "tema": "Screens",
+      "titulo": "AAP, new policy \"Digital Ecosystems, Children, and Adolescents\" (2026)",
+      "url": "https://www.aap.org/en/news-room/news-releases/aap/2026/american-academy-of-pediatrics-calls-for-creating-a-child-friendly-digital-world/"
+    },
+    {
+      "tema": "Screens",
+      "titulo": "The AAP policy explained for families",
+      "url": "https://www.healthychildren.org/English/family-life/Media/Pages/helping-kids-thrive-in-a-digital-world-AAP-Policy-Explained.aspx"
+    },
+    {
+      "tema": "Screens",
+      "titulo": "AAP, screens for babies and background TV",
+      "url": "https://www.aap.org/en/patient-care/media-and-children/center-of-excellence-on-social-media-and-youth-mental-health/qa-portal/qa-portal-library/qa-portal-library-questions/screen-time-for-infants/"
+    },
+    {
+      "tema": "Swimming",
+      "titulo": "AAP, drowning prevention (2026)",
+      "url": "https://www.aap.org/en/news-room/news-releases/aap/2026/american-academy-of-pediatrics-updates-recommendations-on-drowning-prevention/"
+    },
+    {
+      "tema": "Swimming",
+      "titulo": "AAP, swim lessons",
+      "url": "https://www.healthychildren.org/English/safety-prevention/at-play/Pages/Swim-Lessons.aspx"
+    },
+    {
+      "tema": "Milestones",
+      "titulo": "CDC, milestones at 18 months",
+      "url": "https://www.cdc.gov/act-early/milestones/18-months.html"
+    },
+    {
+      "tema": "Milestones",
+      "titulo": "CDC, milestones at 2 years",
+      "url": "https://www.cdc.gov/act-early/milestones/2-years.html"
+    },
+    {
+      "tema": "Bond and conversation",
+      "titulo": "Harvard Center on the Developing Child, \"serve and return\"",
+      "url": "https://developingchild.harvard.edu/key-concept/serve-and-return/"
+    },
+    {
+      "tema": "Bond and conversation",
+      "titulo": "What Works Clearinghouse, dialogic reading",
+      "url": "https://ies.ed.gov/ncee/wwc/EvidenceSnapshot/135"
+    },
+    {
+      "tema": "Bilingualism",
+      "titulo": "NAEYC, benefits of speaking the home language",
+      "url": "https://www.naeyc.org/resources/pubs/tyc/summer2024/message-backpack-speak-their-home-languages"
+    },
+    {
+      "tema": "Bilingualism",
+      "titulo": "Study of bilingual Latino children",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10926980"
+    },
+    {
+      "tema": "Self-control",
+      "titulo": "Moffitt et al., PNAS (2011), Dunedin study",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3041102"
+    },
+    {
+      "tema": "Numbers",
+      "titulo": "Siegler and Ramani (2008), linear board games",
+      "url": "https://kilthub.cmu.edu/articles/journal_contribution/Playing_linear_numerical_board_games_promotes_low-income_children_s_numerical_development_/6617612"
+    },
+    {
+      "tema": "Praise",
+      "titulo": "Mueller and Dweck (1998)",
+      "url": "https://www.columbia.edu/cu/psychology/courses/3615/Readings/Mueller_Dweck.pdf"
+    },
+    {
+      "tema": "Discipline",
+      "titulo": "AAP, \"Effective Discipline to Raise Healthy Children\" (2018)",
+      "url": "https://www.healthychildren.org/English/news/Pages/AAP-Updates-Corporal-Punishment-Policy.aspx"
+    },
+    {
+      "tema": "Preschool",
+      "titulo": "NPR on the Tennessee pre-K study (2022)",
+      "url": "https://www.npr.org/2022/02/10/1079406041/researcher-says-rethink-prek-preschool-prekindergarten"
+    },
+    {
+      "tema": "Pressure to perform",
+      "titulo": "Luthar on the NASEM report (2019)",
+      "url": "https://www.psychologytoday.com/us/blog/privileged-but-pressured/202003/resilience-in-childhood-new-insights"
+    },
+    {
+      "tema": "Phones and social media",
+      "titulo": "Haidt, the four norms",
+      "url": "https://www.anxiousgeneration.com/pdfs/four-norms.pdf"
+    }
+  ]
+}

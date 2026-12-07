@@ -13,4 +13,8 @@ object TestAssets {
 
   val plan: ParentingPlan by lazy { AssetParser.parsePlan(read(AssetParser.PLAN_FILE)) }
   val phrases: PhraseBook by lazy { AssetParser.parsePhrases(read(AssetParser.PHRASES_FILE)) }
+
+  /** The content in [language] ("es" is the original at the root of assets). */
+  fun plan(language: String): ParentingPlan = AssetParser.parsePlan(read(AssetParser.path(language, AssetParser.PLAN_FILE)))
+  fun phrases(language: String): PhraseBook = AssetParser.parsePhrases(read(AssetParser.path(language, AssetParser.PHRASES_FILE)))
 }

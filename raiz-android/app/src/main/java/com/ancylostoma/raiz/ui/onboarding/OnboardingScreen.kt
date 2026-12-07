@@ -5,10 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,11 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -46,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -57,13 +48,15 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ancylostoma.raiz.R
-import com.ancylostoma.raiz.ui.settings.DataViewModel
-import com.ancylostoma.raiz.ui.settings.ImportFromCopyButton
 import com.ancylostoma.raiz.ui.common.BirthDatePickerDialog
 import com.ancylostoma.raiz.ui.common.CaregiverSelector
 import com.ancylostoma.raiz.ui.common.SectionCard
 import com.ancylostoma.raiz.ui.common.SectionTitle
+import com.ancylostoma.raiz.ui.common.WelcomeArt
 import com.ancylostoma.raiz.ui.common.formatDate
+import com.ancylostoma.raiz.ui.common.sym
+import com.ancylostoma.raiz.ui.settings.DataViewModel
+import com.ancylostoma.raiz.ui.settings.ImportFromCopyButton
 import java.time.LocalDate
 
 /** Two steps; only the birth date is required (SPEC 6.1). */
@@ -104,26 +97,13 @@ fun OnboardingScreen(vm: OnboardingViewModel, data: DataViewModel, modifier: Mod
 }
 
 @Composable
-private fun Logo() {
-  Box(
-    Modifier
-      .size(88.dp)
-      .clip(CircleShape)
-      .background(MaterialTheme.colorScheme.primary),
-    contentAlignment = Alignment.Center,
-  ) {
-    Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(132.dp))
-  }
-}
-
-@Composable
 private fun StepChild(draft: OnboardingDraft, vm: OnboardingViewModel) {
   var picking by rememberSaveable { mutableStateOf(false) }
   val today = remember { LocalDate.now() }
 
   Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-    Logo()
-    Spacer(Modifier.padding(top = 16.dp))
+    WelcomeArt(size = 156.dp)
+    Spacer(Modifier.padding(top = 12.dp))
     Text(
       stringResource(R.string.onb_welcome_title),
       style = MaterialTheme.typography.headlineSmall,
@@ -140,7 +120,7 @@ private fun StepChild(draft: OnboardingDraft, vm: OnboardingViewModel) {
   }
 
   SectionCard {
-    SectionTitle(stringResource(R.string.onb_birth_title), icon = Icons.Filled.DateRange)
+    SectionTitle(stringResource(R.string.onb_birth_title), icon = sym(R.drawable.sym_child_care))
     if (draft.birthDate != null) {
       Text(stringResource(R.string.onb_birth_selected, formatDate(draft.birthDate)), style = MaterialTheme.typography.bodyLarge)
     }
@@ -159,7 +139,7 @@ private fun StepChild(draft: OnboardingDraft, vm: OnboardingViewModel) {
   }
 
   SectionCard {
-    SectionTitle(stringResource(R.string.onb_who_title))
+    SectionTitle(stringResource(R.string.onb_who_title), icon = sym(R.drawable.sym_group))
     CaregiverSelector(draft.caregiver, vm::setCaregiver)
   }
 
@@ -189,8 +169,8 @@ private fun StepFinal(vm: OnboardingViewModel) {
   )
 
   SectionCard {
-    NoticeRow(Icons.Filled.Info, stringResource(R.string.medical_notice))
-    NoticeRow(Icons.Filled.Lock, stringResource(R.string.privacy_notice))
+    NoticeRow(sym(R.drawable.sym_info), stringResource(R.string.medical_notice))
+    NoticeRow(sym(R.drawable.sym_lock), stringResource(R.string.privacy_notice))
   }
 
   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -203,7 +183,7 @@ private fun StepFinal(vm: OnboardingViewModel) {
       asked = true
     }
     SectionCard {
-      SectionTitle(stringResource(R.string.notif_title), icon = Icons.Filled.Notifications)
+      SectionTitle(stringResource(R.string.notif_title), icon = sym(R.drawable.sym_notifications))
       Text(stringResource(R.string.notif_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
       when {
         granted -> Text(stringResource(R.string.notif_granted), style = MaterialTheme.typography.bodyMedium)

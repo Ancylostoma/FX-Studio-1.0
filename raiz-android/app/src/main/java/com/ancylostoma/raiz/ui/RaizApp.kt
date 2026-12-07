@@ -1,15 +1,11 @@
 package com.ancylostoma.raiz.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.materialIcon
-import androidx.compose.material.icons.materialPath
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,7 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
@@ -42,6 +37,7 @@ import androidx.navigation.toRoute
 import com.ancylostoma.raiz.R
 import com.ancylostoma.raiz.data.prefs.UserSettings
 import com.ancylostoma.raiz.ui.common.appViewModel
+import com.ancylostoma.raiz.ui.common.sym
 import com.ancylostoma.raiz.ui.onboarding.OnboardingScreen
 import com.ancylostoma.raiz.ui.onboarding.OnboardingViewModel
 import com.ancylostoma.raiz.ui.phrases.PhrasesScreen
@@ -81,25 +77,13 @@ sealed interface OpenTarget {
   data object Review : OpenTarget
 }
 
-/** Quote marks, for the Frases tab. */
-private val QuoteIcon: ImageVector by lazy {
-  materialIcon(name = "Raiz.Quote") {
-    materialPath {
-      moveTo(6f, 17f); horizontalLineToRelative(3f); lineToRelative(2f, -4f); verticalLineTo(7f); horizontalLineTo(5f)
-      verticalLineToRelative(6f); horizontalLineToRelative(3f); close()
-      moveTo(14f, 17f); horizontalLineToRelative(3f); lineToRelative(2f, -4f); verticalLineTo(7f); horizontalLineToRelative(-6f)
-      verticalLineToRelative(6f); horizontalLineToRelative(3f); close()
-    }
-  }
-}
-
-private data class Tab(val route: Any, val label: Int, val icon: () -> ImageVector)
+private data class Tab(val route: Any, val label: Int, @DrawableRes val icon: Int)
 
 private val tabs = listOf(
-  Tab(TodayRoute, R.string.tab_today) { Icons.Filled.Home },
-  Tab(PlanRoute, R.string.tab_plan) { Icons.Filled.DateRange },
-  Tab(PhrasesRoute, R.string.tab_phrases) { QuoteIcon },
-  Tab(SettingsRoute, R.string.tab_settings) { Icons.Filled.Settings },
+  Tab(TodayRoute, R.string.tab_today, R.drawable.sym_today),
+  Tab(PlanRoute, R.string.tab_plan, R.drawable.sym_calendar_month),
+  Tab(PhrasesRoute, R.string.tab_phrases, R.drawable.sym_format_quote),
+  Tab(SettingsRoute, R.string.tab_settings, R.drawable.sym_settings),
 )
 
 /** Toolbar title for screens reached from a tab. */
@@ -247,7 +231,7 @@ private fun AppScaffold(nav: NavHostController, content: @Composable (PaddingVal
             NavigationBarItem(
               selected = selected,
               onClick = { nav.navigateToTab(tab.route) },
-              icon = { Icon(tab.icon(), contentDescription = null) },
+              icon = { Icon(sym(tab.icon), contentDescription = null) },
               label = { Text(stringResource(tab.label), style = MaterialTheme.typography.labelMedium) },
               colors = NavigationBarItemDefaults.colors(
                 selectedIconColor = MaterialTheme.colorScheme.onPrimary,

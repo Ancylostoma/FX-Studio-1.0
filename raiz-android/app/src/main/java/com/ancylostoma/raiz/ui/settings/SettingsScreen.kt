@@ -1,54 +1,56 @@
 package com.ancylostoma.raiz.ui.settings
 
 import android.Manifest
+import android.app.LocaleManager
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.LocaleList
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Face
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
-import androidx.compose.material3.Switch
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
@@ -66,30 +68,33 @@ import com.ancylostoma.raiz.data.prefs.NotificationSettings
 import com.ancylostoma.raiz.data.prefs.PhraseSlot
 import com.ancylostoma.raiz.data.prefs.RotationSettings
 import com.ancylostoma.raiz.data.prefs.ScreenPrefsRepository
-import com.ancylostoma.raiz.data.prefs.WallpaperSettings
+import com.ancylostoma.raiz.data.prefs.ThemeMode
 import com.ancylostoma.raiz.data.prefs.UserPrefsRepository
 import com.ancylostoma.raiz.data.prefs.UserSettings
+import com.ancylostoma.raiz.data.prefs.WallpaperSettings
+import com.ancylostoma.raiz.ui.common.BabyAvatar
 import com.ancylostoma.raiz.ui.common.BirthDatePickerDialog
 import com.ancylostoma.raiz.ui.common.CaregiverSelector
 import com.ancylostoma.raiz.ui.common.ExpandableCard
 import com.ancylostoma.raiz.ui.common.Intents
 import com.ancylostoma.raiz.ui.common.LinkRow
-import com.ancylostoma.raiz.ui.common.SectionCard
+import com.ancylostoma.raiz.ui.common.NavCard
+import com.ancylostoma.raiz.ui.common.ScreenTitle
 import com.ancylostoma.raiz.ui.common.SwitchRow
 import com.ancylostoma.raiz.ui.common.TimePickerDialog
 import com.ancylostoma.raiz.ui.common.TimeRow
-import com.ancylostoma.raiz.ui.common.formatTime
-import com.ancylostoma.raiz.ui.common.SectionTitle
-import com.ancylostoma.raiz.ui.common.ScreenTitle
+import com.ancylostoma.raiz.ui.common.categoryIcon
 import com.ancylostoma.raiz.ui.common.formatDate
+import com.ancylostoma.raiz.ui.common.formatTime
+import com.ancylostoma.raiz.ui.common.sym
 import com.ancylostoma.raiz.widget.PhraseWidgetReceiver
+import java.time.LocalDate
+import java.time.LocalTime
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.LocalTime
 
 class SettingsViewModel(
   private val prefs: UserPrefsRepository,
@@ -109,6 +114,7 @@ class SettingsViewModel(
 
   fun saveChild(birth: LocalDate, name: String) = viewModelScope.launch { prefs.setChild(birth, name) }
   fun setCaregiver(c: Caregiver) = viewModelScope.launch { prefs.setCaregiver(c) }
+  fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { prefs.setThemeMode(mode) }
 
   fun setDailyEnabled(value: Boolean) = viewModelScope.launch {
     screen.setNotificationsEnabled(value)
@@ -140,7 +146,10 @@ class SettingsViewModel(
   fun setDiscreet(value: Boolean) = viewModelScope.launch { screen.setDiscreet(value) }
 }
 
-/** Settings (SPEC 6.10): child, who uses the app, phrases on the phone's screens, your data, About. */
+/**
+ * Settings (SPEC 6.10). Every section is a folded card with one line of state, so the
+ * screen reads as a short list; a card opens in place.
+ */
 @Composable
 fun SettingsScreen(vm: SettingsViewModel, data: DataViewModel, onOpenWallpaper: () -> Unit, modifier: Modifier = Modifier) {
   val settings by vm.settings.collectAsStateWithLifecycle()
@@ -148,21 +157,15 @@ fun SettingsScreen(vm: SettingsViewModel, data: DataViewModel, onOpenWallpaper: 
   val notifications by vm.notifications.collectAsStateWithLifecycle()
   val wallpaper by vm.wallpaper.collectAsStateWithLifecycle()
   val s = settings ?: return
-  val context = LocalContext.current
 
   LazyColumn(
     modifier = modifier.fillMaxSize(),
     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
-    verticalArrangement = Arrangement.spacedBy(14.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     item { ScreenTitle(stringResource(R.string.tab_settings)) }
-    item { ChildCard(s, onSave = vm::saveChild) }
-    item {
-      SectionCard {
-        SectionTitle(stringResource(R.string.settings_who), icon = Icons.Filled.Person)
-        CaregiverSelector(s.caregiver, { vm.setCaregiver(it) })
-      }
-    }
+    item { ChildCard(s, onSave = vm::saveChild, onCaregiver = vm::setCaregiver) }
+    item { AppearanceCard(s.themeMode, onTheme = vm::setThemeMode) }
     item {
       DailyPhraseCard(
         notifications,
@@ -174,16 +177,12 @@ fun SettingsScreen(vm: SettingsViewModel, data: DataViewModel, onOpenWallpaper: 
     }
     item { WidgetCard() }
     item {
-      SectionCard {
-        SectionTitle(stringResource(R.string.settings_wallpaper), icon = Icons.Filled.Home)
-        Text(
-          stringResource(if (wallpaper.enabled) R.string.wallpaper_status_on else R.string.wallpaper_status_off),
-          style = MaterialTheme.typography.bodyLarge,
-        )
-        Button(onClick = onOpenWallpaper, modifier = Modifier.heightIn(min = 48.dp)) {
-          Text(stringResource(R.string.settings_wallpaper_open))
-        }
-      }
+      NavCard(
+        title = stringResource(R.string.settings_wallpaper),
+        icon = sym(R.drawable.sym_wallpaper),
+        subtitle = stringResource(if (wallpaper.enabled) R.string.settings_wallpaper_on else R.string.settings_wallpaper_off),
+        onClick = onOpenWallpaper,
+      )
     }
     item {
       RotationCard(
@@ -195,41 +194,106 @@ fun SettingsScreen(vm: SettingsViewModel, data: DataViewModel, onOpenWallpaper: 
       )
     }
     item { DataCard(data) }
-    item {
-      SectionCard {
-        SectionTitle(stringResource(R.string.settings_about), icon = Icons.Filled.Info)
-        Text(stringResource(R.string.medical_notice), style = MaterialTheme.typography.bodyLarge)
-        Text(stringResource(R.string.privacy_notice), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-          stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
+    item { AboutCard(vm.content) }
+  }
+}
+
+@Composable
+private fun AboutCard(content: ContentRepository) {
+  val context = LocalContext.current
+  var licenses by rememberSaveable { mutableStateOf(false) }
+  ExpandableCard(
+    stringResource(R.string.settings_about),
+    icon = sym(R.drawable.sym_info),
+    subtitle = stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
+  ) {
+    Text(stringResource(R.string.medical_notice), style = MaterialTheme.typography.bodyLarge)
+    Text(stringResource(R.string.privacy_notice), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.heightIn(min = 6.dp))
+    Text(stringResource(R.string.settings_plan_sources), style = MaterialTheme.typography.titleSmall)
+    content.plan.sources.forEach { LinkRow(it.title, { Intents.openUrl(context, it.url) }) }
+    Spacer(Modifier.heightIn(min = 6.dp))
+    TextButton(onClick = { licenses = !licenses }, modifier = Modifier.heightIn(min = 48.dp)) {
+      Text(stringResource(if (licenses) R.string.settings_licenses_hide else R.string.settings_licenses))
     }
-    item {
-      ExpandableCard(stringResource(R.string.settings_plan_sources)) {
-        vm.content.plan.sources.forEach { LinkRow(it.title, { Intents.openUrl(context, it.url) }) }
-      }
-    }
-    item {
-      ExpandableCard(stringResource(R.string.settings_font_licenses)) {
-        Text(stringResource(R.string.settings_font_licenses_body), style = MaterialTheme.typography.bodyMedium)
-        FONT_LICENSES.forEach { file ->
-          val license = remember(file) { vm.content.license(file) } // 4 KB asset, read once when opened
-          Text(
-            license,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
+    if (licenses) {
+      Text(stringResource(R.string.settings_licenses_body), style = MaterialTheme.typography.bodyMedium)
+      LICENSES.forEach { file ->
+        val license = remember(file) { content.license(file) } // a few KB each, read once when opened
+        Text(license, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
     }
   }
 }
 
+/** Light, dark or the phone's choice. Android 12+ also tints the system's own screens. */
 @Composable
-private fun ChildCard(s: UserSettings, onSave: (LocalDate, String) -> Unit) {
+private fun AppearanceCard(mode: ThemeMode, onTheme: (ThemeMode) -> Unit) {
+  val options = listOf(
+    Triple(ThemeMode.SYSTEM, R.string.theme_system, R.drawable.sym_brightness_auto),
+    Triple(ThemeMode.LIGHT, R.string.theme_light, R.drawable.sym_light_mode),
+    Triple(ThemeMode.DARK, R.string.theme_dark, R.drawable.sym_dark_mode),
+  )
+  val current = stringResource(options.first { it.first == mode }.second)
+  ExpandableCard(
+    stringResource(R.string.settings_appearance),
+    icon = sym(R.drawable.sym_palette),
+    subtitle = stringResource(R.string.settings_theme_now, current),
+  ) {
+    Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleSmall)
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+      options.forEachIndexed { i, (value, label, icon) ->
+        SegmentedButton(
+          selected = value == mode,
+          onClick = { onTheme(value) },
+          shape = SegmentedButtonDefaults.itemShape(i, options.size),
+          icon = { Icon(sym(icon), contentDescription = null, modifier = Modifier.size(18.dp)) },
+          modifier = Modifier.heightIn(min = 48.dp),
+        ) { Text(stringResource(label), maxLines = 1) }
+      }
+    }
+    Spacer(Modifier.heightIn(min = 8.dp))
+    Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.titleSmall)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      LanguageChoice()
+    } else {
+      // Before Android 13 an app cannot pick its own language without the AppCompat library.
+      Text(
+        stringResource(R.string.settings_language_phone),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+  }
+}
+
+/**
+ * Android 13+: the app's own language, as in the phone's settings for each app. Changing it
+ * recreates the screen in the new language; the activity then refreshes the plan's texts.
+ */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+@Composable
+private fun LanguageChoice() {
+  val context = LocalContext.current
+  val manager = remember { context.getSystemService(LocaleManager::class.java) }
+  val current = remember { manager?.applicationLocales?.takeIf { !it.isEmpty }?.get(0)?.language }
+  val options = listOf(null to R.string.language_system, "es" to R.string.language_es, "en" to R.string.language_en)
+  SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+    options.forEachIndexed { i, (tag, label) ->
+      SegmentedButton(
+        selected = tag == current,
+        onClick = {
+          manager?.applicationLocales = if (tag == null) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
+        },
+        shape = SegmentedButtonDefaults.itemShape(i, options.size),
+        modifier = Modifier.heightIn(min = 48.dp),
+      ) { Text(stringResource(label), maxLines = 1) }
+    }
+  }
+}
+
+@Composable
+private fun ChildCard(s: UserSettings, onSave: (LocalDate, String) -> Unit, onCaregiver: (Caregiver) -> Unit) {
   var birth by rememberSaveable(s.birthDate) { mutableStateOf(s.birthDate) }
   var name by rememberSaveable(s.childName) { mutableStateOf(s.childName.orEmpty()) }
   var picking by rememberSaveable { mutableStateOf(false) }
@@ -237,8 +301,12 @@ private fun ChildCard(s: UserSettings, onSave: (LocalDate, String) -> Unit) {
   val changed = birth != s.birthDate || name.trim() != s.childName.orEmpty()
   LaunchedEffect(changed) { if (changed) saved = false }
 
-  SectionCard {
-    SectionTitle(stringResource(R.string.settings_child), icon = Icons.Filled.Face)
+  val summary = listOfNotNull(s.childName, s.birthDate?.let { formatDate(it) }).joinToString(" · ")
+  ExpandableCard(
+    stringResource(R.string.settings_child),
+    subtitle = summary.ifEmpty { null },
+    leading = { BabyAvatar(size = 40.dp) },
+  ) {
     birth?.let { Text(stringResource(R.string.settings_birth, formatDate(it)), style = MaterialTheme.typography.bodyLarge) }
     OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
       Text(stringResource(R.string.onb_birth_change))
@@ -258,6 +326,9 @@ private fun ChildCard(s: UserSettings, onSave: (LocalDate, String) -> Unit) {
       modifier = Modifier.heightIn(min = 48.dp),
     ) { Text(stringResource(R.string.settings_save)) }
     if (saved && !changed) Text(stringResource(R.string.settings_saved), style = MaterialTheme.typography.bodyMedium)
+    Spacer(Modifier.heightIn(min = 8.dp))
+    Text(stringResource(R.string.settings_who), style = MaterialTheme.typography.titleSmall)
+    CaregiverSelector(s.caregiver, onCaregiver)
   }
 
   if (picking) {
@@ -300,11 +371,19 @@ private fun DailyPhraseCard(
     allowed = notificationsAllowed(context)
   }
 
-  SectionCard {
-    SectionTitle(stringResource(R.string.settings_daily), icon = Icons.Filled.Notifications)
+  val perDay = n.slots.count { it.enabled }
+  ExpandableCard(
+    stringResource(R.string.settings_daily),
+    icon = sym(R.drawable.sym_notifications),
+    subtitle = if (n.enabled && perDay > 0) {
+      pluralStringResource(R.plurals.settings_daily_count, perDay, perDay)
+    } else {
+      stringResource(R.string.settings_daily_off)
+    },
+  ) {
     SwitchRow(
       title = stringResource(R.string.settings_daily_switch),
-      body = stringResource(R.string.settings_daily_switch_body),
+      body = null,
       checked = n.enabled,
       onCheckedChange = onEnabled,
     )
@@ -314,11 +393,6 @@ private fun DailyPhraseCard(
       }
       TimeRow(stringResource(R.string.settings_quiet_start), n.quietStart, { editing = TimeField.QUIET_START })
       TimeRow(stringResource(R.string.settings_quiet_end), n.quietEnd, { editing = TimeField.QUIET_END })
-      Text(
-        stringResource(R.string.settings_quiet_body),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
       if (!allowed) {
         Text(stringResource(R.string.settings_notif_off), style = MaterialTheme.typography.bodyMedium)
         OutlinedButton(
@@ -376,9 +450,11 @@ private fun WidgetCard() {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val canPin = remember { AppWidgetManager.getInstance(context)?.isRequestPinAppWidgetSupported == true }
-  SectionCard {
-    SectionTitle(stringResource(R.string.settings_widget), icon = Icons.Filled.Star)
-    Text(stringResource(R.string.settings_widget_body), style = MaterialTheme.typography.bodyLarge)
+  ExpandableCard(
+    stringResource(R.string.settings_widget),
+    icon = sym(R.drawable.sym_widgets),
+    subtitle = stringResource(R.string.settings_widget_body),
+  ) {
     if (canPin) {
       Button(
         onClick = { scope.launch { GlanceAppWidgetManager(context).requestPinGlanceAppWidget(PhraseWidgetReceiver::class.java) } },
@@ -403,18 +479,25 @@ private fun RotationCard(
   onIncludeCustom: (Boolean) -> Unit,
   onDiscreet: (Boolean) -> Unit,
 ) {
-  SectionCard {
-    SectionTitle(
-      stringResource(R.string.settings_rotation),
-      icon = Icons.Filled.FavoriteBorder,
-      subtitle = stringResource(R.string.settings_rotation_body),
-    )
+  val active = r.activeCategories?.count { id -> categories.any { it.first == id } }
+  ExpandableCard(
+    stringResource(R.string.settings_rotation),
+    icon = sym(R.drawable.sym_format_quote),
+    subtitle = if (active == null) {
+      stringResource(R.string.settings_rotation_all)
+    } else {
+      pluralStringResource(R.plurals.settings_rotation_some, categories.size, active, categories.size)
+    },
+  ) {
+    Text(stringResource(R.string.settings_rotation_body), style = MaterialTheme.typography.bodyMedium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       categories.forEach { (id, name) ->
         FilterChip(
           selected = r.activeCategories == null || id in r.activeCategories,
           onClick = { onToggle(id) },
           label = { Text(name) },
+          leadingIcon = { Icon(sym(categoryIcon(id)), contentDescription = null, modifier = Modifier.size(18.dp)) },
+          modifier = Modifier.heightIn(min = 48.dp),
         )
       }
     }
@@ -423,4 +506,4 @@ private fun RotationCard(
   }
 }
 
-private val FONT_LICENSES = listOf("OFL-Lora.txt", "OFL-NunitoSans.txt")
+private val LICENSES = listOf("OFL-Lora.txt", "OFL-NunitoSans.txt", "Apache-2.0-MaterialSymbols.txt")

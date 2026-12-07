@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -49,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.SavedStateHandle
@@ -62,8 +64,11 @@ import com.ancylostoma.raiz.data.assets.PhraseCategory
 import com.ancylostoma.raiz.data.prefs.Caregiver
 import com.ancylostoma.raiz.data.prefs.UserPrefsRepository
 import com.ancylostoma.raiz.domain.PhraseCandidate
+import com.ancylostoma.raiz.ui.common.BooksArt
 import com.ancylostoma.raiz.ui.common.ScreenTitle
 import com.ancylostoma.raiz.ui.common.SectionCard
+import com.ancylostoma.raiz.ui.common.categoryIcon
+import com.ancylostoma.raiz.ui.common.sym
 import com.ancylostoma.raiz.ui.theme.Lora
 import com.ancylostoma.raiz.wallpaper.ApplyResult
 import kotlinx.coroutines.Dispatchers
@@ -218,7 +223,7 @@ fun PhrasesScreen(vm: PhrasesViewModel, modifier: Modifier = Modifier) {
         Chip(state.filter == FILTER_ALL, stringResource(R.string.phrases_all)) { vm.setFilter(FILTER_ALL) }
         Chip(state.filter == FILTER_FAVORITES, stringResource(R.string.phrases_favorites)) { vm.setFilter(FILTER_FAVORITES) }
         Chip(state.filter == FILTER_MINE, mineLabel) { vm.setFilter(FILTER_MINE) }
-        state.categories.forEach { c -> Chip(state.filter == c.id, c.name) { vm.setFilter(c.id) } }
+        state.categories.forEach { c -> Chip(state.filter == c.id, c.name, icon = categoryIcon(c.id)) { vm.setFilter(c.id) } }
       }
     }
     if (state.filter == FILTER_MINE) {
@@ -241,18 +246,26 @@ fun PhrasesScreen(vm: PhrasesViewModel, modifier: Modifier = Modifier) {
     }
     if (empty != null) {
       item {
-        Text(
-          stringResource(empty),
-          modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-          style = MaterialTheme.typography.bodyLarge,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Column(
+          Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+          BooksArt(size = 96.dp)
+          Spacer(Modifier.padding(top = 8.dp))
+          Text(
+            stringResource(empty),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+          )
+        }
       }
     }
     items(state.phrases, key = { it.id }) { p ->
       PhraseCard(
         phrase = p,
         categoryLabel = if (p.custom) mineLabel else names[p.category] ?: p.category,
+        categoryIcon = if (p.custom) R.drawable.sym_format_quote else categoryIcon(p.category),
         favorite = p.id in state.favoriteIds,
         onFavorite = { vm.toggleFavorite(p.id) },
         onWallpaper = { vm.useAsWallpaper(p.id) },
@@ -276,6 +289,7 @@ private val PhraseStyle = TextStyle(fontFamily = Lora, fontSize = 18.sp, lineHei
 private fun PhraseCard(
   phrase: PhraseCandidate,
   categoryLabel: String,
+  categoryIcon: Int,
   favorite: Boolean,
   onFavorite: () -> Unit,
   onWallpaper: () -> Unit,
@@ -287,11 +301,15 @@ private fun PhraseCard(
     Row(verticalAlignment = Alignment.Top) {
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(phrase.text, style = PhraseStyle)
-        Text(
-          categoryLabel.uppercase(),
-          style = MaterialTheme.typography.labelSmall,
-          color = MaterialTheme.colorScheme.secondary,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Icon(sym(categoryIcon), contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(6.dp))
+          Text(
+            categoryLabel.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.secondary,
+          )
+        }
       }
       Column(horizontalAlignment = Alignment.CenterHorizontally) {
         IconToggleButton(checked = favorite, onCheckedChange = { onFavorite() }) {
@@ -364,11 +382,12 @@ private fun WritePhraseDialog(onSave: (String) -> Unit, onDismiss: () -> Unit) {
   )
 }
 @Composable
-private fun Chip(selected: Boolean, label: String, onClick: () -> Unit) {
+private fun Chip(selected: Boolean, label: String, icon: Int? = null, onClick: () -> Unit) {
   FilterChip(
     selected = selected,
     onClick = onClick,
     label = { Text(label, style = MaterialTheme.typography.labelLarge) },
+    leadingIcon = icon?.let { { Icon(sym(it), contentDescription = null, modifier = Modifier.size(18.dp)) } },
     shape = CircleShape,
     colors = FilterChipDefaults.filterChipColors(
       containerColor = MaterialTheme.colorScheme.surfaceContainerLow,

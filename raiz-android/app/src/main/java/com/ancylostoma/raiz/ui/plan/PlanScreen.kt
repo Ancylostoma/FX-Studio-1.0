@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -29,7 +32,6 @@ import com.ancylostoma.raiz.data.assets.ParentingPlan
 import com.ancylostoma.raiz.data.assets.Stage
 import com.ancylostoma.raiz.domain.PlanPosition
 import com.ancylostoma.raiz.domain.StageResolver
-import com.ancylostoma.raiz.ui.common.CheckRow
 import com.ancylostoma.raiz.ui.common.ConfidenceChip
 import com.ancylostoma.raiz.ui.common.ExpandableCard
 import com.ancylostoma.raiz.ui.common.Intents
@@ -39,12 +41,10 @@ import com.ancylostoma.raiz.ui.common.ScreenTitle
 import com.ancylostoma.raiz.ui.common.SectionCard
 import com.ancylostoma.raiz.ui.common.SectionTitle
 import com.ancylostoma.raiz.ui.common.SwitchRow
+import com.ancylostoma.raiz.ui.common.TaskCheckRow
 import com.ancylostoma.raiz.ui.common.formatDateRange
+import com.ancylostoma.raiz.ui.common.sym
 import java.time.LocalDate
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material3.Button
-import androidx.compose.foundation.layout.heightIn
 
 /** Plan (SPEC 6.3): emphasis chart, stages with real dates and tasks, and the reference sections. */
 @Composable
@@ -63,14 +63,14 @@ fun PlanScreen(vm: PlanViewModel, onOpenReview: () -> Unit, modifier: Modifier =
     item {
       // SPEC 6.5: the quarterly review is reached from Plan (and from its reminder).
       SectionCard {
-        SectionTitle(stringResource(R.string.review_title), icon = Icons.Filled.DateRange)
+        SectionTitle(stringResource(R.string.review_title), icon = sym(R.drawable.sym_calendar_month))
         Text(stringResource(R.string.plan_review_body), style = MaterialTheme.typography.bodyLarge)
         Button(onClick = onOpenReview, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.plan_review_open)) }
       }
     }
     item {
       SectionCard {
-        SectionTitle(stringResource(R.string.plan_emphasis_title))
+        SectionTitle(stringResource(R.string.plan_emphasis_title), icon = sym(R.drawable.sym_trending_up))
         EmphasisChart(plan, state.currentStageIndex)
         Text(
           stringResource(R.string.plan_emphasis_legend),
@@ -82,7 +82,7 @@ fun PlanScreen(vm: PlanViewModel, onOpenReview: () -> Unit, modifier: Modifier =
 
     when (state.position) {
       is PlanPosition.BeforePlan -> item {
-        SectionCard { Text(stringResource(R.string.plan_not_started, resolver.firstMonth), style = MaterialTheme.typography.titleMedium) }
+        SectionCard { Text(pluralStringResource(R.plurals.plan_not_started, resolver.firstMonth, resolver.firstMonth), style = MaterialTheme.typography.titleMedium) }
       }
       PlanPosition.Finished -> item {
         SectionCard { Text(stringResource(R.string.plan_finished), style = MaterialTheme.typography.titleMedium) }
@@ -185,12 +185,7 @@ private fun BlockSection(
     )
   }
   block.tasks.forEach { task ->
-    CheckRow(
-      checked = task.id in doneTaskIds,
-      onCheckedChange = { onTask(task.id, it) },
-      title = task.text,
-      confidence = task.confidence,
-    )
+    TaskCheckRow(task.text, checked = task.id in doneTaskIds, onCheckedChange = { onTask(task.id, it) }, confidence = task.confidence)
   }
   if (block.tasks.all { it.id in doneTaskIds }) {
     Text(stringResource(R.string.block_complete), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
@@ -200,14 +195,14 @@ private fun BlockSection(
 @Composable
 private fun ReferenceSections(plan: ParentingPlan, onOpen: (String) -> Unit) {
   Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-    ExpandableCard(stringResource(R.string.plan_principles)) {
+    ExpandableCard(stringResource(R.string.plan_principles), icon = sym(R.drawable.sym_auto_stories)) {
       plan.principles.forEach {
         Text(it.text, style = MaterialTheme.typography.bodyMedium)
         ConfidenceChip(it.confidence)
         Spacer(Modifier.padding(top = 6.dp))
       }
     }
-    ExpandableCard(stringResource(R.string.plan_pillars)) {
+    ExpandableCard(stringResource(R.string.plan_pillars), icon = sym(R.drawable.sym_landscape)) {
       plan.pillars.forEach {
         Text("${it.id}. ${it.name}", style = MaterialTheme.typography.titleSmall)
         Text(stringResource(R.string.pillar_produces, it.produces), style = MaterialTheme.typography.bodyMedium)
@@ -216,7 +211,7 @@ private fun ReferenceSections(plan: ParentingPlan, onOpen: (String) -> Unit) {
         Spacer(Modifier.padding(top = 6.dp))
       }
     }
-    ExpandableCard(stringResource(R.string.plan_mistakes)) {
+    ExpandableCard(stringResource(R.string.plan_mistakes), icon = sym(R.drawable.sym_info)) {
       plan.mistakesToAvoid.forEach {
         Text(it.error, style = MaterialTheme.typography.titleSmall)
         Text(stringResource(R.string.mistake_why, it.why), style = MaterialTheme.typography.bodyMedium)
@@ -225,7 +220,7 @@ private fun ReferenceSections(plan: ParentingPlan, onOpen: (String) -> Unit) {
         Spacer(Modifier.padding(top = 6.dp))
       }
     }
-    ExpandableCard(stringResource(R.string.plan_sources)) {
+    ExpandableCard(stringResource(R.string.plan_sources), icon = sym(R.drawable.sym_menu_book)) {
       plan.sources.forEach { source ->
         Text(source.topic, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         LinkRow(source.title, onClick = { onOpen(source.url) })

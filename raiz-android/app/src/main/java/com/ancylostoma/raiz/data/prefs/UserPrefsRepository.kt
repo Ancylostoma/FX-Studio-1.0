@@ -13,11 +13,15 @@ import java.time.LocalDate
 /** Who uses the app (SPEC 1.1). Anything but DAD hides `voz: "masculina"` phrases. */
 enum class Caregiver { DAD, MOM, OTHER }
 
+/** Light or dark: the phone's choice by default, or fixed in the app's settings. */
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
 data class UserSettings(
   val onboardingDone: Boolean = false,
   val birthDate: LocalDate? = null,
   val childName: String? = null,
   val caregiver: Caregiver = Caregiver.DAD,
+  val themeMode: ThemeMode = ThemeMode.SYSTEM,
 )
 
 /** The phrase on the Today card, kept for the whole day until "otra" is tapped. */
@@ -31,6 +35,7 @@ class UserPrefsRepository(private val store: DataStore<Preferences>) {
       birthDate = p[BIRTH_DATE]?.let(LocalDate::parse),
       childName = p[CHILD_NAME]?.takeIf { it.isNotBlank() },
       caregiver = p[CAREGIVER]?.let { runCatching { Caregiver.valueOf(it) }.getOrNull() } ?: Caregiver.DAD,
+      themeMode = p[THEME]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM,
     )
   }
 
@@ -60,6 +65,10 @@ class UserPrefsRepository(private val store: DataStore<Preferences>) {
     store.edit { it[CAREGIVER] = caregiver.name }
   }
 
+  suspend fun setThemeMode(mode: ThemeMode) {
+    store.edit { it[THEME] = mode.name }
+  }
+
   suspend fun setDailyPhrase(phrase: DailyPhrase) {
     store.edit {
       it[DAILY_PHRASE_ID] = phrase.phraseId
@@ -86,6 +95,7 @@ class UserPrefsRepository(private val store: DataStore<Preferences>) {
     private val CAREGIVER = stringPreferencesKey("caregiver")
     private val DAILY_PHRASE_ID = stringPreferencesKey("daily_phrase_id")
     private val DAILY_PHRASE_DATE = stringPreferencesKey("daily_phrase_date")
+    private val THEME = stringPreferencesKey("theme_mode")
 
     internal val RETIRED_KEYS: List<Preferences.Key<*>> = listOf(
       stringPreferencesKey("trusted_contacts"),

@@ -28,7 +28,8 @@ class AppContainer(context: Context) {
   private val appContext = context.applicationContext
 
   val clock: Clock = Clock.systemDefaultZone()
-  val content = ContentRepository.fromAssets(appContext.assets)
+  /** The plan and the phrases follow the language of the app's own texts (values or values-es). */
+  val content = ContentRepository.fromAssets(appContext.assets) { appContext.getString(R.string.locale_tag) }
   val database: RaizDatabase by lazy { RaizDatabase.create(appContext) }
   // Created here (one container per process) rather than with the top-level delegate,
   // so each Application instance, including each Robolectric test, gets its own store.
@@ -37,7 +38,14 @@ class AppContainer(context: Context) {
   val screenPrefs = ScreenPrefsRepository(store)
   val reminderPrefs = ReminderPrefs(store)
 
-  val stageResolver: StageResolver by lazy { StageResolver(content.plan) }
+  @Volatile private var resolver: StageResolver? = null
+
+  /** Built again only when the plan changes, which happens when the app's language changes. */
+  val stageResolver: StageResolver
+    get() {
+      val plan = content.plan
+      return resolver?.takeIf { it.plan === plan } ?: StageResolver(plan).also { resolver = it }
+    }
 
   val progress: ProgressRepository by lazy {
     ProgressRepository(database.taskDao(), database.habitDao(), clock)

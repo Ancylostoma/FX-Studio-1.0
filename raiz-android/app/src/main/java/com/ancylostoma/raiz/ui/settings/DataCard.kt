@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -41,21 +40,21 @@ import com.ancylostoma.raiz.data.backup.Backup
 import com.ancylostoma.raiz.data.backup.BackupRepository
 import com.ancylostoma.raiz.data.backup.BackupSummary
 import com.ancylostoma.raiz.data.backup.ImportCheck
-import com.ancylostoma.raiz.ui.common.SectionCard
-import com.ancylostoma.raiz.ui.common.SectionTitle
+import com.ancylostoma.raiz.ui.common.ExpandableCard
 import com.ancylostoma.raiz.ui.common.rememberDateFormatter
+import com.ancylostoma.raiz.ui.common.sym
+import java.time.Clock
+import java.time.LocalDate
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Clock
-import java.time.LocalDate
 
 /** Export, import and delete, as the screens see them (implemented by DataActions). */
 interface DataService {
@@ -226,9 +225,12 @@ fun DataCard(vm: DataViewModel) {
   val pickCopy = rememberImportPicker(vm)
   DataMessages(vm)
 
-  SectionCard {
-    SectionTitle(stringResource(R.string.data_title), icon = Icons.Filled.Lock)
-    Text(stringResource(R.string.data_body), style = MaterialTheme.typography.bodyLarge)
+  ExpandableCard(
+    stringResource(R.string.data_title),
+    icon = sym(R.drawable.sym_lock),
+    subtitle = stringResource(R.string.data_subtitle),
+  ) {
+    Text(stringResource(R.string.data_body), style = MaterialTheme.typography.bodyMedium)
     Spacer(Modifier.heightIn(min = 4.dp))
     Button(
       onClick = {
