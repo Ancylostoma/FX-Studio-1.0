@@ -162,6 +162,7 @@
     <string name="settings_licenses_hide">Ocultar licencias</string>
     <string name="settings_licenses_body">Tipografías Lora y Nunito Sans (SIL Open Font License 1.1). Iconos Material Symbols de Google (Apache 2.0).</string>
     <string name="settings_version">Versión %1$s</string>
+    <string name="settings_content_version">Contenido: plan versión %1$d, frases versión %2$d. Se actualiza con la app.</string>
     <!-- Phase 2: own phrases and actions on a phrase -->
     <string name="phrases_mine">Mis frases</string>
     <string name="phrases_write">Escribir una frase</string>

@@ -217,6 +217,12 @@ private fun AboutCard(content: ContentRepository) {
   ) {
     Text(stringResource(R.string.medical_notice), style = MaterialTheme.typography.bodyLarge)
     Text(stringResource(R.string.privacy_notice), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // Which content this phone has: it changes only with an app update.
+    Text(
+      stringResource(R.string.settings_content_version, content.plan.version, content.phrases.version),
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     Spacer(Modifier.heightIn(min = 6.dp))
     Text(stringResource(R.string.settings_plan_sources), style = MaterialTheme.typography.titleSmall)
     content.plan.sources.forEach { LinkRow(it.title, { Intents.openUrl(context, it.url) }) }

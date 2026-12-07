@@ -17,6 +17,7 @@ El texto del plan y de las frases vive en `app/src/main/assets/` y no se copia a
 | 4 | Menos texto, íconos e ilustraciones propias, tema claro/oscuro, inglés | Hecha |
 | 4b | Inglés para cualquier familia, fondo animado | Hecha |
 | 4c | Español para cualquier familia, Ida y vuelta (contador de conversación) | Hecha |
+| 4d | Firma con tu llave (APK y AAB), actualizar el contenido sin perder el progreso | Hecha |
 | — | Preparación para la Play Store | Pendiente |
 
 ## Tema e idioma
@@ -29,7 +30,8 @@ El texto del plan y de las frases vive en `app/src/main/assets/` y no se copia a
 
 ## Conseguir la APK sin compilar
 
-GitHub → **Actions** → *Build Raíz APK* → la última ejecución → artefacto **raiz-debug-apk**.
+GitHub → **Actions** → *Build Raíz APK* → la última ejecución → artefacto **raiz-debug-apk** (firmada con la llave de pruebas).
+Cuando estén los secretos de tu llave (ver "Firmar con tu llave") también trae **raiz-release-apk** y **raiz-aab**, firmados por ti.
 También trae **raiz-screenshots**, con capturas de las pantallas generadas por las pruebas.
 
 ## Instalar en el teléfono
@@ -66,30 +68,85 @@ La prueba instrumentada de Room necesita un teléfono o emulador conectado:
 ./gradlew connectedDebugAndroidTest
 ```
 
-## Release firmada
+## Firmar con tu llave
 
-1. Crea la llave una sola vez y guárdala bien (si la pierdes, no podrás actualizar la app en la Play Store):
+La APK `raiz-debug-apk` va firmada con la llave de pruebas, que es pública en este repositorio: sirve para probar, no para
+publicar. Para que la app salga firmada con una llave que solo tienes tú:
 
-   ```bash
-   keytool -genkeypair -v -keystore raiz-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias raiz
-   ```
-
-2. Crea `keystore.properties` en esta carpeta. Está en `.gitignore`; **nunca se sube al repositorio**.
-
-   ```properties
-   storeFile=raiz-release.jks
-   storePassword=…
-   keyAlias=raiz
-   keyPassword=…
-   ```
-
-3. Compila:
+1. **Crea la llave una sola vez.** En una computadora con Java, o desde el navegador del teléfono con un Codespace de GitHub
+   (en el repositorio: *Code → Codespaces → Create codespace*). En la terminal, dentro de `raiz-android` (ahí `*.jks` nunca se sube):
 
    ```bash
-   ./gradlew assembleRelease
+   cd raiz-android
    ```
 
-   La APK firmada queda en `app/build/outputs/apk/release/app-release.apk`.
+   ```bash
+   keytool -genkeypair -v -keystore raiz-release.jks -alias raiz -keyalg RSA -keysize 2048 -validity 10000
+   ```
+
+   Pide una contraseña (usa una larga) y unos datos (nombre, país) que quedan dentro del certificado.
+
+2. **Guárdala bien:** `raiz-release.jks` y la contraseña, en dos lugares seguros fuera del repositorio (un gestor de contraseñas y
+   un pendrive, por ejemplo). En un Codespace, descarga el archivo con clic derecho → *Download*. Si la pierdes antes de publicar,
+   haces otra; después de publicar, Google puede cambiar la llave de subida, pero es un trámite.
+
+3. **Pásala a texto** y ábrela para copiarla:
+
+   ```bash
+   base64 -w0 raiz-release.jks > /tmp/llave.txt
+   ```
+
+   ```bash
+   code /tmp/llave.txt
+   ```
+
+   (En macOS, sin Codespace: `base64 -i raiz-release.jks -o /tmp/llave.txt` y ábrelo con cualquier editor.)
+
+4. **Secretos en GitHub:** *Settings → Secrets and variables → Actions → New repository secret*:
+   - `RAIZ_KEYSTORE_BASE64`: todo el texto de `/tmp/llave.txt`.
+   - `RAIZ_STORE_PASSWORD`: la contraseña.
+   - Solo si usaste otro alias u otra contraseña para la llave: `RAIZ_KEY_ALIAS` y `RAIZ_KEY_PASSWORD`.
+
+   Después borra `/tmp/llave.txt` y, si usaste un Codespace, bórralo también (*Codespaces → … → Delete*).
+
+5. El siguiente build de Actions sube además **raiz-release-apk** (para instalar en el teléfono) y **raiz-aab** (para Google Play),
+   firmados con tu llave. Si por error salieran con la llave de pruebas, el build falla.
+
+**Pasar de la APK de pruebas a la tuya:** Android no instala una app firmada con otra llave encima de la anterior. Antes exporta
+una copia (Ajustes → Tus datos → Exportar copia), desinstala, instala la nueva e importa la copia. Pasará una vez más al instalar
+desde Google Play, porque Google firma lo que instala con su propia llave; la tuya queda como "llave de subida".
+
+En tu computadora, sin Actions: crea `keystore.properties` en esta carpeta (está en `.gitignore`; **nunca se sube**) y compila.
+
+```properties
+storeFile=raiz-release.jks
+storePassword=…
+keyAlias=raiz
+```
+
+```bash
+./gradlew assembleRelease bundleRelease
+```
+
+Quedan en `app/build/outputs/apk/release/app-release.apk` y `app/build/outputs/bundle/release/app-release.aab`. Sin llave, la
+release sale sin firmar: nunca con la llave de pruebas.
+
+## Actualizar el contenido
+
+La app no tiene internet, así que el contenido nuevo llega con una versión nueva de la app (Play Store o APK). Las casillas
+marcadas, los hábitos y las favoritas se mantienen.
+
+1. Edita `app/src/main/assets/plan_crianza.json` y `frases.json`, y lo mismo en `app/src/main/assets/en/`. Los dos idiomas tienen
+   la misma estructura, los mismos ids y el mismo orden.
+2. **Ids:** lo nuevo lleva un id nuevo (`f124`, `e2-b3-t9`…) y ese id se agrega a `app/src/test/resources/shipped_ids.txt`. Un id
+   nunca se cambia ni se reutiliza: el progreso guardado en los teléfonos apunta a él. Para quitar algo, su línea pasa a
+   `retired …  # motivo`. Los hábitos por edad se numeran por posición: los nuevos van al final.
+3. Sube `"version"` en los cuatro archivos (plan y frases, en español y en inglés).
+4. Sube los cambios. Las pruebas de Actions avisan si falta un id, si los idiomas no coinciden, si una frase pasa de 140
+   caracteres o si vuelven palabras con género. Si pasan, el `raiz-aab` nuevo se sube a Google Play. El número de versión
+   sube solo con cada build.
+
+Ajustes → Acerca de muestra qué versión del contenido tiene el teléfono.
 
 ## Privacidad
 

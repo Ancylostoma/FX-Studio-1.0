@@ -7,11 +7,17 @@ plugins {
   id("com.google.devtools.ksp")
 }
 
-// Release signing (SPEC 13): read from keystore.properties, which is never committed.
+// Release signing (SPEC 13) with the owner's own key. On GitHub Actions it comes from the
+// RAIZ_* secrets; on a computer, from keystore.properties. Neither is ever committed. Without
+// a key the release stays unsigned, so it can never go out signed with the shared test key.
 val keystoreProps = Properties().apply {
   val f = rootProject.file("keystore.properties")
   if (f.exists()) f.inputStream().use { load(it) }
 }
+fun signing(env: String, prop: String): String? =
+  System.getenv(env)?.takeIf { it.isNotBlank() } ?: keystoreProps.getProperty(prop)?.takeIf { it.isNotBlank() }
+val releaseStoreFile: File? = System.getenv("RAIZ_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }?.let(::File)
+  ?: keystoreProps.getProperty("storeFile")?.let(rootProject::file)
 
 android {
   namespace = "com.ancylostoma.raiz"
@@ -35,12 +41,14 @@ android {
       keyAlias = "androiddebugkey"
       keyPassword = "android"
     }
-    if (keystoreProps.getProperty("storeFile") != null) {
+    if (releaseStoreFile != null) {
       create("release") {
-        storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
-        storePassword = keystoreProps.getProperty("storePassword")
-        keyAlias = keystoreProps.getProperty("keyAlias")
-        keyPassword = keystoreProps.getProperty("keyPassword")
+        val password = signing("RAIZ_STORE_PASSWORD", "storePassword")
+        storeFile = releaseStoreFile
+        storePassword = password
+        keyAlias = signing("RAIZ_KEY_ALIAS", "keyAlias") ?: "raiz"
+        // keytool's default (PKCS12) keystores use one password for the store and the key.
+        keyPassword = signing("RAIZ_KEY_PASSWORD", "keyPassword") ?: password
       }
     }
   }

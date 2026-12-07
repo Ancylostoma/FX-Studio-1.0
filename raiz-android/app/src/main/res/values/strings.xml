@@ -163,6 +163,7 @@
     <string name="settings_licenses_hide">Hide licenses</string>
     <string name="settings_licenses_body">Lora and Nunito Sans typefaces (SIL Open Font License 1.1). Material Symbols icons by Google (Apache 2.0).</string>
     <string name="settings_version">Version %1$s</string>
+    <string name="settings_content_version">Content: plan version %1$d, phrases version %2$d. It updates with the app.</string>
     <!-- Phase 2: own phrases and actions on a phrase -->
     <string name="phrases_mine">My phrases</string>
     <string name="phrases_write">Write a phrase</string>

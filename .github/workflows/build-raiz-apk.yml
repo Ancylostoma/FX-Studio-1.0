@@ -36,6 +36,55 @@ jobs:
           name: raiz-debug-apk
           path: raiz-android/app/build/outputs/apk/debug/app-debug.apk
 
+      # The owner's key, from the repository secrets (README, "Firmar con tu llave"). The test key in
+      # the repository is public, so a release is only built with this one.
+      - name: Llave de Raíz
+        env:
+          KEYSTORE_B64: ${{ secrets.RAIZ_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/raiz.jks"
+            echo "RAIZ_KEYSTORE_PATH=$RUNNER_TEMP/raiz.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Falta el secreto RAIZ_KEYSTORE_BASE64: no se genera la versión firmada con tu llave (APK y AAB). Ver README, «Firmar con tu llave»."
+          fi
+
+      - name: APK y AAB firmados con tu llave
+        if: env.RAIZ_KEYSTORE_PATH != ''
+        env:
+          RAIZ_STORE_PASSWORD: ${{ secrets.RAIZ_STORE_PASSWORD }}
+          RAIZ_KEY_ALIAS: ${{ secrets.RAIZ_KEY_ALIAS }}
+          RAIZ_KEY_PASSWORD: ${{ secrets.RAIZ_KEY_PASSWORD }}
+        run: |
+          ./gradlew assembleRelease bundleRelease --stacktrace
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          apk=$("$apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -m1 'certificate DN')
+          aab=$(keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab | grep -m1 'Owner:')
+          echo "APK: $apk"
+          echo "AAB: $aab"
+          case "$apk$aab" in
+            *"Android Debug"*) echo "::error::Firmada con la llave de pruebas, no con la tuya."; exit 1 ;;
+          esac
+          [ -n "$apk" ] && [ -n "$aab" ] || { echo "::error::La APK o el AAB no quedaron firmados."; exit 1; }
+
+      - name: Subir APK firmada (para instalar en el teléfono)
+        if: env.RAIZ_KEYSTORE_PATH != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: raiz-release-apk
+          path: raiz-android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Subir AAB firmado (para Google Play)
+        if: env.RAIZ_KEYSTORE_PATH != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: raiz-aab
+          path: raiz-android/app/build/outputs/bundle/release/app-release.aab
+
+      - name: Borrar la llave del runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/raiz.jks"
+
       - name: Subir capturas de las pruebas
         if: always()
         uses: actions/upload-artifact@v4

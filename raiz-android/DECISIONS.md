@@ -383,6 +383,33 @@ después Play Store". La preparación para la Play Store queda para la siguiente
   conversación por sesión; un teléfono sobre la mesa lo hará peor. Por eso la pantalla dice "Es una estimación" y sirve para comparar días,
   no para evaluar a nadie. No se probó en un teléfono real.
 
+## Firma con la llave del dueño
+
+- **Por qué:** el repositorio es público y la llave de pruebas (`pruebas.keystore`, contraseña `android`) también. Cualquiera podría
+  firmar con ella una APK que se instale encima de la tuya. La llave propia se guarda fuera del repositorio.
+- **Dónde vive:** en los secretos de GitHub Actions (`RAIZ_KEYSTORE_BASE64`, `RAIZ_STORE_PASSWORD`; alias `raiz` por defecto) o, en
+  una computadora, en `keystore.properties`. Las llaves que crea `keytool` (PKCS12) usan una sola contraseña, así que basta con dos
+  secretos. El runner borra la llave al terminar.
+- **Nunca con la de pruebas:** sin llave propia la release sale sin firmar. Con llave, Actions comprueba quién firmó la APK y el AAB
+  y falla si es la de pruebas ("Android Debug").
+- **Google Play [Probable]:** con la firma de apps de Google Play (obligatoria para apps nuevas), tu llave es la llave de subida y
+  Google firma lo que instalan los teléfonos con la suya. Por eso la APK firmada por ti y la de Play no se actualizan una sobre otra.
+- **Probado aquí [Seguro]** con una llave desechable: la APK y el AAB salen firmados con ella, sin llave salen sin firmar y con la de
+  pruebas el control falla. Con los secretos reales en GitHub no se probó: los crea el dueño.
+
+## Actualizar el contenido sin internet
+
+- **No se descarga contenido.** Bajarlo de un servidor obligaría a pedir `INTERNET` y rompería la promesa principal de la app
+  (SPEC 1, principio 3). El contenido nuevo llega con una versión nueva de la app.
+- **El progreso no se pierde:** los teléfonos guardan ids (tareas marcadas, días de hábitos, favoritas, categorías elegidas).
+  `shipped_ids.txt` lista cada id publicado y `ContentUpdateTest` falla si una actualización quita uno, si agrega uno sin
+  registrarlo o si reutiliza uno retirado, en los dos idiomas. Los hábitos por edad se guardan por posición (`age-0`…), así que
+  los nuevos van al final; esto la prueba no lo puede ver.
+- **Las cantidades son mínimos:** `AssetCountsTest` pedía exactamente 142 tareas y 123 frases; ahora pide al menos eso, para
+  que agregar contenido no rompa las pruebas. La forma del plan (6 etapas, de 15 a 228 meses, 10 hábitos núcleo) sigue fija.
+- **Versión visible:** Ajustes → Acerca de dice qué versión del plan y de las frases tiene el teléfono. Las dos lenguas llevan
+  siempre la misma.
+
 ## Privacidad
 
 - La app sigue sin permiso de internet, sin cuentas y sin analíticas. La copia automática de Android (Auto Backup) sigue apagada.

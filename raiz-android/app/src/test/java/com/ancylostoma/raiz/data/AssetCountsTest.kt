@@ -8,14 +8,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** SPEC 3.1: the assets parse with the strict models and have the expected counts. */
+/**
+ * SPEC 3.1: the assets parse with the strict models. Content updates only add (ContentUpdateTest
+ * guards every id), so the amounts are minimums; the shape of the plan is fixed.
+ */
 class AssetCountsTest {
 
   @Test fun planCounts() {
     val plan = TestAssets.plan
     assertEquals(6, plan.stages.size)
-    assertEquals(27, plan.stages.sumOf { it.blocks.size })
-    assertEquals(142, plan.stages.sumOf { s -> s.blocks.sumOf { it.tasks.size } })
+    assertTrue(plan.stages.sumOf { it.blocks.size } >= 27)
+    assertTrue(plan.stages.sumOf { s -> s.blocks.sumOf { it.tasks.size } } >= 142)
     assertEquals(10, plan.coreHabits.habits.size)
     assertEquals(8, plan.quarterlyReview.size)
     assertEquals(7, plan.pillars.size)
@@ -26,9 +29,9 @@ class AssetCountsTest {
   @Test fun phraseCounts() {
     // Version 2 (owner request): growth-oriented, 70 kept from v1 with their ids and text, 53 new.
     val book = TestAssets.phrases
-    assertEquals(123, book.phrases.size)
-    assertEquals(11, book.categories.size)
-    assertEquals(44, book.phrases.count { it.isMasculine })
+    assertTrue(book.phrases.size >= 123)
+    assertTrue(book.categories.size >= 11)
+    assertTrue(book.phrases.count { it.isMasculine } >= 44)
     assertTrue("no crisis phrases", book.phrases.none { it.safety })
     assertTrue("fits the 140-character limit", book.phrases.all { it.text.length <= 140 })
     val categoryIds = book.categories.map { it.id }.toSet()
