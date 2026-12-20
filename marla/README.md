@@ -44,6 +44,8 @@ Levanta la pila:
 docker compose up -d --build
 ```
 
+**En Windows** puedes saltarte los pasos anteriores: con Docker Desktop abierto, abre PowerShell en la carpeta `marla` y ejecuta `powershell -ExecutionPolicy Bypass -File scripts\windows-setup.ps1`. El script crea `.env` con una contraseña y una clave aleatorias, arranca la pila y espera a que responda.
+
 Abre `http://localhost:8787`. La primera cuenta registrada es la del propietario; después el registro queda cerrado (`ALLOW_REGISTRATION=false`). Luego, en **Ajustes → Proveedores de IA**, añade tu proveedor (clave de Anthropic, endpoint compatible con OpenAI u Ollama).
 
 Ollama local opcional:

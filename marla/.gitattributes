@@ -1,0 +1,5 @@
+# Shell scripts must keep LF endings even when cloned on Windows (autocrlf).
+*.sh text eol=lf
+gradlew text eol=lf
+# PowerShell scripts use Windows line endings.
+*.ps1 text eol=crlf

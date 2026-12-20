@@ -34,7 +34,8 @@ COPY apps/server/prisma apps/server/prisma
 COPY apps/server/prisma.config.ts apps/server/
 COPY --from=build /app/apps/web/dist apps/web/dist
 COPY docker/entrypoint.sh /usr/local/bin/marla-entrypoint
-RUN chmod +x /usr/local/bin/marla-entrypoint
+# Strip CR in case the sources were checked out with Windows line endings.
+RUN sed -i 's/\r$//' /usr/local/bin/marla-entrypoint && chmod +x /usr/local/bin/marla-entrypoint
 WORKDIR /app/apps/server
 ENV PORT=8787 SERVE_WEB_DIST=/app/apps/web/dist
 USER node
