@@ -103,14 +103,14 @@ export default function TasksPage() {
           {tasks.data && tasks.data.length > 0 && (
             <ul className="flex flex-col divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
               {tasks.data.map((task) => (
-                <li key={task.id} className="flex flex-wrap items-center gap-2 p-3">
+                <li key={task.id} className="flex flex-wrap items-center gap-2 p-3 pl-3 sm:flex-nowrap">
                   <input
                     type="checkbox"
                     aria-label={task.title}
                     checked={task.status === 'completed'}
                     onChange={(e) => update.mutate({ id: task.id, data: { status: e.target.checked ? 'completed' : 'pending' } })}
                   />
-                  <button type="button" onClick={() => setEditing(task)} className="min-w-0 flex-1 text-left">
+                  <button type="button" onClick={() => setEditing(task)} className="min-w-0 flex-1 basis-[calc(100%-2rem)] text-left sm:basis-0">
                     <div className={`text-sm font-medium ${task.status === 'completed' ? 'text-slate-400 line-through' : ''}`}>{task.title}</div>
                     <div className="flex flex-wrap gap-2 text-xs text-slate-500">
                       {task.dueAt && (

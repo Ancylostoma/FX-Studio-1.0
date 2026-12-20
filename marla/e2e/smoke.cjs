@@ -30,6 +30,11 @@ const step = async (name, fn) => {
   });
   page.on('dialog', (d) => void d.accept());
   page.setDefaultTimeout(15_000);
+  /** Hash navigation is same-document: wait for the target page heading before asserting. */
+  const go = async (hash, heading) => {
+    await page.goto(`${BASE}/#${hash}`);
+    await page.getByRole('heading', { name: heading, level: 1 }).waitFor();
+  };
 
   try {
     await step('first run: register the owner account', async () => {
@@ -48,14 +53,14 @@ const step = async (name, fn) => {
     });
 
     await step('settings: add a local OpenAI-compatible provider and test it', async () => {
-      await page.goto(`${BASE}/#/settings`);
+      await go('/settings', 'Ajustes y seguridad');
       await page.getByRole('button', { name: 'Añadir proveedor' }).click();
       const dlg = page.getByRole('dialog');
       await dlg.getByLabel('Tipo').selectOption('openai_compatible');
       await dlg.getByLabel('Modelo').fill('mock-model');
       await dlg.getByLabel('URL base').fill(LLM);
       await dlg.getByRole('button', { name: 'Guardar' }).click();
-      await page.getByText('Local (los datos se quedan en tu infraestructura)').waitFor();
+      await page.getByText('Local (los datos no salen de tu infraestructura)').waitFor();
       await page.getByRole('button', { name: 'Probar' }).first().click();
       await page.getByText(/Conexión correcta/).waitFor();
     });
@@ -72,12 +77,12 @@ const step = async (name, fn) => {
     });
 
     await step('tasks: the task created by the agent is listed', async () => {
-      await page.goto(`${BASE}/#/tasks`);
-      await page.getByText('Estudiar para el examen de prueba').waitFor();
+      await go('/tasks', 'Mis tareas');
+      await page.locator('main').getByText('Estudiar para el examen de prueba', { exact: true }).waitFor();
     });
 
     await step('facebook: honest banner, group with capability indicators, assisted paste + analysis', async () => {
-      await page.goto(`${BASE}/#/facebook`);
+      await go('/facebook', 'Comunidades de Facebook');
       await page.getByText(/retiró la API de Grupos|removed the Groups API|no puede leer ni publicar/i).first().waitFor();
       await page.getByLabel('Nombre').fill('Vecinos del barrio');
       await page.getByLabel(/Enlace del grupo/).fill('https://www.facebook.com/groups/vecinos-prueba');
@@ -92,30 +97,30 @@ const step = async (name, fn) => {
     });
 
     await step('academic: Canvas demo data is clearly labelled and the dashboard loads', async () => {
-      await page.goto(`${BASE}/#/academic`);
+      await go('/academic', 'Panel académico');
       await page.getByRole('button', { name: 'Probar con datos de demostración' }).click();
       await page.getByText(/Datos de demostración/).first().waitFor();
-      await page.getByText('Próximas entregas (14 días)').waitFor();
+      await page.getByText('Entregas próximas (14 días)').waitFor();
       await page.getByRole('button', { name: 'Crear plan de estudio' }).click();
       await page.getByText(/tareas de preparación creadas/).waitFor();
       await page.screenshot({ path: path.join(OUT, '04-academic.png') });
     });
 
     await step('connectors: catalog shows maturity, Canvas demo account listed', async () => {
-      await page.goto(`${BASE}/#/connectors`);
+      await go('/connectors', 'Aplicaciones conectadas');
       await page.getByText('Probado con datos simulados').first().waitFor();
       await page.getByText('Canvas (demo)').waitFor();
     });
 
     await step('schedules: create a deadline monitor every 4 h', async () => {
-      await page.goto(`${BASE}/#/schedules`);
+      await go('/schedules', 'Revisiones programadas');
       await page.getByRole('button', { name: 'Nueva revisión' }).first().click();
       const dlg = page.getByRole('dialog');
       await dlg.getByLabel('Tipo').selectOption('deadline_monitor');
       await dlg.getByLabel('Frecuencia').selectOption('interval');
       await dlg.getByRole('button', { name: 'Cada 4 h' }).click();
       await dlg.getByRole('button', { name: 'Crear' }).click();
-      await page.getByRole('heading', { name: 'Monitor de fechas límite' }).waitFor();
+      await page.getByRole('heading', { name: 'Vigilar fechas límite' }).waitFor();
     });
 
     await step('emergency STOP pauses everything and resume restores it', async () => {
@@ -127,7 +132,7 @@ const step = async (name, fn) => {
     });
 
     await step('activity timeline and audit log contain the session events', async () => {
-      await page.goto(`${BASE}/#/activity`);
+      await go('/activity', 'Historial de actividad');
       await page.getByText('create_task', { exact: false }).first().waitFor();
       await page.getByRole('tab', { name: 'Auditoría' }).click();
       await page.getByText('auth.register').waitFor();
