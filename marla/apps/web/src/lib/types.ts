@@ -1,0 +1,255 @@
+import type { ApprovalStatus, TaskStatus } from '@marla/shared';
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  locale: 'es' | 'en';
+  timezone: string;
+  aiConsent: boolean;
+  aiConsentAt: string | null;
+  agentMemoryWrites: boolean;
+  automationStopped: boolean;
+  retentionDays: number;
+  notifyEmail: boolean;
+  notifyPush: boolean;
+  createdAt: string;
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  description: string | null;
+  status: TaskStatus;
+  priority: 'low' | 'normal' | 'high' | 'urgent';
+  dueAt: string | null;
+  projectId: string | null;
+  source: string;
+  externalRef: string | null;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string | null;
+  status: string;
+  createdAt: string;
+  taskCount: number;
+  completedCount: number;
+}
+
+export interface Approval {
+  id: string;
+  status: ApprovalStatus;
+  action: string;
+  title: string;
+  targetAccount: string;
+  destination: string;
+  consequences: string;
+  payload: unknown;
+  result: unknown;
+  error: string | null;
+  expiresAt: string | null;
+  createdAt: string;
+  decidedAt: string | null;
+  executedAt: string | null;
+  connectorId: string | null;
+  runId: string | null;
+}
+
+export interface Activity {
+  id: string;
+  type: string;
+  summary: string;
+  connector: string | null;
+  dataAccessed: string | null;
+  requiresApproval: boolean;
+  details: unknown;
+  runId: string | null;
+  createdAt: string;
+}
+
+export interface AuditEntry {
+  id: string;
+  actor: string;
+  action: string;
+  connector: string | null;
+  approvalId: string | null;
+  result: string;
+  details: unknown;
+  ip: string | null;
+  createdAt: string;
+}
+
+export interface Notification {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  link: string | null;
+  important: boolean;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface Connector {
+  id: string;
+  type: string;
+  name: string;
+  label: string;
+  status: string;
+  mode: string;
+  config: Record<string, unknown>;
+  permissions: { read: boolean; draft: boolean; action: boolean; ai: boolean };
+  hasCredentials: boolean;
+  lastCheckedAt: string | null;
+  lastSuccessAt: string | null;
+  lastError: string | null;
+  maturity: string;
+  createdAt: string;
+}
+
+export interface CatalogEntry {
+  type: string;
+  name: string;
+  description: string;
+  maturity: string;
+  authModes: string[];
+  requirements: string[];
+  limitations: string[];
+  oauthProvider: string | null;
+  oauthReady: boolean;
+  docsUrl?: string | null;
+}
+
+export interface Schedule {
+  id: string;
+  name: string;
+  kind: string;
+  cron: string | null;
+  intervalMinutes: number | null;
+  timezone: string;
+  enabled: boolean;
+  paused: boolean;
+  config: Record<string, unknown>;
+  nextRunAt: string | null;
+  lastRunAt: string | null;
+  lastSuccessAt: string | null;
+  lastStatus: string | null;
+  lastError: string | null;
+  consecutiveFailures: number;
+  connectorId: string | null;
+  projectId: string | null;
+  description?: string;
+  connector?: { id: string; label: string; type: string; status: string } | null;
+}
+
+export interface JobRun {
+  id: string;
+  scheduleId: string | null;
+  kind: string;
+  status: string;
+  scheduledFor: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  error: string | null;
+  output: unknown;
+  attempts: number;
+  createdAt: string;
+}
+
+export interface Provider {
+  id: string;
+  kind: 'anthropic' | 'openai_compatible' | 'ollama';
+  label: string;
+  model: string;
+  baseUrl: string | null;
+  isDefault: boolean;
+  hasApiKey: boolean;
+  external: boolean;
+  settings: { effort?: string; fallbacks?: boolean };
+  lastTestAt: string | null;
+  lastTestOk: boolean | null;
+  lastTestError: string | null;
+}
+
+export interface Briefing {
+  id: string;
+  kind: string;
+  content: string;
+  aiSummary: string | null;
+  data: { title?: string; sections?: { title: string; lines: string[]; connectorId?: string | null; aiAllowed?: boolean }[] } | null;
+  createdAt: string;
+}
+
+export interface Draft {
+  id: string;
+  kind: string;
+  targetType: string | null;
+  targetId: string | null;
+  title: string;
+  content: string;
+  tone: string | null;
+  status: string;
+  approvalId: string | null;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Run {
+  id: string;
+  status: TaskStatus;
+  trigger: string;
+  specialist: string | null;
+  input: string | null;
+  output: string | null;
+  error: string | null;
+  iterations: number;
+  inputTokens: number;
+  outputTokens: number;
+  conversationId: string | null;
+  parentRunId: string | null;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
+export interface Conversation {
+  id: string;
+  title: string;
+  projectId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Message {
+  id: string;
+  role: 'user' | 'assistant' | 'tool' | 'system';
+  content: string;
+  toolCalls: { id: string; name: string; input: unknown }[] | null;
+  toolName: string | null;
+  runId: string | null;
+  createdAt: string;
+}
+
+export interface Memory {
+  id: string;
+  kind: string;
+  content: string;
+  source: string;
+  pinned: boolean;
+  createdAt: string;
+}
+
+export interface DocumentItem {
+  id: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  summary: string | null;
+  text?: string;
+  createdAt: string;
+}

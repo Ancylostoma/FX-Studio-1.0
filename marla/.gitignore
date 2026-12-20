@@ -1,0 +1,22 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+apps/server/src/generated/
+apps/server/uploads/
+apps/web/dev-dist/
+*.log
+# Android
+apps/web/android/app/build/
+apps/web/android/build/
+apps/web/android/.gradle/
+apps/web/android/local.properties
+apps/web/android/app/src/main/assets/public/
+apps/web/android/capacitor-cordova-android-plugins/
+*.keystore
+*.jks
+google-services.json
+test-results/
+playwright-report/

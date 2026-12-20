@@ -1,0 +1,171 @@
+/**
+ * End-to-end smoke test: real production build of the API + web app, real PostgreSQL/Redis,
+ * a mock OpenAI-compatible model (mock-llm.cjs) and Chromium. Run via `bash e2e/run.sh`.
+ * Fails on any uncaught page error or CSP violation.
+ */
+const { chromium } = require('playwright');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const BASE = process.env.E2E_BASE_URL || 'http://localhost:8790';
+const LLM = process.env.E2E_LLM_URL || 'http://127.0.0.1:8799/v1';
+const OUT = process.env.E2E_OUT || path.join(__dirname, 'output');
+fs.mkdirSync(OUT, { recursive: true });
+
+const step = async (name, fn) => {
+  process.stdout.write(`• ${name} … `);
+  const t0 = Date.now();
+  await fn();
+  console.log(`ok (${Date.now() - t0} ms)`);
+};
+
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, locale: 'es-ES', timezoneId: 'America/New_York' });
+  const page = await ctx.newPage();
+  const problems = [];
+  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !/Failed to load resource: the server responded with a status of 4\d\d/.test(m.text())) problems.push(`console: ${m.text()}`);
+  });
+  page.on('dialog', (d) => void d.accept());
+  page.setDefaultTimeout(15_000);
+
+  try {
+    await step('first run: register the owner account', async () => {
+      await page.goto(BASE);
+      await page.getByText('Primera vez').waitFor();
+      await page.getByLabel('Tu nombre').fill('Ana Prueba');
+      await page.getByLabel('Correo electrónico').fill('ana@example.com');
+      await page.getByLabel('Contraseña').fill('contraseña-muy-segura-1');
+      await page.getByRole('button', { name: 'Crear la cuenta principal' }).click();
+      await page.getByRole('heading', { name: /Hola, Ana/ }).waitFor();
+    });
+
+    await step('home shows setup checklist and server-side scheduling note', async () => {
+      await page.getByText('Primeros pasos').waitFor();
+      await page.screenshot({ path: path.join(OUT, '01-home.png') });
+    });
+
+    await step('settings: add a local OpenAI-compatible provider and test it', async () => {
+      await page.goto(`${BASE}/#/settings`);
+      await page.getByRole('button', { name: 'Añadir proveedor' }).click();
+      const dlg = page.getByRole('dialog');
+      await dlg.getByLabel('Tipo').selectOption('openai_compatible');
+      await dlg.getByLabel('Modelo').fill('mock-model');
+      await dlg.getByLabel('URL base').fill(LLM);
+      await dlg.getByRole('button', { name: 'Guardar' }).click();
+      await page.getByText('Local (los datos se quedan en tu infraestructura)').waitFor();
+      await page.getByRole('button', { name: 'Probar' }).first().click();
+      await page.getByText(/Conexión correcta/).waitFor();
+    });
+
+    await step('assistant: message → tool call (create_task) → answer with provenance badges', async () => {
+      await page.goto(`${BASE}/#/assistant`);
+      await page.getByRole('button', { name: 'Nueva conversación' }).first().click();
+      await page.getByLabel(/Escribe a Marla/).fill('Crea una tarea para estudiar');
+      await page.getByRole('button', { name: 'Enviar' }).click();
+      await page.getByText('Creé la tarea', { exact: false }).waitFor({ timeout: 30_000 });
+      await page.getByText('Verificado', { exact: true }).first().waitFor();
+      await page.getByText('Sugerencia', { exact: true }).first().waitFor();
+      await page.screenshot({ path: path.join(OUT, '02-assistant.png') });
+    });
+
+    await step('tasks: the task created by the agent is listed', async () => {
+      await page.goto(`${BASE}/#/tasks`);
+      await page.getByText('Estudiar para el examen de prueba').waitFor();
+    });
+
+    await step('facebook: honest banner, group with capability indicators, assisted paste + analysis', async () => {
+      await page.goto(`${BASE}/#/facebook`);
+      await page.getByText(/retiró la API de Grupos|removed the Groups API|no puede leer ni publicar/i).first().waitFor();
+      await page.getByLabel('Nombre').fill('Vecinos del barrio');
+      await page.getByLabel(/Enlace del grupo/).fill('https://www.facebook.com/groups/vecinos-prueba');
+      await page.getByRole('button', { name: 'Registrar grupo' }).click();
+      await page.getByText('No disponible').first().waitFor();
+      await page.getByRole('tab', { name: 'Pegar publicaciones' }).click();
+      await page.getByLabel('Pegar publicaciones').fill('Luis: ¿Alguien sabe a qué hora abre la oficina?\n\nMarta: Perdí mi perro cerca del parque, es urgente');
+      await page.getByRole('button', { name: 'Analizar' }).click();
+      await page.getByText('¿Alguien sabe a qué hora abre la oficina?').waitFor();
+      await page.getByText('Pregunta', { exact: true }).first().waitFor();
+      await page.screenshot({ path: path.join(OUT, '03-facebook.png') });
+    });
+
+    await step('academic: Canvas demo data is clearly labelled and the dashboard loads', async () => {
+      await page.goto(`${BASE}/#/academic`);
+      await page.getByRole('button', { name: 'Probar con datos de demostración' }).click();
+      await page.getByText(/Datos de demostración/).first().waitFor();
+      await page.getByText('Próximas entregas (14 días)').waitFor();
+      await page.getByRole('button', { name: 'Crear plan de estudio' }).click();
+      await page.getByText(/tareas de preparación creadas/).waitFor();
+      await page.screenshot({ path: path.join(OUT, '04-academic.png') });
+    });
+
+    await step('connectors: catalog shows maturity, Canvas demo account listed', async () => {
+      await page.goto(`${BASE}/#/connectors`);
+      await page.getByText('Probado con datos simulados').first().waitFor();
+      await page.getByText('Canvas (demo)').waitFor();
+    });
+
+    await step('schedules: create a deadline monitor every 4 h', async () => {
+      await page.goto(`${BASE}/#/schedules`);
+      await page.getByRole('button', { name: 'Nueva revisión' }).first().click();
+      const dlg = page.getByRole('dialog');
+      await dlg.getByLabel('Tipo').selectOption('deadline_monitor');
+      await dlg.getByLabel('Frecuencia').selectOption('interval');
+      await dlg.getByRole('button', { name: 'Cada 4 h' }).click();
+      await dlg.getByRole('button', { name: 'Crear' }).click();
+      await page.getByRole('heading', { name: 'Monitor de fechas límite' }).waitFor();
+    });
+
+    await step('emergency STOP pauses everything and resume restores it', async () => {
+      await page.getByRole('button', { name: 'PARAR TODO' }).click();
+      await page.getByText('Parada de emergencia activa', { exact: false }).first().waitFor();
+      await page.screenshot({ path: path.join(OUT, '05-stopped.png') });
+      await page.getByRole('button', { name: 'Reanudar automatizaciones' }).first().click();
+      await page.getByRole('button', { name: 'PARAR TODO' }).waitFor();
+    });
+
+    await step('activity timeline and audit log contain the session events', async () => {
+      await page.goto(`${BASE}/#/activity`);
+      await page.getByText('create_task', { exact: false }).first().waitFor();
+      await page.getByRole('tab', { name: 'Auditoría' }).click();
+      await page.getByText('auth.register').waitFor();
+    });
+
+    await step('language switch to English', async () => {
+      await page.getByLabel('Idioma').first().selectOption('en');
+      await page.getByRole('link', { name: 'Activity History' }).first().waitFor();
+      await page.getByLabel('Language').first().selectOption('es');
+    });
+
+    await step('mobile layout: drawer navigation works', async () => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`${BASE}/#/`);
+      await page.getByRole('button', { name: 'Menú' }).click();
+      await page.getByRole('dialog', { name: 'Menú' }).getByRole('link', { name: 'Mis tareas' }).click();
+      await page.getByRole('heading', { name: 'Mis tareas' }).waitFor();
+      await page.screenshot({ path: path.join(OUT, '06-mobile.png') });
+    });
+
+    await step('logout returns to the login screen', async () => {
+      await page.setViewportSize({ width: 1280, height: 860 });
+      await page.goto(`${BASE}/#/`);
+      await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+      await page.getByRole('button', { name: 'Iniciar sesión' }).waitFor();
+    });
+  } catch (err) {
+    await page.screenshot({ path: path.join(OUT, 'failure.png') }).catch(() => undefined);
+    console.log('FAILED');
+    console.error(err);
+    if (problems.length) console.error('Page problems:\n' + problems.join('\n'));
+    await browser.close();
+    process.exit(1);
+  }
+  await browser.close();
+  if (problems.length) {
+    console.error('Page problems:\n' + problems.join('\n'));
+    process.exit(1);
+  }
+  console.log('E2E smoke passed');
+})();

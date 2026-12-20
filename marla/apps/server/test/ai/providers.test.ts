@@ -1,0 +1,170 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { AnthropicProvider, toAnthropicMessages } from '../../src/ai/providers/anthropic.ts';
+import { OpenAiCompatibleProvider } from '../../src/ai/providers/openai.ts';
+import { OllamaProvider } from '../../src/ai/providers/ollama.ts';
+import { computeExternal, isPrivateEndpoint } from '../../src/ai/index.ts';
+import type { NeutralMessage, ToolDef } from '../../src/ai/types.ts';
+import { ProviderError } from '../../src/ai/types.ts';
+import { mockServer, sendJson } from '../helpers.ts';
+
+const tools: ToolDef[] = [{ name: 'list_tasks', description: 'Lista tareas', inputSchema: { type: 'object', properties: {}, additionalProperties: false } }];
+const history: NeutralMessage[] = [
+  { role: 'user', content: 'Hola' },
+  {
+    role: 'assistant',
+    content: '',
+    toolCalls: [{ id: 'tu_1', name: 'list_tasks', input: {} }, { id: 'tu_2', name: 'list_tasks', input: { limit: 2 } }],
+    providerKind: 'anthropic',
+    providerPayload: [
+      { type: 'thinking', thinking: '', signature: 'sig-abc' },
+      { type: 'tool_use', id: 'tu_1', name: 'list_tasks', input: {} },
+      { type: 'tool_use', id: 'tu_2', name: 'list_tasks', input: { limit: 2 } },
+    ],
+  },
+  { role: 'tool', toolCallId: 'tu_1', toolName: 'list_tasks', content: '[]' },
+  { role: 'tool', toolCallId: 'tu_2', toolName: 'list_tasks', content: 'boom', isError: true },
+];
+
+let close: (() => Promise<void>) | null = null;
+afterEach(async () => {
+  await close?.();
+  close = null;
+});
+
+describe('Anthropic adapter (official SDK against a local mock of the Messages API)', () => {
+  it('replays assistant blocks unchanged and groups tool results in one user message', () => {
+    const msgs = toAnthropicMessages(history);
+    expect(msgs).toHaveLength(3);
+    expect(msgs[1]!.content).toEqual(history[1]!.providerPayload);
+    const results = msgs[2]!.content as unknown as Array<Record<string, unknown>>;
+    expect(results.map((r) => r.tool_use_id)).toEqual(['tu_1', 'tu_2']);
+    expect(results[1]!.is_error).toBe(true);
+  });
+
+  it('sends server-side refusal fallbacks for supported models and parses tool calls', async () => {
+    const srv = await mockServer((req, res) =>
+      sendJson(res, 200, {
+        id: 'msg_1',
+        type: 'message',
+        role: 'assistant',
+        model: 'claude-opus-5-5',
+        content: [
+          { type: 'thinking', thinking: '', signature: 'sig' },
+          { type: 'text', text: 'Reviso tus tareas.' },
+          { type: 'tool_use', id: 'tu_9', name: 'list_tasks', input: { limit: 5 } },
+        ],
+        stop_reason: 'tool_use',
+        stop_sequence: null,
+        usage: { input_tokens: 120, output_tokens: 30 },
+      }),
+    );
+    close = srv.close;
+    const p = new AnthropicProvider('test-key-not-real', 'claude-opus-5-5', { effort: 'medium' }, srv.url);
+    const r = await p.chat({ system: 'Eres Marla', messages: history, tools });
+    const req = srv.requests[0]!;
+    expect(req.method).toBe('POST');
+    expect(req.url).toMatch(/^\/v1\/messages/);
+    expect(req.headers.authorization ?? req.headers['x-api-key']).toMatch(/test-key-not-real/);
+    expect(String(req.headers['anthropic-beta'])).toContain('server-side-fallback-2026-07-01');
+    const body = req.json();
+    expect(body).toMatchObject({ model: 'claude-opus-5-5', system: 'Eres Marla', fallbacks: 'default', output_config: { effort: 'medium' } });
+    expect(body.thinking).toBeUndefined();
+    expect(body.tools[0]).toEqual({ name: 'list_tasks', description: 'Lista tareas', input_schema: tools[0]!.inputSchema });
+    expect(r.stopReason).toBe('tool_use');
+    expect(r.text).toBe('Reviso tus tareas.');
+    expect(r.toolCalls).toEqual([{ id: 'tu_9', name: 'list_tasks', input: { limit: 5 } }]);
+    expect(r.usage).toEqual({ inputTokens: 120, outputTokens: 30 });
+    expect(Array.isArray(r.providerPayload)).toBe(true);
+  });
+
+  it('omits fallbacks for models without them and reports refusals with their category', async () => {
+    const srv = await mockServer((req, res) =>
+      sendJson(res, 200, {
+        id: 'msg_2', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', content: [],
+        stop_reason: 'refusal', stop_details: { type: 'refusal', category: 'cyber' }, stop_sequence: null,
+        usage: { input_tokens: 5, output_tokens: 0 },
+      }),
+    );
+    close = srv.close;
+    const p = new AnthropicProvider('k', 'claude-haiku-5-5', {}, srv.url);
+    const r = await p.chat({ system: 's', messages: [{ role: 'user', content: 'x' }] });
+    expect(srv.requests[0]!.headers['anthropic-beta']).toBeUndefined();
+    expect(srv.requests[0]!.json().fallbacks).toBeUndefined();
+    expect(r.stopReason).toBe('refusal');
+    expect(r.refusalCategory).toBe('cyber');
+  });
+
+  it('maps authentication errors without leaking the key', async () => {
+    const srv = await mockServer((req, res) => sendJson(res, 401, { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }));
+    close = srv.close;
+    const p = new AnthropicProvider('sk-ant-secret-value-123456', 'claude-opus-5-5', { fallbacks: false }, srv.url);
+    const err = await p.chat({ system: 's', messages: [{ role: 'user', content: 'x' }] }).catch((e) => e);
+    expect(err).toBeInstanceOf(ProviderError);
+    expect(err.status).toBe(401);
+    expect(String(err.message)).not.toContain('sk-ant-secret');
+  });
+});
+
+describe('OpenAI-compatible adapter', () => {
+  it('speaks Chat Completions with function tools', async () => {
+    const srv = await mockServer((req, res) =>
+      sendJson(res, 200, {
+        model: 'llama-3',
+        choices: [{ finish_reason: 'tool_calls', message: { content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'list_tasks', arguments: '{"limit":3}' } }] } }],
+        usage: { prompt_tokens: 10, completion_tokens: 4 },
+      }),
+    );
+    close = srv.close;
+    const p = new OpenAiCompatibleProvider(`${srv.url}/v1`, 'key-1', 'llama-3', false);
+    const r = await p.chat({ system: 'sys', messages: history, tools });
+    const req = srv.requests[0]!;
+    expect(req.url).toBe('/v1/chat/completions');
+    expect(req.headers.authorization).toBe('Bearer key-1');
+    const body = req.json();
+    expect(body.messages[0]).toEqual({ role: 'system', content: 'sys' });
+    expect(body.messages.filter((m: { role: string }) => m.role === 'tool')).toHaveLength(2);
+    expect(body.tools[0].function.name).toBe('list_tasks');
+    expect(r.toolCalls).toEqual([{ id: 'c1', name: 'list_tasks', input: { limit: 3 } }]);
+    expect(r.stopReason).toBe('tool_use');
+  });
+
+  it('surfaces HTTP errors', async () => {
+    const srv = await mockServer((req, res) => sendJson(res, 400, { error: 'bad' }));
+    close = srv.close;
+    const p = new OpenAiCompatibleProvider(srv.url, null, 'm', false);
+    await expect(p.chat({ system: 's', messages: [{ role: 'user', content: 'x' }] })).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+describe('Ollama adapter', () => {
+  it('uses /api/chat without streaming and parses tool calls', async () => {
+    const srv = await mockServer((req, res) =>
+      sendJson(res, 200, {
+        model: 'qwen3',
+        message: { role: 'assistant', content: '', tool_calls: [{ function: { name: 'list_tasks', arguments: { limit: 1 } } }] },
+        done_reason: 'stop',
+        prompt_eval_count: 7,
+        eval_count: 3,
+      }),
+    );
+    close = srv.close;
+    const p = new OllamaProvider(srv.url, 'qwen3', false);
+    const r = await p.chat({ system: 's', messages: [{ role: 'user', content: 'x' }], tools });
+    expect(srv.requests[0]!.url).toBe('/api/chat');
+    expect(srv.requests[0]!.json().stream).toBe(false);
+    expect(r.toolCalls[0]).toMatchObject({ name: 'list_tasks', input: { limit: 1 } });
+    expect(r.usage).toEqual({ inputTokens: 7, outputTokens: 3 });
+  });
+});
+
+describe('privacy classification of providers', () => {
+  it('treats local endpoints as private and hosted ones as external', () => {
+    expect(isPrivateEndpoint('http://localhost:11434')).toBe(true);
+    expect(isPrivateEndpoint('http://192.168.1.20:1234/v1')).toBe(true);
+    expect(isPrivateEndpoint('http://ollama:11434')).toBe(true);
+    expect(isPrivateEndpoint('https://api.openai.com/v1')).toBe(false);
+    expect(computeExternal('anthropic', 'http://localhost')).toBe(true);
+    expect(computeExternal('ollama', 'http://localhost:11434')).toBe(false);
+    expect(computeExternal('openai_compatible', 'https://openrouter.ai/api/v1')).toBe(true);
+  });
+});

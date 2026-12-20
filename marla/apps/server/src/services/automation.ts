@@ -1,0 +1,50 @@
+import { prisma } from '../db.ts';
+import { audit, recordActivity } from './audit.ts';
+import { publishEvent } from './events.ts';
+
+/** Emergency STOP: pauses schedules, agent runs and approval execution for the user. */
+export async function emergencyStop(userId: string, ip?: string) {
+  await prisma.user.update({ where: { id: userId }, data: { automationStopped: true, automationStoppedAt: new Date() } });
+  const runs = await prisma.agentRun.updateMany({
+    where: { userId, status: { in: ['pending', 'running'] } },
+    data: { status: 'paused', error: 'Parada de emergencia', finishedAt: new Date() },
+  });
+  const jobs = await prisma.jobRun.updateMany({
+    where: { userId, status: 'queued' },
+    data: { status: 'skipped', error: 'Parada de emergencia', finishedAt: new Date() },
+  });
+  await audit({ userId, actor: 'user', action: 'automation.emergency_stop', result: 'success', details: { runsPaused: runs.count, jobsSkipped: jobs.count }, ip });
+  await recordActivity({ userId, type: 'automation.stop', summary: `🛑 Parada de emergencia: ${runs.count} ejecuciones pausadas, ${jobs.count} trabajos cancelados` });
+  await publishEvent(userId, { type: 'automation', stopped: true });
+  return { runsPaused: runs.count, jobsSkipped: jobs.count };
+}
+
+export async function resumeAutomation(userId: string, ip?: string) {
+  await prisma.user.update({ where: { id: userId }, data: { automationStopped: false, automationStoppedAt: null } });
+  await audit({ userId, actor: 'user', action: 'automation.resume', result: 'success', ip });
+  await recordActivity({ userId, type: 'automation.resume', summary: '▶️ Automatizaciones reanudadas' });
+  await publishEvent(userId, { type: 'automation', stopped: false });
+}
+
+/** Deletes old data according to each user's retention setting. Audit logs are kept twice as long. */
+export async function applyRetention(now = new Date()) {
+  const users = await prisma.user.findMany({ select: { id: true, retentionDays: true } });
+  let deleted = 0;
+  for (const u of users) {
+    const cutoff = new Date(now.getTime() - u.retentionDays * 86400_000);
+    const auditCutoff = new Date(now.getTime() - u.retentionDays * 2 * 86400_000);
+    const r = await prisma.$transaction([
+      prisma.activityEvent.deleteMany({ where: { userId: u.id, createdAt: { lt: cutoff } } }),
+      prisma.notification.deleteMany({ where: { userId: u.id, createdAt: { lt: cutoff } } }),
+      prisma.jobRun.deleteMany({ where: { userId: u.id, createdAt: { lt: cutoff } } }),
+      prisma.agentRun.deleteMany({ where: { userId: u.id, createdAt: { lt: cutoff } } }),
+      prisma.briefing.deleteMany({ where: { userId: u.id, createdAt: { lt: cutoff } } }),
+      prisma.conversation.deleteMany({ where: { userId: u.id, updatedAt: { lt: cutoff } } }),
+      prisma.auditLog.deleteMany({ where: { userId: u.id, createdAt: { lt: auditCutoff } } }),
+    ]);
+    deleted += r.reduce((n, x) => n + x.count, 0);
+  }
+  await prisma.oAuthState.deleteMany({ where: { expiresAt: { lt: now } } });
+  await prisma.session.deleteMany({ where: { expiresAt: { lt: now } } });
+  return deleted;
+}

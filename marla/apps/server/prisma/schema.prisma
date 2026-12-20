@@ -1,0 +1,496 @@
+// Marla AI Assistant — database schema (PostgreSQL, Prisma 7)
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                String   @id @default(cuid())
+  email             String   @unique
+  passwordHash      String
+  name              String
+  locale            String   @default("es")
+  timezone          String   @default("America/New_York")
+  /// User authorized sending private content to EXTERNAL AI providers (Anthropic, OpenAI-compatible remote).
+  aiConsent         Boolean  @default(false)
+  aiConsentAt       DateTime?
+  /// Agent may save memories by itself (always visible and deletable by the user).
+  agentMemoryWrites Boolean  @default(true)
+  /// Emergency STOP: pauses every automation, agent run and approval execution.
+  automationStopped Boolean  @default(false)
+  automationStoppedAt DateTime?
+  retentionDays     Int      @default(180)
+  notifyEmail       Boolean  @default(false)
+  notifyPush        Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  sessions      Session[]
+  providers     AiProviderConfig[]
+  conversations Conversation[]
+  runs          AgentRun[]
+  tasks         Task[]
+  projects      Project[]
+  memories      Memory[]
+  activities    ActivityEvent[]
+  approvals     Approval[]
+  auditLogs     AuditLog[]
+  schedules     Schedule[]
+  jobRuns       JobRun[]
+  notifications Notification[]
+  pushDevices   PushDevice[]
+  connectors    ConnectorAccount[]
+  oauthStates   OAuthState[]
+  briefings     Briefing[]
+  fbGroups      FacebookGroup[]
+  fbItems       FacebookItem[]
+  drafts        Draft[]
+  documents     Document[]
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  userId     String
+  tokenHash  String   @unique
+  kind       String   @default("cookie") // cookie | bearer
+  userAgent  String?
+  expiresAt  DateTime
+  lastUsedAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model AiProviderConfig {
+  id              String   @id @default(cuid())
+  userId          String
+  kind            String // anthropic | openai_compatible | ollama
+  label           String
+  baseUrl         String?
+  model           String
+  encryptedApiKey String?
+  /// True when requests leave the user's infrastructure (requires aiConsent).
+  external        Boolean  @default(true)
+  isDefault       Boolean  @default(false)
+  settings        Json     @default("{}")
+  lastTestAt      DateTime?
+  lastTestOk      Boolean?
+  lastTestError   String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  description String?
+  status      String   @default("active") // active | archived
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks       Task[]
+  conversations Conversation[]
+
+  @@index([userId])
+}
+
+model Conversation {
+  id        String    @id @default(cuid())
+  userId    String
+  projectId String?
+  title     String    @default("Nueva conversación")
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project   Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  messages  Message[]
+  runs      AgentRun[]
+
+  @@index([userId, updatedAt])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  role           String // user | assistant | tool | system
+  content        String
+  /// Provider-native content blocks (e.g. Anthropic thinking/tool_use) kept unchanged for faithful replay.
+  providerPayload Json?
+  providerKind   String?
+  toolCalls      Json?
+  toolCallId     String?
+  toolName       String?
+  runId          String?
+  createdAt      DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+model AgentRun {
+  id               String    @id @default(cuid())
+  userId           String
+  conversationId   String?
+  parentRunId      String?
+  scheduleId       String?
+  trigger          String // chat | schedule | manual | delegation
+  specialist       String?
+  status           String    @default("pending") // TaskStatus
+  providerConfigId String?
+  input            String?
+  output           String?
+  error            String?
+  iterations       Int       @default(0)
+  inputTokens      Int       @default(0)
+  outputTokens     Int       @default(0)
+  startedAt        DateTime?
+  finishedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversation     Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+model Task {
+  id            String    @id @default(cuid())
+  userId        String
+  projectId     String?
+  parentId      String?
+  title         String
+  description   String?
+  status        String    @default("pending") // TaskStatus
+  priority      String    @default("normal")
+  dueAt         DateTime?
+  source        String    @default("user") // user | agent | canvas | github | facebook | schedule
+  externalRef   String?
+  assignedAgent String?
+  runId         String?
+  completedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project       Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, externalRef])
+  @@index([userId, status])
+  @@index([userId, dueAt])
+}
+
+model Memory {
+  id        String   @id @default(cuid())
+  userId    String
+  kind      String   @default("fact") // fact | preference | context
+  content   String
+  source    String   @default("user") // user | agent
+  pinned    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Visible timeline of what the agent and the system are doing.
+model ActivityEvent {
+  id               String   @id @default(cuid())
+  userId           String
+  runId            String?
+  type             String // agent.thinking | tool.call | tool.result | approval.created | schedule.run | connector.sync | error | ...
+  summary          String
+  connector        String?
+  dataAccessed     String?
+  requiresApproval Boolean  @default(false)
+  details          Json?
+  createdAt        DateTime @default(now())
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([runId])
+}
+
+model Approval {
+  id             String    @id @default(cuid())
+  userId         String
+  runId          String?
+  connectorId    String?
+  /// Action identifier understood by the action executor, e.g. "facebook_page.publish".
+  action         String
+  title          String
+  targetAccount  String
+  destination    String
+  /// Exact content/changes that will be executed. Never regenerated after approval.
+  payload        Json
+  consequences   String
+  status         String    @default("pending")
+  idempotencyKey String    @unique
+  expiresAt      DateTime?
+  decidedAt      DateTime?
+  executedAt     DateTime?
+  result         Json?
+  error          String?
+  createdAt      DateTime  @default(now())
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  actor      String // user | agent | system
+  action     String
+  connector  String?
+  approvalId String?
+  result     String // success | failure | denied
+  details    Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+  user       User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model Schedule {
+  id              String    @id @default(cuid())
+  userId          String
+  name            String
+  kind            String // ScheduleKind
+  /// Either a cron expression or an interval in minutes.
+  cron            String?
+  intervalMinutes Int?
+  timezone        String
+  enabled         Boolean   @default(true)
+  paused          Boolean   @default(false)
+  connectorId     String?
+  projectId       String?
+  config          Json      @default("{}")
+  nextRunAt       DateTime?
+  lastRunAt       DateTime?
+  lastSuccessAt   DateTime?
+  lastStatus      String?
+  lastError       String?
+  consecutiveFailures Int   @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  runs            JobRun[]
+
+  @@index([enabled, paused, nextRunAt])
+}
+
+model JobRun {
+  id             String    @id @default(cuid())
+  scheduleId     String?
+  userId         String
+  kind           String
+  /// scheduleId + planned fire time; prevents duplicate executions.
+  idempotencyKey String    @unique
+  scheduledFor   DateTime
+  status         String    @default("queued") // queued | running | completed | failed | skipped
+  attempts       Int       @default(0)
+  startedAt      DateTime?
+  finishedAt     DateTime?
+  error          String?
+  output         Json?
+  createdAt      DateTime  @default(now())
+  schedule       Schedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+model Notification {
+  id         String    @id @default(cuid())
+  userId     String
+  kind       String    @default("info")
+  title      String
+  body       String
+  link       String?
+  important  Boolean   @default(false)
+  readAt     DateTime?
+  deliveredVia Json    @default("[]")
+  dedupeKey  String?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, createdAt])
+}
+
+model PushDevice {
+  id        String   @id @default(cuid())
+  userId    String
+  platform  String // android | web
+  token     String   @unique
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ConnectorAccount {
+  id                   String    @id @default(cuid())
+  userId               String
+  type                 String // canvas | github | google | facebook_pages | mcp | custom_rest
+  label                String
+  status               String    @default("not_configured")
+  mode                 String    @default("token") // token | oauth | demo | header
+  encryptedCredentials String?
+  config               Json      @default("{}")
+  permissions          Json
+  lastCheckedAt        DateTime?
+  lastSuccessAt        DateTime?
+  lastError            String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mcpTools             McpTool[]
+  snapshots            ConnectorSnapshot[]
+
+  @@index([userId])
+}
+
+model McpTool {
+  id          String           @id @default(cuid())
+  connectorId String
+  name        String
+  description String?
+  inputSchema Json
+  /// blocked | read | draft | action — default blocked: nothing is exposed until the user decides.
+  permission  String           @default("blocked")
+  discoveredAt DateTime        @default(now())
+  connector   ConnectorAccount @relation(fields: [connectorId], references: [id], onDelete: Cascade)
+
+  @@unique([connectorId, name])
+}
+
+/// Last seen state of an external resource, used to detect changes between checks.
+model ConnectorSnapshot {
+  id          String           @id @default(cuid())
+  connectorId String
+  key         String
+  hash        String
+  data        Json
+  updatedAt   DateTime         @updatedAt
+  connector   ConnectorAccount @relation(fields: [connectorId], references: [id], onDelete: Cascade)
+
+  @@unique([connectorId, key])
+}
+
+model OAuthState {
+  id            String   @id @default(cuid())
+  userId        String
+  provider      String
+  state         String   @unique
+  encryptedVerifier String?
+  connectorId   String?
+  redirectUri   String
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Briefing {
+  id        String   @id @default(cuid())
+  userId    String
+  kind      String   @default("daily") // daily | weekly
+  content   String
+  aiSummary String?
+  data      Json
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model FacebookGroup {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  url         String
+  /// official | assisted | import | unsupported
+  mode        String   @default("assisted")
+  notes       String?
+  monitor     Boolean  @default(true)
+  lastReviewAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items       FacebookItem[]
+
+  @@index([userId])
+}
+
+model FacebookItem {
+  id          String        @id @default(cuid())
+  groupId     String
+  userId      String
+  kind        String        @default("post") // post | comment
+  author      String?
+  content     String
+  url         String?
+  postedAt    DateTime?
+  /// assisted | import | official
+  source      String
+  contentHash String
+  category    String?
+  isQuestion  Boolean       @default(false)
+  answered    Boolean       @default(false)
+  urgent      Boolean       @default(false)
+  flagged     Boolean       @default(false)
+  flagReason  String?
+  summary     String?
+  analyzedBy  String?       // rules | ai
+  createdAt   DateTime      @default(now())
+  group       FacebookGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, contentHash])
+  @@index([userId, answered, isQuestion])
+}
+
+model Draft {
+  id         String   @id @default(cuid())
+  userId     String
+  kind       String // facebook_reply | facebook_post | page_post | email | note | generic
+  targetType String?  // facebook_group | facebook_item | facebook_page | ...
+  targetId   String?
+  title      String
+  content    String
+  tone       String?
+  status     String   @default("draft") // draft | pending_approval | approved | rejected | published_manually | published
+  approvalId String?
+  createdBy  String   @default("user") // user | agent
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+}
+
+model Document {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  mimeType  String
+  size      Int
+  text      String
+  summary   String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
