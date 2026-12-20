@@ -1,0 +1,69 @@
+# Marla AI Assistant — self-hosted stack.
+#   cp .env.example .env   # fill in POSTGRES_PASSWORD and MARLA_ENCRYPTION_KEY at least
+#   docker compose up -d --build
+#   docker compose --profile ollama up -d   # optional local model server
+name: marla
+
+x-app: &app
+  build: .
+  image: marla-assistant:local
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql://marla:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/marla
+    REDIS_URL: redis://redis:6379/0
+  restart: unless-stopped
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: marla
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: marla
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U marla -d marla"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    <<: *app
+    environment:
+      DATABASE_URL: postgresql://marla:${POSTGRES_PASSWORD}@postgres:5432/marla
+      REDIS_URL: redis://redis:6379/0
+      RUN_MIGRATIONS: "true"
+    ports: ["${MARLA_PORT:-8787}:8787"]
+
+  worker:
+    <<: *app
+    command: ["node", "dist/worker.js"]
+    healthcheck: { disable: true }
+    depends_on:
+      api: { condition: service_healthy }
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [ollama]
+    volumes: [ollama:/root/.ollama]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+  ollama:
