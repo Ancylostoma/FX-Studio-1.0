@@ -98,7 +98,7 @@ Requisitos: Node 24+ (lo exige el CLI de Capacitor 9), JDK 21 y Android SDK (`AN
 cd marla/apps/web && npm run android:debug
 ```
 
-El APK queda en `apps/web/android/app/build/outputs/apk/debug/app-debug.apk`. Al abrirla, la app pide la URL **https** de tu servidor; el token de sesión se guarda en el almacén seguro de Android (Keystore). Para push, coloca tu `google-services.json` de Firebase en `apps/web/android/app/` (no se versiona) y configura `FCM_*` en el servidor.
+El APK queda en `apps/web/android/app/build/outputs/apk/debug/app-debug.apk`. Al abrirla, la app pide la URL **https** de tu servidor; el token de sesión se guarda en el almacén seguro de Android (Keystore). Para push, coloca tu `google-services.json` de Firebase en `apps/web/android/app/` (no se versiona), compila la web con `VITE_FCM_ENABLED=true` antes de `cap:sync` y configura `FCM_*` en el servidor. Sin esa variable la app no toca el plugin de push: sin Firebase, ese plugin cierra la app al registrarse.
 
 ## Tests
 
