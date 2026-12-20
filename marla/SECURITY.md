@@ -1,0 +1,67 @@
+# Seguridad de Marla
+
+Este documento describe los controles que **existen en el código**, los riesgos que se aceptan y los hallazgos abiertos. Si algo no aparece aquí, no hay que suponer que esté protegido.
+
+## Modelo de amenazas (resumen)
+
+| Activo | Amenaza principal | Control |
+|---|---|---|
+| Credenciales de integraciones (tokens OAuth, claves de IA, cabeceras MCP/REST) | Robo de la base de datos o de los logs | Cifrado AES-256-GCM en reposo, redacción en logs, nunca se devuelven al cliente |
+| Sesiones | Robo de cookie, CSRF, fuerza bruta | Cookie httpOnly + SameSite=Lax + Secure en producción, token de doble envío CSRF, rate limit en auth |
+| Cuentas externas del usuario | Que la IA actúe sin permiso | Aprobación explícita por acción, de un solo uso y con caducidad; STOP global; permisos por herramienta |
+| Contenido privado | Envío a proveedores de IA sin consentimiento | Consentimiento explícito por usuario + permiso `ai` por conector; Ollama/endpoints privados no cuentan como externos |
+| Plataformas (Meta, Canvas) | Uso no autorizado | Solo APIs oficiales; sin scraping, sin endpoints ocultos, sin extracción de sesiones |
+
+## Controles implementados
+
+**Autenticación y sesiones**
+- Contraseñas con `scrypt` (sal por usuario, comparación en tiempo constante).
+- Tokens de sesión aleatorios de 256 bits; en la base solo se guarda su `sha256`. Caducidad configurable (`SESSION_TTL_DAYS`). Listado de sesiones y cierre de sesión.
+- Web: cookie `marla_session` httpOnly, `SameSite=Lax`, `Secure` en producción. Android: token bearer guardado en el almacén seguro de Android (Keystore) vía `capacitor-secure-storage-plugin`; nunca en `localStorage`.
+- CSRF: doble envío (`marla_csrf` en cookie + cabecera `x-marla-csrf`) en toda petición que cambia estado con cookie.
+- Registro cerrado tras la primera cuenta (`ALLOW_REGISTRATION=false`).
+
+**Superficie HTTP**
+- Rate limit global de 300 peticiones/min y 10 intentos/15 min en login y registro.
+- Helmet con CSP estricta (`default-src 'self'`, `script-src 'self'`, `frame-ancestors 'none'`), CORS con lista blanca (`CORS_ORIGINS`), lista blanca de orígenes también para SSE.
+- Validación de toda entrada con `zod`; límites de tamaño en subidas (`UPLOAD_MAX_MB`).
+
+**Secretos**
+- Vault AES-256-GCM con `MARLA_ENCRYPTION_KEY` (32 bytes base64). Rotación: se pone la clave antigua en `MARLA_ENCRYPTION_KEY_PREVIOUS` y la nueva en `MARLA_ENCRYPTION_KEY`; los secretos antiguos se siguen leyendo y quedan cifrados con la clave nueva cuando se vuelven a guardar.
+- Redacción de tokens, contraseñas, cabeceras de autorización, correos y claves con forma conocida (`sk-…`, `ghp_…`, JWT, etc.) en logs y en el registro de auditoría.
+- `.env.example` solo contiene valores de ejemplo. `.gitignore` excluye `.env*`, `*.keystore`, `*.jks` y `google-services.json`.
+- El APK no contiene secretos: lo verificamos con un escaneo de patrones sobre los assets del APK generado. La firma de release solo se lee de variables de entorno o de secretos de GitHub Actions.
+
+**OAuth**
+- Parámetro `state` de un solo uso con caducidad y PKCE (S256) donde el proveedor lo admite. El inicio del flujo es un POST autenticado con CSRF.
+
+**IA y acciones**
+- No hay clave de IA del servidor. Cada usuario configura su proveedor; la sesión de desarrollo o la suscripción de Claude **no** se usan como credencial.
+- Antes de enviar contenido privado a un proveedor externo (Anthropic o un endpoint público) hace falta el consentimiento del usuario (`aiConsent`), y cada conector tiene un permiso `ai` independiente.
+- Lectura, resumen, clasificación, borradores, informes y recordatorios internos son autónomos. **Toda acción externa** crea una aprobación con la acción, la cuenta, el contenido exacto, el destino y las consecuencias. Se ejecuta una sola vez y caduca a los 7 días. Una aprobación nunca autoriza acciones futuras.
+- El agente solo ve herramientas internas acotadas y las herramientas MCP con permiso explícito (`read`/`draft`/`action`; las `action` pasan por aprobación). No hay ejecución de código ni acceso arbitrario.
+- STOP de emergencia: pausa programaciones, cancela ejecuciones en curso y bloquea nuevas acciones hasta que se reanude.
+- Marla nunca entrega tareas, exámenes ni evaluaciones de Canvas, y nunca automatiza Grupos de Facebook.
+
+**Datos del usuario**
+- Exportación (`GET /api/account/export`), borrado de la cuenta, desconexión de conectores (borra credenciales), revocación de permisos por herramienta y retención configurable (el job diario borra lo antiguo; la auditoría se conserva el doble).
+
+## Riesgos aceptados y hallazgos abiertos
+
+1. **Keystores versionados en la raíz del repositorio (fuera de `marla/`)**: `debug.keystore`, `remesas-android/remesas.keystore` y `tutor-android/tutor.keystore` están en el historial de git. Marla no los usa, pero si alguno firma apps publicadas, **debe considerarse comprometido**: rota la clave (Play App Signing permite subir una nueva clave de subida) y elimínalos del historial. No los he tocado porque pertenecen a otros proyectos.
+2. **`npm audit`: 3 avisos "high"** en dependencias de producción, todos por `effect` (ReDoS en `Schema.TemplateLiteral`, GHSA-7589-6fvf-x4pw), que llega vía `prisma` → `@prisma/config`. El CLI de Prisma solo se ejecuta al aplicar migraciones (`migrate deploy`) con la configuración local y no procesa datos de usuarios. La "solución" de `npm audit fix --force` degrada a Prisma 6 (incompatible). Se acepta hasta que Prisma publique una versión corregida.
+3. **Peticiones a hosts internos (SSRF)**: un usuario autenticado puede dar URLs de proveedor de IA, MCP o REST que apunten a direcciones privadas. Es intencionado (Ollama local, MCP en tu LAN) y en producción se exige `https` para MCP, REST y Canvas. En un despliegue **multiusuario** habría que añadir una lista de destinos permitidos.
+4. **OAuth dinámico de MCP** no está implementado: solo servidores con token o cabecera.
+5. **Sin 2FA** todavía. Mitigación: registro cerrado, rate limit y contraseñas largas.
+6. El WebView de Android no recibe la cabecera CSP del servidor (la web va empaquetada en el APK). El riesgo es bajo porque el renderizado Markdown no admite HTML y solo enlaza `http(s)`.
+
+## Configuración segura recomendada
+
+- HTTPS obligatorio delante del servidor. Mantén `NODE_ENV=production`.
+- `MARLA_ENCRYPTION_KEY` única por instalación y guardada fuera del servidor (gestor de secretos). Perderla equivale a perder todas las credenciales guardadas.
+- Restringe `CORS_ORIGINS` a tus dominios reales más `https://localhost` y `capacitor://localhost` (app Android).
+- Copias de seguridad cifradas del volumen de PostgreSQL.
+
+## Cómo informar de una vulnerabilidad
+
+Abre un aviso de seguridad privado en el repositorio de GitHub (Security → Report a vulnerability). No publiques detalles en issues abiertos.

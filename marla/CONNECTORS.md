@@ -1,0 +1,82 @@
+# Conectores de Marla
+
+## Estados
+
+| Estado | Significado |
+|---|---|
+| **Implementado** | El código existe. |
+| **Probado con datos simulados** | Cubierto por tests automáticos contra servidores simulados que imitan la API oficial. |
+| **Conectado a una cuenta real** | Se ha autenticado y leído datos de una cuenta real. |
+| **Totalmente operativo** | Probado de punta a punta con cuenta real, incluidas las acciones aprobadas. |
+| **Bloqueado** | No es posible por una restricción de la plataforma. |
+
+**A fecha de esta versión, ningún conector ha pasado de "Probado con datos simulados".** No se ha usado ninguna credencial real durante el desarrollo. Cada instalación pasa a "Conectado" cuando su propietario añade sus credenciales; la pantalla *Aplicaciones conectadas* muestra el estado de ejecución real de cada cuenta (última comprobación, último error, desconectado).
+
+| Conector | Estado del código | Autenticación | Lectura autónoma | Acciones (siempre con aprobación) |
+|---|---|---|---|---|
+| Canvas LMS | Probado con datos simulados | Token personal u OAuth2 (Developer Key); modo demo | Cursos, tareas, entregas, anuncios, módulos, calendario | Ninguna. Nunca entrega tareas ni exámenes |
+| GitHub | Probado con datos simulados | Token fine-grained | Notificaciones, issues asignados, revisiones pendientes | Comentar en issue/PR |
+| Gmail + Google Calendar | Probado con datos simulados | OAuth2 + PKCE | Correos importantes sin leer, próximos eventos | Ninguna (enviar correo no implementado) |
+| Páginas de Facebook | Probado con datos simulados | OAuth de Meta | Publicaciones y comentarios de tus Páginas | Publicar en la Página, responder a comentarios |
+| Grupos de Facebook | **Bloqueado** como integración directa | — | Solo modo asistido (pegar) o importación | Publicación manual por ti |
+| Servidor MCP remoto | Probado con datos simulados | Cabecera/token | Herramientas con permiso `read` | Herramientas con permiso `action` |
+| API REST personalizada | Probado con datos simulados | Cabeceras | `GET` | Otros métodos |
+| Canva, Slack, Notion, Dropbox, Microsoft 365, Google Drive | Planificado (sin adaptador nativo) | — | Vía servidor MCP oficial, si el proveedor lo ofrece | Según permiso por herramienta |
+
+> Canvas LMS (plataforma educativa de Instructure) y Canva (diseño gráfico) son productos distintos y aquí se tratan por separado.
+
+## Canvas LMS
+
+**Qué hace:** lista cursos activos, tareas con fecha de entrega, anuncios recientes, módulos y páginas, y eventos de calendario. Con eso Marla genera planes de estudio, avisos de entregas próximas y resúmenes por curso. Puedes elegir qué cursos se vigilan, y las programaciones (por ejemplo, vigilar fechas límite cada 6 h) se asocian a tu cuenta de Canvas. Programar por curso individual aún no está implementado.
+
+**Lo que nunca hará:** entregar tareas, responder exámenes o cuestionarios, ni cualquier acción calificable en tu nombre.
+
+**Autorizar con token personal (lo más simple):**
+1. En Canvas: *Cuenta → Configuración → Nuevo token de acceso*. Algunas instituciones lo desactivan.
+2. En Marla: *Aplicaciones conectadas → Canvas LMS*, pon la URL (`https://tuinstitucion.instructure.com`) y el token.
+
+**Autorizar con OAuth2:** el administrador de Canvas de tu institución crea una *Developer Key* con la URI de redirección `${PUBLIC_API_URL}/api/oauth/callback`. Después, en el servidor: `CANVAS_OAUTH_CLIENT_ID`, `CANVAS_OAUTH_CLIENT_SECRET` y `CANVAS_OAUTH_BASE_URL`.
+
+**Sin credenciales:** el modo demo usa datos de ejemplo claramente marcados como tales, para probar la sección Académica.
+
+Documentación oficial: https://developerdocs.instructure.com/services/canvas
+
+## Facebook: Páginas y Grupos
+
+**La verdad incómoda:** Meta retiró la Groups API en abril de 2024 (permisos `publish_to_groups` y `groups_access_member_info`). **No existe forma oficial de que una app lea o publique en Grupos.** Marla no lo intenta: nada de scraping, endpoints ocultos, robo de sesión, extracción de credenciales ni automatización del navegador.
+
+Modos por grupo, con indicador de capacidad visible:
+- **A — Oficial (solo Páginas):** Graph API con `pages_show_list`, `pages_read_engagement` y `pages_manage_posts`. Requiere una app de Meta con App Review aprobado (`META_APP_ID`, `META_APP_SECRET`, URI de redirección `${PUBLIC_API_URL}/api/oauth/callback`). Publicar en la Página pasa siempre por una aprobación.
+- **B — Asistido:** pegas publicaciones y comentarios del grupo. Marla detecta preguntas sin responder, urgentes y repetidas, clasifica, resume y redacta respuestas. Las previsualizas, apruebas o rechazas, y **tú** las publicas a mano (copiar y abrir el grupo).
+- **C — Importación autorizada:** subes un archivo (JSON/CSV/texto) que exportaste o te autorizaron a usar.
+
+Un grupo **nunca** aparece como "conectado" o "monitorizado". La interfaz muestra "Asistido: sin acceso automático".
+
+## Gmail y Google Calendar
+
+Solo lectura: `gmail.readonly` y `calendar.readonly`. Requiere un cliente OAuth de Google Cloud (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, redirección `${PUBLIC_API_URL}/api/oauth/callback`). Para que lo usen personas que no seas tú, `gmail.readonly` es un ámbito restringido y Google exige verificación de la app (y posiblemente una evaluación de seguridad). Para uso personal basta con añadirte como usuario de prueba.
+
+## GitHub
+
+Token *fine-grained* con permisos de lectura de notificaciones, issues y pull requests (y escritura de issues solo si quieres que Marla proponga comentarios, que siempre pasan por aprobación). Admite GitHub Enterprise mediante una URL base.
+
+## Servidores MCP
+
+- Transporte remoto: Streamable HTTP o SSE, con `https` obligatorio en producción.
+- Flujo: añadir → probar (diagnóstico y health check) → descubrir herramientas → asignar permiso a cada herramienta → activar.
+- Permisos por herramienta: `blocked` (por defecto para las nuevas), `read`, `draft` y `action` (requiere aprobación en cada uso).
+- Timeouts, logs de llamadas en la actividad y comprobación periódica de salud.
+- **Limitación:** la autorización OAuth dinámica de MCP aún no está implementada; usa servidores que acepten token o cabecera.
+
+Catálogo de entradas sugeridas: Gmail, Calendar, Drive, GitHub, Slack, Notion, Canvas, Canva, Dropbox, Microsoft y REST personalizado. Las que no tienen adaptador nativo indican que se conectan a través del servidor MCP oficial del proveedor, si existe.
+
+## API REST personalizada
+
+URL base `https` y cabeceras (cifradas). `GET` cuenta como lectura; `POST`/`PUT`/`PATCH`/`DELETE` crean una aprobación con el cuerpo exacto antes de ejecutarse.
+
+## Añadir un conector nuevo
+
+1. Implementa el cliente en `apps/server/src/connectors/<nombre>.ts` (solo API oficial; credenciales a través de `vault`).
+2. Regístralo en `connectors/registry.ts` con `maturity: 'tested_mock'` solo cuando tenga tests contra un mock.
+3. Expón lecturas como herramientas del agente y las acciones mediante `propose_external_action` (aprobación).
+4. Añade tests en `apps/server/test/connectors/`.

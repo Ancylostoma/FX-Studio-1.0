@@ -1,0 +1,124 @@
+# Marla AI Assistant
+
+Asistente personal de IA, autoalojado y extensible: conversa, planifica, gestiona tareas, vigila tus cuentas conectadas en segundo plano, redacta borradores y **pide tu aprobación antes de cualquier acción externa**. Funciona como web, como PWA instalable y como app Android (Capacitor). El servidor ejecuta las revisiones programadas aunque cierres el navegador o el teléfono.
+
+> **Estado honesto (v0.1.0).** Todo lo descrito aquí está implementado y probado con tests automáticos. **Ningún conector se ha probado todavía contra una cuenta real** (Canvas, Google, GitHub, Meta, MCP): todos están en estado *Probado con datos simulados* hasta que configures credenciales reales. Detalle por conector en [CONNECTORS.md](CONNECTORS.md).
+
+| Inicio | Asistente | Facebook (honesto) |
+|---|---|---|
+| ![Inicio](docs/screenshots/01-home.png) | ![Asistente](docs/screenshots/02-assistant.png) | ![Facebook](docs/screenshots/03-facebook.png) |
+| **Académico (Canvas)** | **STOP de emergencia** | **Móvil** |
+| ![Académico](docs/screenshots/04-academic.png) | ![Detenido](docs/screenshots/05-stopped.png) | ![Móvil](docs/screenshots/06-mobile.png) |
+
+## Qué hace
+
+- **Asistente IA** con herramientas internas (tareas, memoria, recordatorios, documentos, borradores, conectores), delegación a especialistas, entrada por voz (Web Speech API) y etiquetas de procedencia visibles: *Verificado*, *Dado por ti*, *Suposición*, *Sugerencia*.
+- **Proveedores de IA elegibles por usuario:** Anthropic (por defecto `claude-opus-5-5`, con fallbacks de rechazo del lado del servidor), cualquier API compatible con OpenAI, y **Ollama** local. No existe una clave de IA global del servidor y nunca se usa una suscripción de forma implícita.
+- **Tareas y proyectos** con estados *Pendiente, En curso, Esperando aprobación, Completada, Fallida, Pausada* y línea de tiempo de actividad.
+- **Revisiones programadas** (briefing diario, informe semanal, revisión de conectores, vigilancia de fechas límite, instrucción personalizada al agente) cada 1/2/4/6/12 h, diarias, semanales o cron; con zona horaria, claves de idempotencia, reintentos con backoff y recuperación tras reinicio.
+- **Aprobaciones**: toda acción externa muestra acción, cuenta, contenido exacto, destino y consecuencias; una aprobación vale **una sola vez** y caduca. Registro de auditoría y **botón STOP** que detiene toda la automatización.
+- **Facebook Community Manager honesto**: Páginas vía Graph API oficial; Grupos en modo asistido (pegas el contenido) o importación autorizada, porque la API de Grupos se retiró en abril de 2024. Nunca se muestra un grupo como "conectado".
+- **Canvas LMS**: cursos, tareas, entregas próximas, anuncios, módulos, plan de estudio. **Nunca entrega tareas ni exámenes.** (Canvas LMS ≠ Canva.)
+- **MCP**: servidores remotos (Streamable HTTP/SSE) con descubrimiento de herramientas y permiso por herramienta: *bloqueada / lectura / borrador / acción*.
+- **Notificaciones** in-app (SSE en tiempo real), push Android (FCM HTTP v1) y correo (SMTP).
+- Interfaz en **español** (por defecto) e **inglés**.
+
+## Arranque rápido (Docker Compose)
+
+Requisitos: Docker con Compose v2.
+
+```bash
+cd marla
+cp .env.example .env
+```
+
+Edita `.env` y cambia al menos `POSTGRES_PASSWORD` y `MARLA_ENCRYPTION_KEY`. Genera la clave con:
+
+```bash
+openssl rand -base64 32
+```
+
+Levanta la pila:
+
+```bash
+docker compose up -d --build
+```
+
+Abre `http://localhost:8787`. La primera cuenta registrada es la del propietario; después el registro queda cerrado (`ALLOW_REGISTRATION=false`). Luego, en **Ajustes → Proveedores de IA**, añade tu proveedor (clave de Anthropic, endpoint compatible con OpenAI u Ollama).
+
+Ollama local opcional:
+
+```bash
+docker compose --profile ollama up -d
+```
+
+En ese caso el proveedor Ollama usa la URL `http://ollama:11434`.
+
+> **Producción:** publica el servidor detrás de HTTPS (Caddy, Nginx, Cloudflare Tunnel...). Las cookies de sesión son `Secure` en producción y la app Android **solo** se conecta por HTTPS.
+
+## Desarrollo local
+
+Requisitos: Node 22+, PostgreSQL 16 y Redis 7.
+
+```bash
+cd marla && npm ci
+```
+
+```bash
+cp .env.example apps/server/.env
+```
+
+Ajusta `DATABASE_URL`, `REDIS_URL` y `MARLA_ENCRYPTION_KEY` en `apps/server/.env`, y pon `NODE_ENV=development`, `PUBLIC_WEB_URL=http://localhost:5173`. Después:
+
+```bash
+npm run db:deploy -w @marla/server
+```
+
+```bash
+npm run dev:server
+```
+
+```bash
+npm run dev:worker
+```
+
+```bash
+npm run dev:web
+```
+
+La web queda en `http://localhost:5173` (Vite redirige `/api` al servidor en 8787).
+
+## App Android
+
+Requisitos: Node 24+ (lo exige el CLI de Capacitor 9), JDK 21 y Android SDK (`ANDROID_HOME`).
+
+```bash
+cd marla/apps/web && npm run android:debug
+```
+
+El APK queda en `apps/web/android/app/build/outputs/apk/debug/app-debug.apk`. Al abrirla, la app pide la URL **https** de tu servidor; el token de sesión se guarda en el almacén seguro de Android (Keystore). Para push, coloca tu `google-services.json` de Firebase en `apps/web/android/app/` (no se versiona) y configura `FCM_*` en el servidor.
+
+## Tests
+
+```bash
+cd marla && npm test
+```
+
+Ejecuta los tests del servidor (necesita PostgreSQL y Redis locales; usa la base `marla_test` y Redis DB 1) y los de la web. El E2E con Playwright crea y borra su propia base de datos:
+
+```bash
+cd marla && npm run build && bash e2e/run.sh
+```
+
+## Versiones y releases
+
+- CI: `.github/workflows/marla-ci.yml` (typecheck, tests, E2E, imagen Docker, APK debug).
+- Release: al empujar una etiqueta `marla-vX.Y.Z`, `.github/workflows/marla-release.yml` publica en GitHub Releases el APK, el bundle web y `SHA256SUMS.txt`. La firma usa los secretos `MARLA_KEYSTORE_BASE64`, `MARLA_KEYSTORE_PASSWORD`, `MARLA_KEY_ALIAS` y `MARLA_KEY_PASSWORD`; sin ellos se publica un APK firmado en modo debug y así se indica.
+
+## Documentación
+
+- [PROJECT_BLUEPRINT.md](PROJECT_BLUEPRINT.md): visión, alcance y principios.
+- [ARCHITECTURE.md](ARCHITECTURE.md): componentes, datos, scheduler, agente, flujo de aprobaciones.
+- [CONNECTORS.md](CONNECTORS.md): estado real de cada conector y cómo autorizarlo.
+- [SECURITY.md](SECURITY.md): modelo de amenazas, controles y hallazgos abiertos.
+- [ROADMAP.md](ROADMAP.md): fases, qué está hecho y qué falta.

@@ -1,0 +1,81 @@
+# Arquitectura de Marla
+
+## Vista general
+
+```
+ Navegador / PWA ─┐                          ┌─ PostgreSQL 16 (Prisma 7)
+                  ├─ HTTPS ─▶ API Fastify ───┤
+ App Android ─────┘  (cookie o bearer)  │    └─ Redis 7 (BullMQ, eventos)
+ (Capacitor 9, web empaquetada)         │              ▲
+                                        ▼              │
+                                 SSE /api/events   Worker (proceso aparte)
+                                                    ├─ Scheduler (tick cada 30 s)
+                                                    ├─ Ejecución de trabajos y del agente
+                                                    └─ Mantenimiento diario
+          Proveedores IA: Anthropic · OpenAI-compatible · Ollama
+          Conectores: Canvas · GitHub · Google · Meta Pages · MCP · REST
+```
+
+La misma imagen Docker ejecuta la API (que también sirve la web compilada) y el worker (`node dist/worker.js`).
+
+## Monorepo (`marla/`)
+
+| Ruta | Contenido |
+|---|---|
+| `packages/shared` | Constantes y tipos compartidos: estados de tarea, tipos de programación, permisos MCP, etiquetas de procedencia y eventos en tiempo real. |
+| `apps/server` | API Fastify 5 + worker. `src/routes` (unos 85 endpoints), `src/services` (scheduler, jobs, aprobaciones, notificaciones, briefing, auditoría, automatización), `src/agent` (bucle, herramientas, prompts), `src/ai` (proveedores), `src/connectors`, `src/lib` (cripto, redacción, HTTP con reintentos), `prisma/` (esquema y migraciones). |
+| `apps/web` | React 19 + Vite 8 + Tailwind 4 + TanStack Query + react-router (HashRouter). PWA con `vite-plugin-pwa`. Proyecto Android en `apps/web/android`. |
+| `e2e` | Smoke test con Playwright + un LLM simulado compatible con OpenAI. |
+| `Dockerfile`, `docker-compose.yml` | Imagen multi-etapa y pila completa. |
+
+## Datos (PostgreSQL)
+
+Modelos principales: `User`, `Session`, `AiProviderConfig` (credencial cifrada), `Project`, `Task`, `Conversation`, `Message`, `AgentRun`, `Memory`, `ActivityEvent`, `Approval`, `AuditLog`, `Schedule`, `JobRun`, `Notification`, `PushDevice`, `ConnectorAccount` (credenciales cifradas), `McpTool` (permiso por herramienta), `ConnectorSnapshot`, `OAuthState`, `Briefing`, `FacebookGroup`, `FacebookItem`, `Draft` y `Document`.
+
+Las migraciones se aplican con `prisma migrate deploy`, que no es destructivo. El contenedor lo hace al arrancar si `RUN_MIGRATIONS=true`.
+
+## Autenticación
+
+- **Web:** cookie httpOnly `marla_session` + token CSRF de doble envío.
+- **Android:** `Authorization: Bearer` con el token guardado en el almacén seguro de Android. SSE se consume con `fetch` en streaming para poder enviar la cabecera.
+- El cliente indica `client: 'web' | 'mobile'` al iniciar sesión; solo el móvil recibe el token en el cuerpo de la respuesta.
+
+## Scheduler (el servidor manda, no el teléfono)
+
+1. Cada `Schedule` guarda `nextRunAt`, que es la fuente de verdad. Se calcula con cron-parser o con el intervalo en la zona horaria del usuario (Luxon).
+2. Cada `SCHEDULER_TICK_SECONDS` el worker reclama las programaciones vencidas con una actualización optimista (`updateMany` condicionado a `nextRunAt`), así que dos workers no ejecutan la misma.
+3. Por cada ejecución planificada se crea un `JobRun` con `idempotencyKey = scheduleId:fechaPlanificada` (único). Si el servidor estuvo caído, las ejecuciones atrasadas se **colapsan en una sola**, en lugar de lanzar una por cada hueco perdido.
+4. El `JobRun` se encola en BullMQ con `jobId = jobRun.id` (deduplicación) y se ejecuta con 3 intentos y backoff exponencial. Al reiniciar, el worker reencola lo pendiente y marca como fallidos los trabajos atascados.
+5. Los resultados generan actividad, notificaciones (in-app, push y correo según preferencias) y, si procede, aprobaciones.
+
+Tipos: `daily_briefing`, `weekly_report`, `connector_check` (detecta cambios: es el mecanismo "por evento"), `deadline_monitor` y `agent_prompt`. Las programaciones pueden asociarse a una cuenta de conector o a un proyecto.
+
+## Agente
+
+- Bucle de herramientas con como mucho `AGENT_MAX_ITERATIONS` vueltas, en el worker (`AGENT_EXECUTION=queue`) o dentro de la API (`inline`).
+- Herramientas internas: `list_tasks`, `create_task`, `update_task`, `search_memory`, `save_memory`, `create_reminder`, `list_documents`, `read_document`, `create_draft`, `list_connectors`, `check_connector`, `canvas_overview`, `facebook_overview`, `get_briefing`, `propose_external_action` y `delegate_to_specialist` (subagente con un prompt especializado y sin herramientas de acción). Se añaden las herramientas MCP con permiso `read`, `draft` o `action`.
+- **Ninguna herramienta ejecuta una acción externa directamente.** `propose_external_action` y las herramientas MCP `action` crean una `Approval`. Tras la aprobación, un ejecutor registrado (`facebook_page.publish`, `facebook_page.reply`, `github.comment`, `mcp.call`, `custom_rest.request`) la ejecuta **una vez** y guarda el resultado.
+- El prompt del sistema obliga a marcar la procedencia: `[Verificado]`, `[Dado por ti]`, `[Suposición]` y `[Sugerencia]`. La interfaz las muestra como insignias.
+- Antes de llamar a un proveedor externo se comprueba el consentimiento de IA del usuario y el permiso `ai` de cada conector cuyos datos entrarían en el contexto.
+- El STOP global pausa las ejecuciones y programaciones, y el bucle comprueba el estado entre iteraciones.
+
+## Proveedores de IA
+
+Interfaz común `complete()` con herramientas:
+- **Anthropic** (SDK oficial): modelo por defecto `claude-opus-5-5`. Fallbacks de rechazo del lado del servidor (beta `server-side-fallback-2026-07-01`, `fallbacks: 'default'`) en los modelos que lo admiten, gestión de `stop_reason: refusal` y `effort` opcional.
+- **Compatible con OpenAI:** `/chat/completions` y `/models` con `fetch` (OpenAI, OpenRouter, LM Studio, vLLM...).
+- **Ollama:** API nativa `/api/chat`, local y sin coste.
+
+## Tiempo real
+
+`GET /api/events` (SSE) emite eventos tipados (`notification`, `activity`, `run`, `message`, `approval`, `automation`) publicados por la API y el worker a través de Redis pub/sub. El cliente invalida las consultas de TanStack Query al recibirlos.
+
+## Frontend
+
+11 secciones: Inicio/Briefing, Asistente, Tareas, Comunidades de Facebook, Académico (Canvas), Aplicaciones conectadas, Revisiones programadas, Documentos, Notificaciones, Historial de actividad, y Ajustes y seguridad. Además están las pantallas de aprobación y de inicio de sesión. Incluye estados de carga, vacío y error, navegación por teclado, `aria-*`, modo oscuro según el sistema y diseño adaptable (cajón de navegación en el móvil). La PWA cachea solo los recursos estáticos (nunca `/api`).
+
+## Despliegue
+
+- `docker compose up -d --build`: `postgres`, `redis`, `api` (migraciones + web) y `worker`; `ollama` es opcional (perfil).
+- HTTPS delante, mediante un proxy inverso del operador.
+- CI y releases en `.github/workflows/marla-ci.yml` y `marla-release.yml`.
