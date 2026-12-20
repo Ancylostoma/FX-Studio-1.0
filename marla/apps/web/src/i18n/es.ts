@@ -64,6 +64,8 @@ export const es = {
   'auth.closed': 'El registro está cerrado. Pide acceso a quien administra el servidor.',
   'auth.server': 'Servidor de Marla',
   'auth.serverHint': 'Dirección de tu servidor (p. ej. https://marla.tudominio.com). La app no funciona sin él: el servidor ejecuta las revisiones aunque el teléfono esté cerrado.',
+  'auth.serverInvalid': 'La dirección no es válida.',
+  'auth.serverHttps': 'Por seguridad la app solo se conecta por HTTPS. Publica tu servidor detrás de un proxy con certificado (Caddy, Nginx, Cloudflare Tunnel...).',
   'auth.serverSave': 'Conectar',
 
   'home.greeting': 'Hola, {name}',

@@ -66,6 +66,8 @@ export const en: Record<MessageKey, string> = {
   'auth.closed': 'Registration is closed. Ask the server administrator for access.',
   'auth.server': 'Marla server',
   'auth.serverHint': 'Your server address (e.g. https://marla.example.com). The app needs it: the server runs reviews even when the phone is off.',
+  'auth.serverInvalid': 'That address is not valid.',
+  'auth.serverHttps': 'For security the app only connects over HTTPS. Put your server behind a proxy with a certificate (Caddy, Nginx, Cloudflare Tunnel...).',
   'auth.serverSave': 'Connect',
 
   'home.greeting': 'Hi, {name}',

@@ -45,8 +45,19 @@ export function AuthPage() {
   const saveServer = async (e: FormEvent) => {
     e.preventDefault();
     const url = server.trim().replace(/\/+$/, '');
-    if (!/^https?:\/\//.test(url)) {
-      setError('URL inválida');
+    let parsed: URL | null = null;
+    try {
+      parsed = new URL(url);
+    } catch {
+      parsed = null;
+    }
+    if (!parsed || !/^https?:$/.test(parsed.protocol)) {
+      setError(t('auth.serverInvalid'));
+      return;
+    }
+    // The session token travels in a header: never over cleartext HTTP from the app.
+    if (parsed.protocol !== 'https:') {
+      setError(t('auth.serverHttps'));
       return;
     }
     await serverStore.set(url);
