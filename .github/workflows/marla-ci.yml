@@ -1,0 +1,112 @@
+name: Marla CI
+
+on:
+  push:
+    paths: ['marla/**', '.github/workflows/marla-ci.yml']
+  pull_request:
+    paths: ['marla/**', '.github/workflows/marla-ci.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: marla-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: marla
+
+jobs:
+  test:
+    name: Typecheck, unit/integration tests, builds
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: marla
+          POSTGRES_PASSWORD: marla_ci_pw
+          POSTGRES_DB: marla_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U marla" --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://marla:marla_ci_pw@localhost:5432/marla_test
+      TEST_REDIS_URL: redis://localhost:6379/1
+      # prisma generate only needs a syntactically valid URL.
+      DATABASE_URL: postgresql://marla:marla_ci_pw@localhost:5432/marla_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: marla/package-lock.json
+      - run: npm ci
+      - run: npm run db:generate -w @marla/server
+      - name: Typecheck
+        run: npm run typecheck -w @marla/server && npm run typecheck -w @marla/web
+      - name: Server tests (API, DB, auth, providers, connectors, jobs, scheduler, permissions)
+        run: npm test -w @marla/server
+      - name: Web tests (components and logic)
+        run: npm test -w @marla/web
+      - name: Production builds
+        run: npm run build -w @marla/server && npm run build -w @marla/web
+      - name: E2E smoke (Playwright, mock OpenAI-compatible model)
+        env:
+          E2E_PG_ADMIN_URL: postgresql://marla:marla_ci_pw@localhost:5432/postgres
+          E2E_REDIS_URL: redis://localhost:6379/2
+        run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+          bash e2e/run.sh
+      - name: Upload E2E screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marla-e2e-screenshots
+          path: marla/e2e/output/
+          if-no-files-found: ignore
+
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t marla-assistant:ci .
+
+  android:
+    name: Android debug APK
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24 # required by the Capacitor CLI
+          cache: npm
+          cache-dependency-path: marla/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - name: Build web and sync into the Android project
+        working-directory: marla/apps/web
+        run: npm run cap:sync
+      - name: Assemble debug APK
+        working-directory: marla/apps/web/android
+        run: ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: marla-debug-apk
+          path: marla/apps/web/android/app/build/outputs/apk/debug/app-debug.apk

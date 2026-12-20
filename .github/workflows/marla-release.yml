@@ -1,0 +1,102 @@
+name: Marla release
+
+# Creates a GitHub release with the Android APK and a web bundle when a tag `marla-vX.Y.Z` is pushed.
+# Release signing uses repository secrets only; nothing is committed:
+#   MARLA_KEYSTORE_BASE64  (base64 of the .jks), MARLA_KEYSTORE_PASSWORD, MARLA_KEY_ALIAS, MARLA_KEY_PASSWORD
+# Without them the release ships a debug-signed APK, clearly labelled as such.
+on:
+  push:
+    tags: ['marla-v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to (re)build, e.g. marla-v0.1.0
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: marla/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+
+      - name: Derive version
+        id: v
+        run: |
+          VERSION="${TAG#marla-v}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Tag must look like marla-v1.2.3"; exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          # versionCode: major*10000 + minor*100 + patch
+          IFS=. read -r MA MI PA <<< "${VERSION%%-*}"
+          echo "code=$(( ${MA:-0}*10000 + ${MI:-0}*100 + ${PA:-0} ))" >> "$GITHUB_OUTPUT"
+
+      - name: Install and build web
+        working-directory: marla
+        run: npm ci && npm run build -w @marla/web
+
+      - name: Package web bundle
+        working-directory: marla/apps/web
+        run: tar -czf "$RUNNER_TEMP/marla-web-${{ steps.v.outputs.version }}.tar.gz" -C dist .
+
+      - name: Decode signing key
+        id: sign
+        env:
+          KEYSTORE_B64: ${{ secrets.MARLA_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/marla-release.jks"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No signing secrets configured: publishing a debug-signed APK."
+          fi
+
+      - name: Build APK
+        working-directory: marla/apps/web
+        env:
+          MARLA_VERSION_NAME: ${{ steps.v.outputs.version }}
+          MARLA_VERSION_CODE: ${{ steps.v.outputs.code }}
+          MARLA_KEYSTORE_FILE: ${{ steps.sign.outputs.signed == 'true' && format('{0}/marla-release.jks', runner.temp) || '' }}
+          MARLA_KEYSTORE_PASSWORD: ${{ secrets.MARLA_KEYSTORE_PASSWORD }}
+          MARLA_KEY_ALIAS: ${{ secrets.MARLA_KEY_ALIAS }}
+          MARLA_KEY_PASSWORD: ${{ secrets.MARLA_KEY_PASSWORD }}
+        run: |
+          npx cap sync android
+          cd android
+          if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
+            ./gradlew assembleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/marla-${{ steps.v.outputs.version }}.apk"
+          else
+            ./gradlew assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/marla-${{ steps.v.outputs.version }}-debug.apk"
+          fi
+          rm -f "$RUNNER_TEMP/marla-release.jks"
+
+      - name: Checksums
+        run: cd "$RUNNER_TEMP" && sha256sum marla-*.apk marla-web-*.tar.gz > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="Marla ${{ steps.v.outputs.version }}. APK: $([ '${{ steps.sign.outputs.signed }}' = 'true' ] && echo 'release-signed' || echo 'DEBUG-signed (no signing secrets configured)'). See marla/README.md for setup."
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Marla ${{ steps.v.outputs.version }}" --notes "$NOTES" --verify-tag
+          gh release upload "$TAG" --clobber "$RUNNER_TEMP"/marla-*.apk "$RUNNER_TEMP"/marla-web-*.tar.gz "$RUNNER_TEMP"/SHA256SUMS.txt
