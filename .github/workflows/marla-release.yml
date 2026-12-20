@@ -35,6 +35,10 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: android-actions/setup-android@v3
+        with:
+          # The default also installs the removed 'tools' package and fails; AGP fetches the rest.
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
 
       - name: Derive version
         id: v
