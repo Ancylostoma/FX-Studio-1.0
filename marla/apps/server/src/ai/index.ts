@@ -2,6 +2,7 @@ import type { AiProviderConfig } from '../generated/prisma/client.ts';
 import { prisma, asObject } from '../db.ts';
 import { decryptSecret } from '../lib/crypto.ts';
 import { AppError } from '../lib/errors.ts';
+import { config } from '../config.ts';
 import { AnthropicProvider, type AnthropicSettings } from './providers/anthropic.ts';
 import { OpenAiCompatibleProvider } from './providers/openai.ts';
 import { OllamaProvider } from './providers/ollama.ts';
@@ -52,7 +53,7 @@ export function buildProvider(cfg: AiProviderConfig): AiProvider {
       if (!cfg.baseUrl) throw new AppError(400, 'provider_missing_url', 'Falta la URL base del proveedor');
       return new OpenAiCompatibleProvider(cfg.baseUrl, key, cfg.model, cfg.external);
     case 'ollama':
-      return new OllamaProvider(cfg.baseUrl ?? 'http://localhost:11434', cfg.model, cfg.external);
+      return new OllamaProvider(cfg.baseUrl ?? 'http://localhost:11434', cfg.model, cfg.external, config.OLLAMA_NUM_CTX);
     default:
       throw new AppError(400, 'provider_unknown', `Proveedor desconocido: ${cfg.kind}`);
   }

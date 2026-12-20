@@ -12,6 +12,9 @@ x-app: &app
     DATABASE_URL: postgresql://marla:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/marla
     REDIS_URL: redis://redis:6379/0
   restart: unless-stopped
+  # Lets the app reach services on this computer (e.g. Ollama) at host.docker.internal.
+  # Docker Desktop provides it already; this line adds it on Linux too.
+  extra_hosts: ["host.docker.internal:host-gateway"]
   depends_on:
     postgres: { condition: service_healthy }
     redis: { condition: service_healthy }

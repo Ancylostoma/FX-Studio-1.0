@@ -32,6 +32,8 @@ const schema = z.object({
   AGENT_MAX_ITERATIONS: z.coerce.number().int().default(8),
   SCHEDULER_TICK_SECONDS: z.coerce.number().int().default(30),
   SERVE_WEB_DIST: z.string().optional(),
+  /** Context window requested from Ollama models (tokens). Lower it on machines with little memory. */
+  OLLAMA_NUM_CTX: z.coerce.number().int().min(2048).default(16384),
   UPLOAD_MAX_MB: z.coerce.number().default(15),
   LOG_LEVEL: z.string().default('info'),
 

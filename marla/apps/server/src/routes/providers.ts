@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { AI_PROVIDER_KINDS } from '@marla/shared';
@@ -7,9 +8,16 @@ import { errorMessage, notFound } from '../lib/errors.ts';
 import { redactString } from '../lib/redact.ts';
 import { buildProvider, computeExternal } from '../ai/index.ts';
 import { ANTHROPIC_DEFAULT_MODEL, ANTHROPIC_SUGGESTED_MODELS } from '../ai/providers/anthropic.ts';
+import { OllamaProvider } from '../ai/providers/ollama.ts';
 import { audit } from '../services/audit.ts';
 import { requireAuth } from '../http/auth.ts';
 import { parseWith } from '../http/validate.ts';
+
+/**
+ * Inside a container, localhost is the container itself: Ollama running on the host machine
+ * (Docker Desktop on Windows/macOS) is reached through host.docker.internal.
+ */
+const OLLAMA_DEFAULT_URL = existsSync('/.dockerenv') ? 'http://host.docker.internal:11434' : 'http://localhost:11434';
 
 const publicProvider = (p: Awaited<ReturnType<typeof prisma.aiProviderConfig.findFirstOrThrow>>) => ({
   id: p.id,
@@ -29,11 +37,15 @@ const publicProvider = (p: Awaited<ReturnType<typeof prisma.aiProviderConfig.fin
 export async function providerRoutes(app: FastifyInstance) {
   app.addHook('preHandler', requireAuth);
 
-  app.get('/api/providers/catalog', async () => ({
-    anthropic: { defaultModel: ANTHROPIC_DEFAULT_MODEL, models: ANTHROPIC_SUGGESTED_MODELS, needsKey: true },
-    openai_compatible: { defaultModel: '', models: [], needsKey: false, note: 'Cualquier servidor con API /chat/completions compatible' },
-    ollama: { defaultModel: 'llama3.1', models: [], needsKey: false, defaultBaseUrl: 'http://localhost:11434' },
-  }));
+  app.get('/api/providers/catalog', async () => {
+    // Suggest the models already installed in a local Ollama, if one answers quickly.
+    const installed = await new OllamaProvider(OLLAMA_DEFAULT_URL, '', false).listModels(1500).catch(() => [] as string[]);
+    return {
+      anthropic: { defaultModel: ANTHROPIC_DEFAULT_MODEL, models: ANTHROPIC_SUGGESTED_MODELS, needsKey: true },
+      openai_compatible: { defaultModel: '', models: [], needsKey: false, note: 'Cualquier servidor con API /chat/completions compatible' },
+      ollama: { defaultModel: installed[0] ?? 'llama3.1', models: installed, needsKey: false, defaultBaseUrl: OLLAMA_DEFAULT_URL },
+    };
+  });
 
   app.get('/api/providers', async (req) => {
     const rows = await prisma.aiProviderConfig.findMany({ where: { userId: req.user!.id }, orderBy: { createdAt: 'asc' } });
@@ -55,7 +67,7 @@ export async function providerRoutes(app: FastifyInstance) {
   app.post('/api/providers', async (req) => {
     const b = parseWith(body, req.body);
     const userId = req.user!.id;
-    const baseUrl = b.baseUrl || (b.kind === 'ollama' ? 'http://localhost:11434' : null);
+    const baseUrl = b.baseUrl || (b.kind === 'ollama' ? OLLAMA_DEFAULT_URL : null);
     const count = await prisma.aiProviderConfig.count({ where: { userId } });
     const makeDefault = b.isDefault || count === 0;
     if (makeDefault) await prisma.aiProviderConfig.updateMany({ where: { userId }, data: { isDefault: false } });

@@ -244,7 +244,7 @@ function ProviderModal({ provider, onClose, onSaved }: { provider: Provider | nu
         </Field>
         {kind !== 'anthropic' && (
           <Field label={t('set.baseUrl')} hint={kind === 'openai_compatible' ? catalog.data?.openai_compatible.note : undefined}>
-            {(id) => <input id={id} type="url" required={kind === 'openai_compatible'} value={baseUrl} onChange={(e) => setBaseUrlState(e.target.value)} placeholder={kind === 'ollama' ? 'http://localhost:11434' : 'https://…/v1'} />}
+            {(id) => <input id={id} type="url" required={kind === 'openai_compatible'} value={baseUrl} onChange={(e) => setBaseUrlState(e.target.value)} placeholder={kind === 'ollama' ? (catalog.data?.ollama.defaultBaseUrl ?? 'http://localhost:11434') : 'https://…/v1'} />}
           </Field>
         )}
         <Field label={t('set.apiKey')} hint={provider?.hasApiKey ? '••••••• (guardada — escribe una nueva para reemplazarla)' : t('set.apiKeyHint')}>

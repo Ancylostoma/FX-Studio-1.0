@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { AnthropicProvider, toAnthropicMessages } from '../../src/ai/providers/anthropic.ts';
 import { OpenAiCompatibleProvider } from '../../src/ai/providers/openai.ts';
-import { OllamaProvider } from '../../src/ai/providers/ollama.ts';
+import { OLLAMA_DEFAULT_NUM_CTX, OllamaProvider, stripThinking } from '../../src/ai/providers/ollama.ts';
 import { computeExternal, isPrivateEndpoint } from '../../src/ai/index.ts';
 import type { NeutralMessage, ToolDef } from '../../src/ai/types.ts';
 import { ProviderError } from '../../src/ai/types.ts';
@@ -154,6 +154,39 @@ describe('Ollama adapter', () => {
     expect(srv.requests[0]!.json().stream).toBe(false);
     expect(r.toolCalls[0]).toMatchObject({ name: 'list_tasks', input: { limit: 1 } });
     expect(r.usage).toEqual({ inputTokens: 7, outputTokens: 3 });
+    // An explicit context window, so Ollama does not silently cut Marla's instructions.
+    expect(srv.requests[0]!.json().options.num_ctx).toBe(OLLAMA_DEFAULT_NUM_CTX);
+  });
+
+  it('hides the <think> reasoning of thinking models (Qwen, DeepSeek-R1)', async () => {
+    const srv = await mockServer((req, res) =>
+      sendJson(res, 200, { model: 'qwen3', message: { role: 'assistant', content: '<think>\nrazonando en privado\n</think>\n\nHola, ¿en qué te ayudo?' }, done_reason: 'stop' }),
+    );
+    close = srv.close;
+    const r = await new OllamaProvider(srv.url, 'qwen3', false).chat({ system: 's', messages: [{ role: 'user', content: 'hola' }] });
+    expect(r.text).toBe('Hola, ¿en qué te ayudo?');
+    expect(stripThinking('<think>cortado a medias')).toBe('');
+    expect(stripThinking('Sin razonamiento')).toBe('Sin razonamiento');
+  });
+
+  it('falls back to plain chat when the local model cannot call tools', async () => {
+    const srv = await mockServer((req, res) => {
+      if (req.json().tools) return sendJson(res, 400, { error: 'registry.ollama.ai/library/tiny:latest does not support tools' });
+      return sendJson(res, 200, { model: 'tiny', message: { role: 'assistant', content: 'Respuesta sin herramientas' }, done_reason: 'stop' });
+    });
+    close = srv.close;
+    const r = await new OllamaProvider(srv.url, 'tiny', false).chat({ system: 's', messages: [{ role: 'user', content: 'x' }], tools });
+    expect(srv.requests).toHaveLength(2);
+    expect(srv.requests[1]!.json().tools).toBeUndefined();
+    expect(r.text).toBe('Respuesta sin herramientas');
+    expect(r.toolCalls).toEqual([]);
+  });
+
+  it('still reports other Ollama errors (e.g. unknown model)', async () => {
+    const srv = await mockServer((req, res) => sendJson(res, 404, { error: "model 'qwen9' not found" }));
+    close = srv.close;
+    await expect(new OllamaProvider(srv.url, 'qwen9', false).chat({ system: 's', messages: [{ role: 'user', content: 'x' }], tools })).rejects.toMatchObject({ status: 404 });
+    expect(srv.requests).toHaveLength(1);
   });
 });
 
