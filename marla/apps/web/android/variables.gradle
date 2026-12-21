@@ -1,7 +1,11 @@
 ext {
     minSdkVersion = 26
     compileSdkVersion = 37
-    targetSdkVersion = 37
+    // 36, not 37: Android 17 blocks local-network traffic (Tailscale 100.x, LAN servers) for apps
+    // targeting 37 until they ask for ACCESS_LOCAL_NETWORK at runtime, and the WebView inherits
+    // that block (requests just time out). Below 37 the app keeps an implicit grant.
+    // Move to 37 together with a runtime request for that permission.
+    targetSdkVersion = 36
     androidxActivityVersion = '1.13.0'
     androidxAppCompatVersion = '1.8.0'
     androidxCoordinatorLayoutVersion = '1.3.0'

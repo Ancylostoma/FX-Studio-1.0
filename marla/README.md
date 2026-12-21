@@ -100,6 +100,13 @@ cd marla/apps/web && npm run android:debug
 
 El APK queda en `apps/web/android/app/build/outputs/apk/debug/app-debug.apk`. Al abrirla, la app pide la URL **https** de tu servidor; el token de sesión se guarda en el almacén seguro de Android (Keystore). Para push, coloca tu `google-services.json` de Firebase en `apps/web/android/app/` (no se versiona), compila la web con `VITE_FCM_ENABLED=true` antes de `cap:sync` y configura `FCM_*` en el servidor. Sin esa variable la app no toca el plugin de push: sin Firebase, ese plugin cierra la app al registrarse.
 
+**Acceso desde el móvil.** La app solo se conecta por https. Dos formas de publicar un servidor que corre en tu PC:
+
+- **Tailscale** (recomendado: dirección fija y privada, solo para tus dispositivos). Instala Tailscale en el PC y en el móvil con la misma cuenta y, en una PowerShell de administrador, ejecuta `tailscale serve --bg 8787`. La app usa la dirección `https://<pc>.<tailnet>.ts.net` que muestra el comando.
+- **Túnel rápido de Cloudflare**: `cloudflared tunnel --url http://localhost:8787`. Sin cuenta, pero la dirección es pública y cambia cada vez que se abre.
+
+La app apunta a Android 16 (`targetSdk` 36) a propósito. Con `targetSdk` 37, Android 17 bloquea el tráfico de la app hacia la red local (incluidas las direcciones 100.x de Tailscale) hasta que pida `ACCESS_LOCAL_NETWORK`, y la conexión se queda esperando hasta agotar el tiempo. Además, las peticiones de la app tienen un límite de 20 s para lecturas y 5 min para escrituras, para que un servidor que no responde no la deje bloqueada en la pantalla de carga.
+
 ## Tests
 
 ```bash

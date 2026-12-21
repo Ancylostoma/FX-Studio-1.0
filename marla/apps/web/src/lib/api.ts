@@ -50,7 +50,12 @@ export interface RequestOptions {
   body?: unknown;
   form?: FormData;
   signal?: AbortSignal;
+  /** Gives up after this long. Defaults: 20 s for reads, 5 min for writes (a provider test can wait on a slow local model). */
+  timeoutMs?: number;
 }
+
+const READ_TIMEOUT_MS = 20_000;
+const WRITE_TIMEOUT_MS = 300_000;
 
 export async function api<T = unknown>(path: string, opts: RequestOptions = {}): Promise<T> {
   const method = opts.method ?? (opts.body !== undefined || opts.form ? 'POST' : 'GET');
@@ -64,13 +69,30 @@ export async function api<T = unknown>(path: string, opts: RequestOptions = {}):
     headers['content-type'] = 'application/json';
     body = '{}';
   }
+  // Without a deadline, a server that never answers (for example, a network the phone is not allowed
+  // to reach) would leave the app on its loading screen forever, with no way to change the server.
+  const timeoutMs = opts.timeoutMs ?? (method === 'GET' || method === 'HEAD' ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS);
+  const ctrl = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    ctrl.abort();
+  }, timeoutMs);
+  const forwardAbort = () => ctrl.abort();
+  if (opts.signal?.aborted) ctrl.abort();
+  opts.signal?.addEventListener('abort', forwardAbort, { once: true });
   let res: Response;
+  let text: string;
   try {
-    res = await fetch(`${baseUrl}${path}`, { method, headers, body, credentials: isNative ? 'omit' : 'include', signal: opts.signal });
+    res = await fetch(`${baseUrl}${path}`, { method, headers, body, credentials: isNative ? 'omit' : 'include', signal: ctrl.signal });
+    text = await res.text();
   } catch {
+    if (timedOut) throw new ApiError(0, 'timeout', 'El servidor no responde. Comprueba la dirección y que tu conexión con él (Tailscale o túnel) esté activa.');
     throw new ApiError(0, 'network', isNative && !baseUrl ? 'Configura la dirección de tu servidor Marla.' : 'No se pudo conectar con el servidor.');
+  } finally {
+    clearTimeout(timer);
+    opts.signal?.removeEventListener('abort', forwardAbort);
   }
-  const text = await res.text();
   const data = text ? safeJson(text) : null;
   if (!res.ok) {
     const err = (data ?? {}) as { error?: string; message?: string; details?: unknown };

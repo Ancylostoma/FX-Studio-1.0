@@ -13,6 +13,8 @@ android {
     defaultConfig {
         applicationId "com.marla.assistant"
         minSdkVersion rootProject.ext.minSdkVersion
+        // See variables.gradle: kept at 36 for Android 17's local network permission.
+        targetSdk = rootProject.ext.targetSdkVersion
         // Set by CI from the release tag; local builds default to 1 / 0.1.0.
         versionCode((System.getenv("MARLA_VERSION_CODE") ?: "1") as int)
         versionName(System.getenv("MARLA_VERSION_NAME") ?: "0.1.0")
