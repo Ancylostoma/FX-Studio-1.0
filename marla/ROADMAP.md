@@ -22,7 +22,7 @@ Canvas LMS, GitHub, Gmail + Calendar, Páginas de Meta, MCP remoto con permisos 
 
 ## Próximo hito: v0.2 "Cuentas reales"
 1. Conectar al menos Canvas y un proveedor de IA con credenciales reales y pasar esos conectores a "Conectado a una cuenta real" (prueba manual documentada).
-2. Probar el APK en un dispositivo físico, incluida la notificación push de FCM de punta a punta. Hecho en parte: la app abre e inicia sesión en un móvil real a través de un túnel de Cloudflare; falta FCM y confirmar la conexión por Tailscale tras bajar `targetSdk` a 36.
+2. Probar el APK en un dispositivo físico, incluida la notificación push de FCM de punta a punta. Hecho en parte: la app abre e inicia sesión en un móvil real a través de un túnel de Cloudflare y de Tailscale (`tailscale serve`, con `targetSdk` 36). Falta FCM. No está comprobado si bajar a 36 era necesario: el último fallo se debió a que Tailscale estaba apagado en el móvil.
 3. OAuth dinámico para MCP (authorization server metadata + registro dinámico de clientes).
 4. 2FA (TOTP) y lista de destinos permitidos para URLs salientes en despliegues multiusuario.
 5. Programaciones por curso de Canvas y vista semanal en el panel académico.
