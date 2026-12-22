@@ -116,7 +116,7 @@ if [ ! -f .env ]; then
     IP=$(curl -fsS4 --max-time 10 https://api.ipify.org || ip -4 route get 1.1.1.1 | awk '{print $7; exit}')
     DOMAIN="${IP//./-}.sslip.io" # nombre gratuito que apunta a esa misma dirección
   fi
-  umask 077
+  install -m 600 /dev/null .env # solo la lee root. Con umask no basta: algunas carpetas imponen otros permisos
   cat >.env <<CONF
 # Creado por server-setup.sh. No lo publiques ni lo envíes a nadie.
 COMPOSE_FILE=docker-compose.yml:docker-compose.cloud.yml
@@ -140,7 +140,6 @@ BACKUP_S3_REGION=
 BACKUP_S3_KEY_ID=
 BACKUP_S3_SECRET=
 CONF
-  umask 022
   ok 'Claves nuevas creadas'
 fi
 value() { sed -n "s/^$1=//p" .env; }
@@ -154,7 +153,7 @@ say 'Comprobando'
 curl -fsS http://127.0.0.1:8787/api/health >/dev/null || die "Marla no responde. Mira qué pasa con: cd $DIR && docker compose logs --tail 50 api"
 ok 'Marla responde'
 SECURE=
-for _ in $(seq 1 24); do
+for _ in $(seq 1 "${MARLA_HTTPS_TRIES:-24}"); do
   if curl -fsS --max-time 5 "https://$DOMAIN/api/health" >/dev/null 2>&1; then SECURE=1; break; fi
   sleep 5
 done

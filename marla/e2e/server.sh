@@ -9,12 +9,12 @@ cd "$(dirname "$0")/.."
 echo "::group::Installer (Docker is removed first, to test that part too)"
 sudo systemctl stop docker docker.socket || true
 sudo apt-get remove -yq docker-ce docker-ce-cli docker-compose-plugin docker-buildx-plugin containerd.io moby-engine moby-cli moby-compose moby-buildx >/dev/null 2>&1 || true
-sudo MARLA_YES=1 MARLA_DOMAIN=localhost MARLA_SOURCE="$PWD" bash scripts/server-setup.sh | sed -E 's/(MARLA_ENCRYPTION_KEY|BACKUP_PASSPHRASE)=.*/\1=(hidden)/'
+sudo MARLA_YES=1 MARLA_HTTPS_TRIES=1 MARLA_DOMAIN=localhost MARLA_SOURCE="$PWD" bash scripts/server-setup.sh | sed -E 's/(MARLA_ENCRYPTION_KEY|BACKUP_PASSPHRASE)=.*/\1=(hidden)/'
 echo "::endgroup::"
 
 dc() { sudo docker compose --project-directory /opt/marla "$@"; }
 env_value() { sudo sed -n "s/^$1=//p" /opt/marla/.env; }
-# Caddy signs "localhost" with its own certificate, hence -k.
+# Caddy signs "localhost" with its own certificate, hence -k (and MARLA_HTTPS_TRIES: no point in waiting for a public one).
 api() { curl -kfsS --max-time 20 -H 'content-type: application/json' ${TOKEN:+-H "authorization: Bearer $TOKEN"} "https://localhost$1" "${@:2}"; }
 fail() { echo "FAIL: $*"; dc logs --tail 60; exit 1; }
 
@@ -23,7 +23,7 @@ api /api/health | grep -q '"ok":true' || fail health
 [ "$(curl -s -o /dev/null -w '%{redirect_url}' http://localhost/)" = https://localhost/ ] || fail "plain HTTP does not redirect"
 sudo ss -ltnH | awk '{print $4}' | grep ':8787$' | grep -vq '^127.0.0.1' && fail "the app is open past the firewall"
 sudo ufw status | grep -q 'Status: active' || fail firewall
-[ "$(sudo stat -c %a /opt/marla/.env)" = 600 ] || fail ".env can be read by others"
+[ "$(sudo stat -c %a /opt/marla/.env)" = 600 ] || fail ".env can be read by others: $(sudo ls -l /opt/marla/.env)"
 account='"email":"ana@example.com","name":"Ana","password":"una-clave-larga","client":"mobile"'
 api /api/auth/register -d "{$account}" >/dev/null 2>&1 && fail "somebody without the code became the owner"
 TOKEN=$(api /api/auth/register -d "{$account,\"setupCode\":\"$(env_value SETUP_CODE)\"}" | sed -E 's/.*"token":"([^"]+)".*/\1/')
@@ -53,7 +53,7 @@ api /api/tasks | grep -q 'Comprar pan' || fail "the task did not come back"
 
 echo "== Repeating the installer updates and keeps the data and the keys"
 before=$(sudo sha256sum /opt/marla/.env)
-sudo MARLA_YES=1 MARLA_SOURCE="$PWD" bash scripts/server-setup.sh >/tmp/update.log 2>&1 || { tail -40 /tmp/update.log; fail update; }
+sudo MARLA_YES=1 MARLA_HTTPS_TRIES=1 MARLA_SOURCE="$PWD" bash scripts/server-setup.sh >/tmp/update.log 2>&1 || { tail -40 /tmp/update.log; fail update; }
 [ "$before" = "$(sudo sha256sum /opt/marla/.env)" ] || fail "the keys changed"
 api /api/tasks | grep -q 'Comprar pan' || fail "the data was lost in the update"
 
