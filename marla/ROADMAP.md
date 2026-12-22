@@ -1,24 +1,34 @@
 # Roadmap de Marla
 
 ## Fase 1 — Base ✅
-Monorepo con npm workspaces, PostgreSQL + Prisma, Redis, autenticación (cookie, CSRF, bearer), configuración validada, auditoría, Docker multi-etapa y Compose.
+Monorepo con npm workspaces, PostgreSQL + Prisma, autenticación (cookie, CSRF, bearer), configuración validada, auditoría, Docker multi-etapa y Compose.
 
 ## Fase 2 — Motor de IA ✅
 Proveedores Anthropic, compatible con OpenAI y Ollama; consentimiento de IA; bucle de agente con herramientas internas, procedencia y delegación a especialistas; memoria, documentos y borradores.
 
 ## Fase 3 — Automatización ✅
-Scheduler con idempotencia, catch-up colapsado, BullMQ con reintentos y backoff, recuperación tras reinicio, briefing diario, informe semanal, vigilancia de fechas límite, notificaciones in-app, push y correo, aprobaciones de un solo uso y STOP.
+Scheduler con idempotencia, catch-up colapsado, cola con reintentos y backoff, recuperación tras reinicio, briefing diario, informe semanal, vigilancia de fechas límite, notificaciones in-app, push y correo, aprobaciones de un solo uso y STOP.
 
 ## Fase 4 — Conectores ✅ (probados con datos simulados)
 Canvas LMS, GitHub, Gmail + Calendar, Páginas de Meta, MCP remoto con permisos por herramienta, REST personalizado y asistente de Grupos de Facebook (asistido e importación).
 
 ## Fase 5 — Frontend ✅
-12 secciones, PWA, i18n es/en, tiempo real por SSE, voz, accesibilidad, móvil y E2E con Playwright.
+13 secciones, PWA, i18n es/en, tiempo real por SSE, voz, accesibilidad, móvil y E2E con Playwright.
 
 ## Fase 6 — Distribución ✅ / ⏳
 - ✅ Proyecto Android (Capacitor 9), APK debug compilado y revisado.
 - ✅ CI (tests, E2E, Docker, APK) y workflow de release por etiqueta `marla-v*`.
 - ⏳ Primera release pública: requiere crear la etiqueta y, para un APK firmado de release, los secretos de firma.
+
+## Fase 7 — Nube y presupuesto ✅ / ⏳
+- ✅ Presupuesto mensual con reserva previa, enrutador entre Haiku, Sonnet y Ollama, y Centro de IA.
+- ✅ Sin Redis: cola y avisos en PostgreSQL, para caber en 2 GB.
+- ✅ Instalador para Ubuntu con HTTPS y copias cifradas fuera del servidor, probado entero en CI.
+- ⏳ Clave real de Anthropic y servidor alquilado: dependen de que la persona cree las cuentas.
+- ⏳ Llevar los datos del ordenador al servidor sin empezar de cero.
+- ⏳ Batch API (mitad de precio) para trabajos sin prisa. Aplazado: hoy esos trabajos usan Haiku y cuestan décimas de céntimo; el ahorro no compensa esperar hasta 24 horas.
+- ⏳ Agente local que conecte el Ollama del ordenador hacia fuera. Aplazado: Tailscale ya une los dos equipos sin abrir puertos.
+- ⏳ Alta disponibilidad (más de un servidor).
 
 ## Próximo hito: v0.2 "Cuentas reales"
 1. Conectar al menos Canvas y un proveedor de IA con credenciales reales y pasar esos conectores a "Conectado a una cuenta real" (prueba manual documentada).

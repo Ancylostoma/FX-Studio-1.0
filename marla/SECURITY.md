@@ -19,7 +19,7 @@ Este documento describe los controles que **existen en el código**, los riesgos
 - Tokens de sesión aleatorios de 256 bits; en la base solo se guarda su `sha256`. Caducidad configurable (`SESSION_TTL_DAYS`). Listado de sesiones y cierre de sesión.
 - Web: cookie `marla_session` httpOnly, `SameSite=Lax`, `Secure` en producción. Android: token bearer guardado en el almacén seguro de Android (Keystore) vía `capacitor-secure-storage-plugin`; nunca en `localStorage`.
 - CSRF: doble envío (`marla_csrf` en cookie + cabecera `x-marla-csrf`) en toda petición que cambia estado con cookie.
-- Registro cerrado tras la primera cuenta (`ALLOW_REGISTRATION=false`).
+- Registro cerrado tras la primera cuenta (`ALLOW_REGISTRATION=false`). En un servidor, esa primera cuenta pide además el código que escribe el instalador (`SETUP_CODE`), para que nadie se adelante.
 
 **Superficie HTTP**
 - Rate limit global de 300 peticiones/min y 10 intentos/15 min en login y registro.
@@ -40,8 +40,14 @@ Este documento describe los controles que **existen en el código**, los riesgos
 - Antes de enviar contenido privado a un proveedor externo (Anthropic o un endpoint público) hace falta el consentimiento del usuario (`aiConsent`), y cada conector tiene un permiso `ai` independiente.
 - Lectura, resumen, clasificación, borradores, informes y recordatorios internos son autónomos. **Toda acción externa** crea una aprobación con la acción, la cuenta, el contenido exacto, el destino y las consecuencias. Se ejecuta una sola vez y caduca a los 7 días. Una aprobación nunca autoriza acciones futuras.
 - El agente solo ve herramientas internas acotadas y las herramientas MCP con permiso explícito (`read`/`draft`/`action`; las `action` pasan por aprobación). No hay ejecución de código ni acceso arbitrario.
+- Tope de gasto de IA aplicado antes de cada petición, con reserva atómica. Cambiarlo exige confirmación y queda en la auditoría. El cliente de Anthropic usa solo la clave que guardó la persona, nunca credenciales del entorno de la máquina.
 - STOP de emergencia: pausa programaciones, cancela ejecuciones en curso y bloquea nuevas acciones hasta que se reanude.
 - Marla nunca entrega tareas, exámenes ni evaluaciones de Canvas, y nunca automatiza Grupos de Facebook ni Revolico: los anuncios los publica la persona.
+
+**Servidor en internet** (`scripts/server-setup.sh`)
+- Solo Caddy recibe tráfico de fuera. La API escucha en `127.0.0.1` y PostgreSQL no publica puerto. Cortafuegos con límite de intentos en SSH, actualizaciones de seguridad automáticas, contenedores sin escalada de privilegios y la aplicación sin usuario root.
+- `.env` legible solo por root, con claves generadas en el propio servidor.
+- Copias cifradas (AES-256, clave derivada con PBKDF2 y 600 000 vueltas) antes de guardarse o enviarse.
 
 **Datos del usuario**
 - Exportación (`GET /api/account/export`), borrado de la cuenta, desconexión de conectores (borra credenciales), revocación de permisos por herramienta y retención configurable (el job diario borra lo antiguo; la auditoría se conserva el doble).
@@ -60,7 +66,7 @@ Este documento describe los controles que **existen en el código**, los riesgos
 - HTTPS obligatorio delante del servidor. Mantén `NODE_ENV=production`.
 - `MARLA_ENCRYPTION_KEY` única por instalación y guardada fuera del servidor (gestor de secretos). Perderla equivale a perder todas las credenciales guardadas.
 - Restringe `CORS_ORIGINS` a tus dominios reales más `https://localhost` y `capacitor://localhost` (app Android).
-- Copias de seguridad cifradas del volumen de PostgreSQL.
+- Copias cifradas fuera del servidor: [docs/SERVIDOR.md](docs/SERVIDOR.md#3-copias-de-seguridad).
 
 ## Cómo informar de una vulnerabilidad
 

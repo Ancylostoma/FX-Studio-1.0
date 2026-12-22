@@ -70,6 +70,8 @@ Modos por grupo, con indicador de capacidad visible:
 - **B — Asistido:** pegas publicaciones y comentarios del grupo. Marla detecta preguntas sin responder, urgentes y repetidas, clasifica, resume y redacta respuestas. Las previsualizas, apruebas o rechazas, y **tú** las publicas a mano (copiar y abrir el grupo).
 - **C — Importación autorizada:** subes un archivo (JSON/CSV/texto) que exportaste o te autorizaron a usar.
 
+**Entrar en grupos.** Tampoco hay forma oficial de que un programa se una a un grupo, y hacerlo manejando la sesión de la persona es lo que lleva a Facebook a bloquear cuentas. Marla abre la búsqueda de Facebook, guarda en qué punto está cada grupo (*Quiero unirme*, *Solicitud enviada*, *Soy miembro*) y prepara las respuestas a las preguntas de entrada solo con lo que la persona contó de sí misma; lo que falta queda como `[completar]`. El botón «Unirte al grupo» lo pulsa la persona. Los anuncios solo proponen grupos donde ya es miembro.
+
 Un grupo **nunca** aparece como "conectado" o "monitorizado". La interfaz muestra "Asistido: sin acceso automático".
 
 ## Anuncios: Revolico y grupos de Facebook

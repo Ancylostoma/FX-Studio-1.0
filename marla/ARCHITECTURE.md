@@ -5,7 +5,7 @@
 ```
  Navegador / PWA ─┐                          ┌─ PostgreSQL 16 (Prisma 7)
                   ├─ HTTPS ─▶ API Fastify ───┤
- App Android ─────┘  (cookie o bearer)  │    └─ Redis 7 (BullMQ, eventos)
+ App Android ─────┘  (cookie o bearer)  │    │   datos, cola (pg-boss) y avisos (LISTEN/NOTIFY)
  (Capacitor 9, web empaquetada)         │              ▲
                                         ▼              │
                                  SSE /api/events   Worker (proceso aparte)
@@ -23,14 +23,15 @@ La misma imagen Docker ejecuta la API (que también sirve la web compilada) y el
 | Ruta | Contenido |
 |---|---|
 | `packages/shared` | Constantes y tipos compartidos: estados de tarea, tipos de programación, permisos MCP, etiquetas de procedencia y eventos en tiempo real. |
-| `apps/server` | API Fastify 5 + worker. `src/routes` (unos 85 endpoints), `src/services` (scheduler, jobs, aprobaciones, notificaciones, briefing, auditoría, automatización), `src/agent` (bucle, herramientas, prompts), `src/ai` (proveedores), `src/connectors`, `src/lib` (cripto, redacción, HTTP con reintentos), `prisma/` (esquema y migraciones). |
+| `apps/server` | API Fastify 5 + worker. `src/routes` (unos 85 endpoints), `src/services` (scheduler, jobs, aprobaciones, notificaciones, briefing, auditoría, automatización), `src/agent` (bucle, herramientas, prompts), `src/ai` (proveedores, precios y enrutador), `src/connectors`, `src/lib` (cripto, redacción, HTTP con reintentos), `prisma/` (esquema y migraciones). |
 | `apps/web` | React 19 + Vite 8 + Tailwind 4 + TanStack Query + react-router (HashRouter). PWA con `vite-plugin-pwa`. Proyecto Android en `apps/web/android`. |
-| `e2e` | Smoke test con Playwright + un LLM simulado compatible con OpenAI. |
+| `e2e` | Smoke test con Playwright + un servidor simulado de OpenAI y de Anthropic. `server.sh` instala Marla en un Ubuntu limpio (solo en CI). |
 | `Dockerfile`, `docker-compose.yml` | Imagen multi-etapa y pila completa. |
+| `docker-compose.cloud.yml`, `docker/`, `scripts/server-setup.sh` | Lo que añade un servidor en internet: Caddy, límites, copias e instalador. |
 
 ## Datos (PostgreSQL)
 
-Modelos principales: `User`, `Session`, `AiProviderConfig` (credencial cifrada), `Project`, `Task`, `Conversation`, `Message`, `AgentRun`, `Memory`, `ActivityEvent`, `Approval`, `AuditLog`, `Schedule`, `JobRun`, `Notification`, `PushDevice`, `ConnectorAccount` (credenciales cifradas), `McpTool` (permiso por herramienta), `ConnectorSnapshot`, `OAuthState`, `Briefing`, `FacebookGroup`, `FacebookItem`, `Draft` y `Document`.
+Modelos principales: `User`, `Session`, `AiProviderConfig` (credencial cifrada), `AiBudget`, `AiUsage`, `SystemMetric`, `SystemStatus`, `Project`, `Task`, `Conversation`, `Message`, `AgentRun`, `Memory`, `ActivityEvent`, `Approval`, `AuditLog`, `Schedule`, `JobRun`, `Notification`, `PushDevice`, `ConnectorAccount` (credenciales cifradas), `McpTool` (permiso por herramienta), `ConnectorSnapshot`, `OAuthState`, `Briefing`, `FacebookGroup`, `FacebookItem`, `Draft` y `Document`.
 
 Las migraciones se aplican con `prisma migrate deploy`, que no es destructivo. El contenedor lo hace al arrancar si `RUN_MIGRATIONS=true`.
 
@@ -45,7 +46,7 @@ Las migraciones se aplican con `prisma migrate deploy`, que no es destructivo. E
 1. Cada `Schedule` guarda `nextRunAt`, que es la fuente de verdad. Se calcula con cron-parser o con el intervalo en la zona horaria del usuario (Luxon).
 2. Cada `SCHEDULER_TICK_SECONDS` el worker reclama las programaciones vencidas con una actualización optimista (`updateMany` condicionado a `nextRunAt`), así que dos workers no ejecutan la misma.
 3. Por cada ejecución planificada se crea un `JobRun` con `idempotencyKey = scheduleId:fechaPlanificada` (único). Si el servidor estuvo caído, las ejecuciones atrasadas se **colapsan en una sola**, en lugar de lanzar una por cada hueco perdido.
-4. El `JobRun` se encola en BullMQ con `jobId = jobRun.id` (deduplicación) y se ejecuta con 3 intentos y backoff exponencial. Al reiniciar, el worker reencola lo pendiente y marca como fallidos los trabajos atascados.
+4. El `JobRun` se encola en pg-boss, en la misma base de datos, con `singletonKey = jobRun.id` (deduplicación) y se ejecuta con 3 intentos y backoff exponencial. Al reiniciar, el worker reencola lo pendiente y marca como fallidos los trabajos atascados.
 5. Los resultados generan actividad, notificaciones (in-app, push y correo según preferencias) y, si procede, aprobaciones.
 
 Tipos: `daily_briefing`, `weekly_report`, `connector_check` (detecta cambios: es el mecanismo "por evento"), `deadline_monitor` y `agent_prompt`. Las programaciones pueden asociarse a una cuenta de conector o a un proyecto.
@@ -62,20 +63,30 @@ Tipos: `daily_briefing`, `weekly_report`, `connector_check` (detecta cambios: es
 ## Proveedores de IA
 
 Interfaz común `complete()` con herramientas:
-- **Anthropic** (SDK oficial): modelo por defecto `claude-opus-5-5`. Fallbacks de rechazo del lado del servidor (beta `server-side-fallback-2026-07-01`, `fallbacks: 'default'`) en los modelos que lo admiten, gestión de `stop_reason: refusal` y `effort` opcional.
+- **Anthropic** (SDK oficial): `claude-sonnet-5-6` y `claude-haiku-5-5`, según el trabajo. Fallbacks de rechazo del lado del servidor (beta `server-side-fallback-2026-07-01`, `fallbacks: 'default'`) en los modelos que lo admiten, gestión de `stop_reason: refusal` y `effort` opcional.
 - **Compatible con OpenAI:** `/chat/completions` y `/models` con `fetch` (OpenAI, OpenRouter, LM Studio, vLLM...).
 - **Ollama:** API nativa `/api/chat`, local y sin coste.
 
+### Enrutador y presupuesto
+
+- Cada llamada declara su clase: `light` (clasificar, resumir, anuncios, briefing) o `standard` (conversación y agente). Lo que no necesita IA (fechas límite, detección de cambios) no la usa.
+- Estrategias: `balanced` (Haiku para `light`, Sonnet para `standard`; si no se puede, Haiku y después Ollama), `economy` (todo Haiku), `local_first` (`light` en Ollama si responde) y `fixed` (el modelo del proveedor predeterminado).
+- **Reserva previa:** antes de cada petición de pago se calcula el coste máximo y se reserva con una sola actualización condicionada en PostgreSQL (`gastado + reservado + coste <= parada`). Veinte peticiones a la vez no pueden pasar el tope. Al responder se anota el coste real; si la conexión se corta después de enviar, se cuenta la reserva entera, porque el proveedor pudo cobrarla.
+- Al llegar al tope, o si Anthropic rechaza por saldo, no se reintenta: las peticiones nuevas van a Ollama o quedan en `waiting_budget`, y se avisa.
+- Precios en `src/ai/pricing.ts`, con versión y fecha. `AI_PRICES_FILE` los sustituye sin cambiar código. Un modelo de pago sin precio conocido se rechaza.
+- Caché de prompts: las instrucciones y herramientas fijas van primero y marcadas; lo que cambia (hora, aprobaciones pendientes) va aparte, para no invalidarla.
+
 ## Tiempo real
 
-`GET /api/events` (SSE) emite eventos tipados (`notification`, `activity`, `run`, `message`, `approval`, `automation`) publicados por la API y el worker a través de Redis pub/sub. El cliente invalida las consultas de TanStack Query al recibirlos.
+`GET /api/events` (SSE) emite eventos tipados (`notification`, `activity`, `run`, `message`, `approval`, `automation`) publicados por la API y el worker con `LISTEN/NOTIFY` de PostgreSQL. El cliente invalida las consultas de TanStack Query al recibirlos.
 
 ## Frontend
 
-12 secciones: Inicio/Briefing, Asistente, Tareas, Comunidades de Facebook, Anuncios, Académico (Canvas), Aplicaciones conectadas, Revisiones programadas, Documentos, Notificaciones, Historial de actividad, y Ajustes y seguridad. Además están las pantallas de aprobación y de inicio de sesión. Incluye estados de carga, vacío y error, navegación por teclado, `aria-*`, modo oscuro según el sistema y diseño adaptable (cajón de navegación en el móvil). La PWA cachea solo los recursos estáticos (nunca `/api`).
+13 secciones: Inicio/Briefing, Asistente, Tareas, Comunidades de Facebook, Anuncios, Académico (Canvas), Aplicaciones conectadas, Revisiones programadas, Documentos, Notificaciones, Historial de actividad, Centro de IA, y Ajustes y seguridad. Además están las pantallas de aprobación y de inicio de sesión. Incluye estados de carga, vacío y error, navegación por teclado, `aria-*`, modo oscuro según el sistema y diseño adaptable (cajón de navegación en el móvil). La PWA cachea solo los recursos estáticos (nunca `/api`).
 
 ## Despliegue
 
-- `docker compose up -d --build`: `postgres`, `redis`, `api` (migraciones + web) y `worker`; `ollama` es opcional (perfil).
-- HTTPS delante, mediante un proxy inverso del operador.
+- `docker compose up -d --build`: `postgres`, `api` (migraciones + web) y `worker`; `ollama` es opcional (perfil).
+- En un servidor, `docker-compose.cloud.yml` añade `caddy` (HTTPS automático) y `backup`. Lo instala `scripts/server-setup.sh`: ver [docs/SERVIDOR.md](docs/SERVIDOR.md).
+- Vigilancia propia (`src/services/system.ts`): muestras de procesador, memoria, disco y conexiones; señal de vida del worker, que vigila la API; avisos al propietario.
 - CI y releases en `.github/workflows/marla-ci.yml` y `marla-release.yml`.

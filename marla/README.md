@@ -9,15 +9,19 @@ Asistente personal de IA, autoalojado y extensible: conversa, planifica, gestion
 | ![Inicio](docs/screenshots/01-home.png) | ![Asistente](docs/screenshots/02-assistant.png) | ![Facebook](docs/screenshots/03-facebook.png) |
 | **Académico (Canvas)** | **STOP de emergencia** | **Móvil** |
 | ![Académico](docs/screenshots/04-academic.png) | ![Detenido](docs/screenshots/05-stopped.png) | ![Móvil](docs/screenshots/06-mobile.png) |
+| **Centro de IA** (servidor simulado) | | |
+| ![Centro de IA](docs/screenshots/07-ai.png) | | |
 
 ## Qué hace
 
 - **Asistente IA** con herramientas internas (tareas, memoria, recordatorios, documentos, borradores, conectores), delegación a especialistas, entrada por voz (Web Speech API) y etiquetas de procedencia visibles: *Verificado*, *Dado por ti*, *Suposición*, *Sugerencia*.
-- **Proveedores de IA elegibles por usuario:** Anthropic (por defecto `claude-opus-5-5`, con fallbacks de rechazo del lado del servidor), cualquier API compatible con OpenAI, y **Ollama** local. No existe una clave de IA global del servidor y nunca se usa una suscripción de forma implícita.
+- **Proveedores de IA elegibles por usuario:** Anthropic (Sonnet para conversar y Haiku para lo sencillo), cualquier API compatible con OpenAI, y **Ollama** local. No existe una clave de IA global del servidor y nunca se usa una suscripción de forma implícita.
+- **Presupuesto de IA con tope real**: 10 USD al mes, avisos a los 7 y a los 9, y parada a los 9,50. Cada petición reserva su coste antes de salir. El **Centro de IA** muestra el gasto por modelo y por tipo de trabajo y deja elegir la estrategia (automática, económica, primero tu ordenador o modelo fijo).
+- **Servidor propio 24 horas** con un solo comando: HTTPS, cortafuegos y copias cifradas que se comprueban solas. Ver [docs/SERVIDOR.md](docs/SERVIDOR.md).
 - **Tareas y proyectos** con estados *Pendiente, En curso, Esperando aprobación, Completada, Fallida, Pausada* y línea de tiempo de actividad.
 - **Revisiones programadas** (briefing diario, informe semanal, revisión de conectores, vigilancia de fechas límite, instrucción personalizada al agente) cada 1/2/4/6/12 h, diarias, semanales o cron; con zona horaria, claves de idempotencia, reintentos con backoff y recuperación tras reinicio.
 - **Aprobaciones**: toda acción externa muestra acción, cuenta, contenido exacto, destino y consecuencias; una aprobación vale **una sola vez** y caduca. Registro de auditoría y **botón STOP** que detiene toda la automatización.
-- **Facebook Community Manager honesto**: Páginas vía Graph API oficial; Grupos en modo asistido (pegas el contenido) o importación autorizada, porque la API de Grupos se retiró en abril de 2024. Nunca se muestra un grupo como "conectado".
+- **Facebook Community Manager honesto**: Páginas vía Graph API oficial; Grupos en modo asistido (pegas el contenido) o importación autorizada, porque la API de Grupos se retiró en abril de 2024. Nunca se muestra un grupo como "conectado". Ayuda a encontrar grupos y prepara las respuestas a las preguntas de entrada; **entrar lo haces tú**.
 - **Anuncios (Revolico y grupos de Facebook)**: redacta el anuncio con los datos que das, propone respuestas a compradores, revisa anuncios ajenos y puede pedir un cartel a Canva. Una extensión de Chrome rellena el formulario de Revolico. **Publicas tú**: ambos sitios prohíben la publicación automática. Ver [CONNECTORS.md](CONNECTORS.md#anuncios-revolico-y-grupos-de-facebook).
 - **Canvas LMS**: cursos, tareas, entregas próximas, anuncios, módulos, plan de estudio. **Nunca entrega tareas ni exámenes.** (Canvas LMS ≠ Canva.)
 - **Canva**: buscar y leer diseños; crear y exportar con aprobación, mediante su servidor oficial. Ver [CONNECTORS.md](CONNECTORS.md#canva).
@@ -64,11 +68,11 @@ docker compose --profile ollama up -d
 
 En ese caso el proveedor Ollama usa la URL `http://ollama:11434`.
 
-> **Producción:** publica el servidor detrás de HTTPS (Caddy, Nginx, Cloudflare Tunnel...). Las cookies de sesión son `Secure` en producción y la app Android **solo** se conecta por HTTPS.
+> **Servidor en internet:** usa el instalador de [docs/SERVIDOR.md](docs/SERVIDOR.md), que ya incluye HTTPS. Si lo montas a mano, publica el servidor detrás de HTTPS (Caddy, Nginx, Cloudflare Tunnel...). Las cookies de sesión son `Secure` en producción y la app Android **solo** se conecta por HTTPS.
 
 ## Desarrollo local
 
-Requisitos: Node 22+, PostgreSQL 16 y Redis 7.
+Requisitos: Node 22+ y PostgreSQL 16.
 
 ```bash
 cd marla && npm ci
@@ -78,7 +82,7 @@ cd marla && npm ci
 cp .env.example apps/server/.env
 ```
 
-Ajusta `DATABASE_URL`, `REDIS_URL` y `MARLA_ENCRYPTION_KEY` en `apps/server/.env`, y pon `NODE_ENV=development`, `PUBLIC_WEB_URL=http://localhost:5173`. Después:
+Ajusta `DATABASE_URL` y `MARLA_ENCRYPTION_KEY` en `apps/server/.env`, y pon `NODE_ENV=development`, `PUBLIC_WEB_URL=http://localhost:5173`. Después:
 
 ```bash
 npm run db:deploy -w @marla/server
@@ -121,7 +125,7 @@ La app apunta a Android 16 (`targetSdk` 36) a propósito. Con `targetSdk` 37, An
 cd marla && npm test
 ```
 
-Ejecuta los tests del servidor (necesita PostgreSQL y Redis locales; usa la base `marla_test` y Redis DB 1) y los de la web. El E2E con Playwright crea y borra su propia base de datos:
+Ejecuta los tests del servidor (necesita PostgreSQL local; usa la base `marla_test`) y los de la web. El E2E con Playwright crea y borra su propia base de datos:
 
 ```bash
 cd marla && npm run build && bash e2e/run.sh
@@ -129,13 +133,14 @@ cd marla && npm run build && bash e2e/run.sh
 
 ## Versiones y releases
 
-- CI: `.github/workflows/marla-ci.yml` (typecheck, tests, E2E, imagen Docker, APK debug).
+- CI: `.github/workflows/marla-ci.yml` (typecheck, tests, E2E, instalación completa en un Ubuntu limpio, APK debug).
 - Release: al empujar una etiqueta `marla-vX.Y.Z`, `.github/workflows/marla-release.yml` publica en GitHub Releases el APK, el bundle web y `SHA256SUMS.txt`. La firma usa los secretos `MARLA_KEYSTORE_BASE64`, `MARLA_KEYSTORE_PASSWORD`, `MARLA_KEY_ALIAS` y `MARLA_KEY_PASSWORD`; sin ellos se publica un APK firmado en modo debug y así se indica.
 
 ## Documentación
 
 - [PROJECT_BLUEPRINT.md](PROJECT_BLUEPRINT.md): visión, alcance y principios.
 - [ARCHITECTURE.md](ARCHITECTURE.md): componentes, datos, scheduler, agente, flujo de aprobaciones.
+- [docs/SERVIDOR.md](docs/SERVIDOR.md): costes, instalación en un servidor, copias y recuperación.
 - [CONNECTORS.md](CONNECTORS.md): estado real de cada conector y cómo autorizarlo.
 - [SECURITY.md](SECURITY.md): modelo de amenazas, controles y hallazgos abiertos.
 - [ROADMAP.md](ROADMAP.md): fases, qué está hecho y qué falta.

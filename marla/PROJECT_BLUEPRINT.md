@@ -17,7 +17,7 @@ Un asistente personal que **trabaja aunque no lo mires**: revisa tus cuentas, de
 3. **Solo APIs oficiales.** Nada de scraping no autorizado, endpoints ocultos, robo de sesión ni evasión de CAPTCHA.
 4. **Tus datos, tus claves.** Credenciales cifradas en el servidor, nada de secretos en el frontend, en el APK ni en git. Sin consentimiento no se envía contenido privado a un proveedor de IA externo.
 5. **El servidor es el que trabaja.** Las programaciones se ejecutan en el backend; el teléfono solo recibe avisos.
-6. **Coste bajo.** Ollama como opción gratuita, comprobaciones de conectores sin IA cuando no hace falta y límites de iteraciones del agente.
+6. **Coste bajo y con tope.** Nunca se gasta más de lo que la persona fijó, ni se sube el límite sin su confirmación. Haiku para lo sencillo, Ollama como opción gratuita, comprobaciones de conectores sin IA cuando no hace falta y límites de iteraciones del agente.
 
 ## Alcance de la v0.1
 
@@ -29,10 +29,10 @@ Fuera de alcance por ahora: varios usuarios por organización (roles), 2FA, OAut
 
 | Criterio | Estado |
 |---|---|
-| Aplicación web funcional | ✅ Verificado por E2E (14 pasos) |
+| Aplicación web funcional | ✅ Verificado por E2E (17 pasos) |
 | Autenticación segura | ✅ Tests de API y de componentes |
-| Chat de IA con al menos un proveedor | ✅ Probado con un proveedor simulado compatible con OpenAI. No probado con una clave real de Anthropic |
-| Tareas persistentes, scheduler y briefing diario | ✅ Tests de integración con PostgreSQL y Redis reales |
+| Chat de IA con al menos un proveedor | ✅ Probado con servidores simulados de OpenAI y Anthropic, y con Qwen real en Ollama. No probado con una clave real de Anthropic |
+| Tareas persistentes, scheduler y briefing diario | ✅ Tests de integración con PostgreSQL real |
 | Flujo de aprobación | ✅ Tests de un solo uso, caducidad y rechazo |
 | Canvas (real si está autorizado, simulado si no) | ✅ Simulado. Real pendiente de credenciales |
 | Asistente honesto de Facebook | ✅ |
