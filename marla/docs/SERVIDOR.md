@@ -28,7 +28,12 @@ En [platform.claude.com](https://platform.claude.com):
 1. Crea la cuenta y añade saldo en **Billing**. Empieza con poco: [no se devuelve y caduca al año](https://support.claude.com/en/articles/8977456-api-credits). Deja **apagada** la recarga automática (*auto-reload*): así no se cobra nada más cuando se acabe.
 2. Crea un espacio de trabajo (**Workspaces → Create workspace**) solo para Marla. El que viene por defecto no admite tope propio.
 3. En los límites de gasto de ese espacio (**Spend limits → Workspace limits**), pon 10 USD al mes. Tiene que ser más bajo que el de la organización.
-4. Crea la clave (**API keys → Create key**) **dentro de ese espacio** y cópiala.
+4. Crea la clave en [API keys](https://platform.claude.com/keys/api-keys) → **Create key**. Si pregunta dónde se ejecuta tu código, elige **En otro lugar** (*Somewhere else*): las demás opciones no dan una clave y Marla la necesita, también en tu propio ordenador. Después:
+   - **Linked account:** tu nombre.
+   - **Scope:** el espacio de trabajo. No elijas *Organization*: esas claves piden un dato que Marla no envía y dan error.
+   - **Expires:** *Never*. Con otra opción, Marla dejaría de funcionar ese día, y no se puede cambiar después.
+
+   La clave completa se muestra una sola vez. Cópiala y no la envíes a nadie.
 5. En Marla: **Ajustes → Proveedores de IA → Añadir proveedor**, pega la clave, marca la autorización de Privacidad y pulsa **Probar**.
 
 Los nombres de los botones de Anthropic pueden cambiar.
