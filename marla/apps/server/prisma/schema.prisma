@@ -51,6 +51,7 @@ model User {
   fbGroups      FacebookGroup[]
   fbItems       FacebookItem[]
   drafts        Draft[]
+  ads           Ad[]
   documents     Document[]
 }
 
@@ -479,6 +480,24 @@ model Draft {
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, status])
+}
+
+/// A classified ad. Marla writes it; the person publishes it by hand and confirms here.
+model Ad {
+  id           String    @id @default(cuid())
+  userId       String
+  details      String // what the person said about it: the only source of facts
+  title        String
+  description  String
+  category     String?
+  facebookText String
+  revolicoAt   DateTime? // the person confirmed that it is published there
+  facebookAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 model Document {

@@ -96,6 +96,19 @@ const step = async (name, fn) => {
       await page.screenshot({ path: path.join(OUT, '03-facebook.png') });
     });
 
+    await step('ads: written from the given facts, published only by the person', async () => {
+      await go('/ads', 'Anuncios');
+      await page.getByLabel('¿Qué vendes u ofreces?').fill('Bicicleta de montaña, rueda 26, frenos nuevos, un rayón en el cuadro, con casco');
+      await page.getByLabel('Precio').fill('120 USD');
+      await page.getByRole('button', { name: 'Escribir el anuncio' }).click();
+      await page.getByRole('region', { name: 'Revolico' }).waitFor();
+      if ((await page.getByLabel('Descripción').inputValue()).split('\n').length !== 3) throw new Error('the description lost its lines');
+      await page.getByRole('link', { name: 'Vecinos del barrio' }).waitFor();
+      await page.getByLabel('Ya lo publiqué en Revolico').click();
+      await page.waitForFunction(() => document.querySelector('section[aria-label="Revolico"] input[type=checkbox]')?.checked);
+      await page.screenshot({ path: path.join(OUT, '03b-ads.png'), fullPage: true });
+    });
+
     await step('academic: Canvas demo data is clearly labelled and the dashboard loads', async () => {
       await go('/academic', 'Panel académico');
       await page.getByRole('button', { name: 'Probar con datos de demostración' }).click();

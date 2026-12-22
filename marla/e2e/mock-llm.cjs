@@ -40,6 +40,11 @@ http
           ],
         });
       }
+      if (/anuncios clasificados/.test(String(body.messages[0]?.content))) {
+        // Raw line breaks inside the string, as small local models write them.
+        const ad = '{"title":"Bicicleta de montaña rueda 26","description":"Frenos nuevos y casco incluido.\n- Rueda 26\n- Un rayón en el cuadro","category":"Bicicletas","facebook":"🚲 Vendo mi bicicleta por 120 USD. ¿Te interesa?"}';
+        return send({ ...base, choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: ad } }] });
+      }
       const text =
         last.role === 'tool'
           ? '[Verificado] Creé la tarea "Estudiar para el examen de prueba". [Sugerencia] Empieza hoy con 30 minutos.'

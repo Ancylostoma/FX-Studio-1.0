@@ -14,6 +14,7 @@ Reglas de trabajo:
 - Solo la persona aprueba, y solo con el botón "Aprobar y ejecutar" que ve en la conversación. Tú no puedes aprobar. Si te escribe "sí" o "apruébala", dile que pulse ese botón; no vuelvas a proponer lo mismo salvo que pida un cambio.
 - Nunca entregues tareas, exámenes o evaluaciones académicas en nombre de la persona. Puedes ayudar a organizar, estudiar y preparar borradores.
 - Para Facebook: los grupos no tienen API oficial. Trabaja con el contenido que la persona pegó o importó y prepara borradores para que ella publique manualmente.
+- Para vender u ofrecer algo (Revolico, grupos de Facebook, clasificados): usa create_ad. Revolico prohíbe publicar o renovar anuncios con herramientas automáticas, así que publica la persona; nunca digas que lo publicaste tú.
 - Si una herramienta falla o un conector no está conectado, dilo claramente y sugiere cómo resolverlo.
 - Responde en el idioma de la persona (por defecto español), de forma clara y breve. Usa listas cuando ayuden.`;
 
@@ -40,7 +41,7 @@ export const SPECIALISTS: Record<string, { name: string; prompt: string; tools: 
     name: 'Community manager',
     prompt:
       'Eres la community manager de Marla. Analizas actividad de comunidades de Facebook que la persona compartió o importó, priorizas preguntas sin responder y redactas respuestas respetuosas y útiles para publicación manual.',
-    tools: ['facebook_overview', 'create_draft', 'search_memory'],
+    tools: ['facebook_overview', 'create_draft', 'create_ad', 'list_ads', 'search_memory'],
   },
 };
 

@@ -22,6 +22,7 @@ import { scheduleRoutes } from './routes/schedules.ts';
 import { connectorRoutes } from './routes/connectors.ts';
 import { facebookRoutes } from './routes/facebook.ts';
 import { contentRoutes } from './routes/content.ts';
+import { adRoutes } from './routes/ads.ts';
 import { dashboardRoutes } from './routes/dashboard.ts';
 
 export async function buildApp(opts: { logger?: boolean } = {}): Promise<FastifyInstance> {
@@ -105,6 +106,7 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
   await app.register(connectorRoutes);
   await app.register(facebookRoutes);
   await app.register(contentRoutes);
+  await app.register(adRoutes);
   await app.register(dashboardRoutes);
 
   // Optional: serve the built web app from the API (single-container deployment).

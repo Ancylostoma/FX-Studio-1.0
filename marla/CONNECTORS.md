@@ -72,6 +72,19 @@ Modos por grupo, con indicador de capacidad visible:
 
 Un grupo **nunca** aparece como "conectado" o "monitorizado". La interfaz muestra "Asistido: sin acceso automático".
 
+## Anuncios: Revolico y grupos de Facebook
+
+**No es un conector.** Marla no entra en ninguno de los dos sitios, ni para leer ni para publicar:
+- **Revolico:** sus [condiciones de uso](https://help.revolico.com/es/articles/7263759-condiciones-de-uso) prohíben usar herramientas para publicar o renovar anuncios de forma masiva o automática sin su consentimiento escrito, y no aceptan anuncios duplicados, muy parecidos o en la categoría equivocada. (Consultadas a través de un buscador en diciembre de 2026: la web no era accesible desde el entorno de desarrollo.)
+- **Facebook:** ver el apartado anterior.
+
+Qué hace la sección **Anuncios** (y `create_ad` / `list_ads` en el chat):
+- Redacta título, descripción y texto para grupos usando solo lo que la persona escribió. Los números que no salen de sus datos (precio, teléfono, medidas) se marcan para comprobarlos.
+- Avisa si el anuncio se parece mucho a otro que ya se publicó en Revolico.
+- Propone respuestas a un mensaje pegado y revisa un anuncio ajeno pegado. No conoce los precios del mercado ni a quien vende.
+- Pide un cartel a Canva desde el chat, con la aprobación de siempre.
+- "Ya lo publiqué" lo marca la persona. Marla nunca lo da por hecho.
+
 ## Gmail y Google Calendar
 
 Solo lectura: `gmail.readonly` y `calendar.readonly`. Requiere un cliente OAuth de Google Cloud (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, redirección `${PUBLIC_API_URL}/api/oauth/callback`). Para que lo usen personas que no seas tú, `gmail.readonly` es un ámbito restringido y Google exige verificación de la app (y posiblemente una evaluación de seguridad). Para uso personal basta con añadirte como usuario de prueba.

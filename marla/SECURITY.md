@@ -41,7 +41,7 @@ Este documento describe los controles que **existen en el código**, los riesgos
 - Lectura, resumen, clasificación, borradores, informes y recordatorios internos son autónomos. **Toda acción externa** crea una aprobación con la acción, la cuenta, el contenido exacto, el destino y las consecuencias. Se ejecuta una sola vez y caduca a los 7 días. Una aprobación nunca autoriza acciones futuras.
 - El agente solo ve herramientas internas acotadas y las herramientas MCP con permiso explícito (`read`/`draft`/`action`; las `action` pasan por aprobación). No hay ejecución de código ni acceso arbitrario.
 - STOP de emergencia: pausa programaciones, cancela ejecuciones en curso y bloquea nuevas acciones hasta que se reanude.
-- Marla nunca entrega tareas, exámenes ni evaluaciones de Canvas, y nunca automatiza Grupos de Facebook.
+- Marla nunca entrega tareas, exámenes ni evaluaciones de Canvas, y nunca automatiza Grupos de Facebook ni Revolico: los anuncios los publica la persona.
 
 **Datos del usuario**
 - Exportación (`GET /api/account/export`), borrado de la cuenta, desconexión de conectores (borra credenciales), revocación de permisos por herramienta y retención configurable (el job diario borra lo antiguo; la auditoría se conserva el doble).

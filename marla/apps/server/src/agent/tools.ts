@@ -11,6 +11,7 @@ import { presetOf } from '../connectors/mcpPresets.ts';
 import { customRestRequest } from '../connectors/customRest.ts';
 import { proposeAction } from '../services/approvals.ts';
 import { recordActivity } from '../services/audit.ts';
+import { adInput, composeAd, unknownNumbers } from '../services/ads.ts';
 import { SPECIALISTS } from './prompts.ts';
 import { TASK_PRIORITIES, TASK_STATUSES } from '@marla/shared';
 
@@ -302,6 +303,49 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
       );
       const d = await prisma.draft.create({ data: { userId: ctx.user.id, ...p, createdBy: 'agent' } });
       return `Borrador guardado (id ${d.id}). La persona puede revisarlo en Documentos y borradores.`;
+    },
+  });
+
+  tools.push({
+    kind: 'draft',
+    def: {
+      name: 'create_ad',
+      description: 'Redacta y guarda un anuncio para vender u ofrecer algo: versión para Revolico y versión para grupos de Facebook. No publica nada. Pasa solo datos que la persona haya dado.',
+      inputSchema: obj(
+        {
+          what: { type: 'string', description: 'Qué se vende u ofrece, con todos los detalles que dio la persona' },
+          price: { type: 'string', description: 'Precio con su moneda, solo si la persona lo dio' },
+          place: { type: 'string', description: 'Lugar, solo si la persona lo dio' },
+          contact: { type: 'string', description: 'Teléfono u otro contacto, solo si la persona lo dio' },
+        },
+        ['what'],
+      ),
+    },
+    async execute(ctx, input) {
+      const ad = await composeAd(ctx.user.id, parse(adInput, input));
+      const odd = unknownNumbers(`${ad.title}\n${ad.description}\n${ad.facebookText}`, ad.details);
+      return [
+        'Anuncio guardado en la sección "Anuncios". NO está publicado: la persona lo copia y lo publica desde ahí.',
+        `Título: ${ad.title}`,
+        `Categoría sugerida: ${ad.category ?? 'sin sugerencia'}`,
+        `Descripción para Revolico:\n${ad.description}`,
+        `Texto para Facebook:\n${ad.facebookText}`,
+        ...(odd.length ? [`Avisa a la persona: estos números no los dio ella y debe comprobarlos: ${odd.join(', ')}`] : []),
+      ].join('\n\n');
+    },
+  });
+
+  tools.push({
+    kind: 'read',
+    def: {
+      name: 'list_ads',
+      description: 'Lista los anuncios guardados en Marla, con sus datos y si la persona confirmó que los publicó.',
+      inputSchema: obj({}),
+    },
+    async execute(ctx) {
+      const ads = await prisma.ad.findMany({ where: { userId: ctx.user.id }, orderBy: { createdAt: 'desc' }, take: 20 });
+      if (!ads.length) return 'No hay anuncios guardados.';
+      return json(ads.map((a) => ({ titulo: a.title, datos: a.details, descripcion: a.description, publicadoEnRevolico: a.revolicoAt, publicadoEnFacebook: a.facebookAt })));
     },
   });
 

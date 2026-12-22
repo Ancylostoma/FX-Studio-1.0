@@ -52,6 +52,23 @@ async function conversation(userId: string) {
 }
 
 describe('agent loop', () => {
+  it('writes an ad from the chat and tells the model that it is not published', async () => {
+    const { user } = await createUser();
+    await prisma.aiProviderConfig.create({ data: { userId: user.id, kind: 'ollama', label: 'Local', model: 's', external: false, isDefault: true } });
+    const p = new ScriptedProvider([
+      reply('', [call('create_ad', { what: 'Bicicleta rueda 26', price: '120 USD' })]),
+      reply(JSON.stringify({ title: 'Bicicleta rueda 26', description: 'Bicicleta en venta. Llama al 55559999.', category: 'Bicicletas', facebook: 'Vendo bicicleta, 120 USD' })),
+      reply('Listo, tu anuncio está en Anuncios.'),
+    ]);
+    setProviderOverride(() => p);
+    const r = await runAgent({ userId: user.id, input: 'Hazme un anuncio de mi bici', trigger: 'chat', conversationId: (await conversation(user.id)).id }, p);
+    expect(r.run.status).toBe('completed');
+    expect(await prisma.ad.findFirstOrThrow({ where: { userId: user.id } })).toMatchObject({ title: 'Bicicleta rueda 26', revolicoAt: null, facebookAt: null });
+    const result = p.requests[2]!.messages.find((m) => m.role === 'tool')!.content;
+    expect(result).toContain('NO está publicado');
+    expect(result).toContain('debe comprobarlos: 55559999');
+  });
+
   it('runs internal tools, feeds results back and completes', async () => {
     const { user } = await createUser();
     const conv = await conversation(user.id);

@@ -15,12 +15,31 @@ export async function aiComplete(userId: string, system: string, prompt: string,
   return res.text;
 }
 
-/** Extracts the first JSON value from a model response (tolerates code fences). */
+/** Small models often break lines inside a JSON string, which JSON.parse rejects. */
+function escapeRawBreaks(text: string): string {
+  let out = '';
+  let inString = false;
+  let escaped = false;
+  for (const ch of text) {
+    if (inString && !escaped && (ch === '\n' || ch === '\r' || ch === '\t')) {
+      out += ch === '\n' ? '\\n' : ch === '\t' ? '\\t' : '';
+      continue;
+    }
+    if (ch === '"' && !escaped) inString = !inString;
+    escaped = inString && ch === '\\' && !escaped;
+    out += ch;
+  }
+  return out;
+}
+
+/** Extracts the first JSON value from a model response (tolerates code fences and raw line breaks in strings). */
 export function extractJson<T>(text: string): T | null {
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
-  const candidate = fenced ? fenced[1]! : text;
-  const start = candidate.search(/[[{]/);
-  if (start < 0) return null;
+  const body = fenced ? fenced[1]! : text;
+  const first = body.search(/[[{]/);
+  if (first < 0) return null;
+  const candidate = escapeRawBreaks(body.slice(first));
+  const start = 0;
   for (let end = candidate.length; end > start; end--) {
     const slice = candidate.slice(start, end).trim();
     if (!/[\]}]$/.test(slice)) continue;

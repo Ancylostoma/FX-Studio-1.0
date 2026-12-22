@@ -13,7 +13,7 @@ Scheduler con idempotencia, catch-up colapsado, BullMQ con reintentos y backoff,
 Canvas LMS, GitHub, Gmail + Calendar, Páginas de Meta, MCP remoto con permisos por herramienta, REST personalizado y asistente de Grupos de Facebook (asistido e importación).
 
 ## Fase 5 — Frontend ✅
-11 secciones, PWA, i18n es/en, tiempo real por SSE, voz, accesibilidad, móvil y E2E con Playwright.
+12 secciones, PWA, i18n es/en, tiempo real por SSE, voz, accesibilidad, móvil y E2E con Playwright.
 
 ## Fase 6 — Distribución ✅ / ⏳
 - ✅ Proyecto Android (Capacitor 9), APK debug compilado y revisado.

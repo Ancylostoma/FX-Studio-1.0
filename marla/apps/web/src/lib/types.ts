@@ -201,6 +201,21 @@ export interface Draft {
   updatedAt: string;
 }
 
+export interface Ad {
+  id: string;
+  /** What the person said about it: the only source of facts. */
+  details: string;
+  title: string;
+  description: string;
+  category: string | null;
+  facebookText: string;
+  revolicoAt: string | null;
+  facebookAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  checks: { unknownNumbers: string[]; similarTo: string | null };
+}
+
 export interface Run {
   id: string;
   status: TaskStatus;
