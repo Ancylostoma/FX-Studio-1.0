@@ -44,7 +44,7 @@ const FORM = `<!doctype html><meta charset="utf-8"><title>Insertar</title><heade
   try {
     const marla = await ctx.newPage();
     await marla.goto(marlaSite.origin);
-    assert.equal(await marla.evaluate(() => document.documentElement.dataset.marlaExtension), '1.0.0');
+    assert.equal(await marla.evaluate(() => document.documentElement.dataset.marlaExtension), '1.1.0');
     const [site] = await Promise.all([
       ctx.waitForEvent('page'),
       marla.evaluate((ad) => window.postMessage({ type: 'marla:ad', ad }, location.origin), AD),

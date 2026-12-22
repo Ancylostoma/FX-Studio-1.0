@@ -1,8 +1,10 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, ClipboardCopy, ExternalLink, FileUp, MessageSquareReply, Plus, Sparkles, Trash2, Users, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ClipboardCopy, ExternalLink, FileUp, MessageSquareReply, Plug, Plus, Sparkles, Trash2, Users, XCircle } from 'lucide-react';
 import { api, errMsg } from '../lib/api.ts';
+import { connectExtension, hasExtension } from '../lib/extension.ts';
+import { isNative } from '../lib/platform.ts';
 import { useI18n } from '../i18n/index.tsx';
 import type { Connector, Draft } from '../lib/types.ts';
 import { Badge, Button, Card, EmptyState, ErrorState, Field, Markdown, Notice, PageHeader, Spinner, Tabs } from '../components/ui.tsx';
@@ -93,6 +95,7 @@ export default function FacebookPage() {
           {t('fb.honest')}
         </Notice>
       </div>
+      {!isNative && <ExtensionCard />}
       <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
         <div className="flex flex-col gap-4">
           <FindGroups />
@@ -143,6 +146,35 @@ export default function FacebookPage() {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** The panel of the Chrome extension works next to Facebook, with a key that only opens that panel. */
+function ExtensionCard() {
+  const { t } = useI18n();
+  const connect = useMutation({ mutationFn: async () => connectExtension((await api<{ token: string }>('/api/extension/connect', { method: 'POST' })).token) });
+  return (
+    <div className="mb-4">
+      <Card title={t('fb.ext')}>
+        <p className="text-sm text-slate-600 dark:text-slate-400">{t('fb.extWhat')}</p>
+        {hasExtension() ? (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <Button variant="primary" loading={connect.isPending} onClick={() => connect.mutate()} icon={<Plug className="h-4 w-4" />}>
+              {t('fb.extConnect')}
+            </Button>
+            <p role="status" className={`text-sm ${connect.data ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600'}`}>
+              {connect.isError ? errMsg(connect.error) : connect.data === true ? t('fb.extDone') : connect.data === false ? t('fb.extOld') : ''}
+            </p>
+          </div>
+        ) : (
+          <details className="mt-3 text-sm">
+            <summary className="cursor-pointer font-medium">{t('fb.extInstall')}</summary>
+            <p className="mt-1 text-slate-600 dark:text-slate-400">{t('ads.extensionHow')}</p>
+          </details>
+        )}
+        <p className="mt-3 text-xs text-slate-500">{t('fb.extRisk')}</p>
+      </Card>
     </div>
   );
 }

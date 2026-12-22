@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { prisma } from '../../src/db.ts';
 import { schedulerTick, recoverJobRuns } from '../../src/services/scheduler.ts';
 import { executeJobRun } from '../../src/services/jobs.ts';
@@ -154,15 +154,22 @@ describe('job execution', () => {
     expect((await pendingSchedules()).filter((id) => id === orphan.id)).toHaveLength(1);
   });
 
-  it('runs a queued job at once, only once, and retries it when it fails', async () => {
-    const [once, fails] = [randomUUID(), randomUUID()]; // the queue outlives test runs
+  it('runs a queued job at once, never twice at a time, and retries it when it fails', async () => {
+    const [once, fails, last] = [randomUUID(), randomUUID(), randomUUID()]; // the queue outlives test runs
     const seen: string[] = [];
+    let finish = () => {};
+    const unfinished = new Promise<void>((ok) => (finish = ok));
+    onTestFinished(() => finish());
     await workSchedules(async (id, attempt) => {
       seen.push(`${id}#${attempt}`);
       if (id === fails) throw new Error('boom');
+      if (id === once) await unfinished;
     });
     await Promise.all([enqueueSchedule(once), enqueueSchedule(once), enqueueSchedule(fails)]);
     await vi.waitFor(() => expect(seen).toEqual(expect.arrayContaining([`${once}#1`, `${fails}#1`])), { timeout: 8000 });
+    await enqueueSchedule(once); // it is still running
+    await enqueueSchedule(last); // a second run of the other one would come before this
+    await vi.waitFor(() => expect(seen).toContain(`${last}#1`), { timeout: 8000 });
     expect(seen.filter((s) => s.startsWith(once))).toHaveLength(1);
     await vi.waitFor(async () => expect(await pendingSchedules()).toContain(fails)); // waits for its second try
   });

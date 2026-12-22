@@ -61,7 +61,7 @@ model Session {
   id         String   @id @default(cuid())
   userId     String
   tokenHash  String   @unique
-  kind       String   @default("cookie") // cookie | bearer
+  kind       String   @default("cookie") // cookie | bearer | extension
   userAgent  String?
   expiresAt  DateTime
   lastUsedAt DateTime @default(now())

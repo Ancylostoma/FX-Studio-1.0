@@ -39,6 +39,7 @@ Las migraciones se aplican con `prisma migrate deploy`, que no es destructivo. E
 
 - **Web:** cookie httpOnly `marla_session` + token CSRF de doble envío.
 - **Android:** `Authorization: Bearer` con el token guardado en el almacén seguro de Android. SSE se consume con `fetch` en streaming para poder enviar la cabecera.
+- **Extensión de Chrome:** `Authorization: Bearer` con una llave propia, válida solo en `/api/extension/*`.
 - El cliente indica `client: 'web' | 'mobile'` al iniciar sesión; solo el móvil recibe el token en el cuerpo de la respuesta.
 
 ## Scheduler (el servidor manda, no el teléfono)

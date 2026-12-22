@@ -42,7 +42,8 @@ Este documento describe los controles que **existen en el código**, los riesgos
 - El agente solo ve herramientas internas acotadas y las herramientas MCP con permiso explícito (`read`/`draft`/`action`; las `action` pasan por aprobación). No hay ejecución de código ni acceso arbitrario.
 - Tope de gasto de IA aplicado antes de cada petición, con reserva atómica. Cambiarlo exige confirmación y queda en la auditoría. El cliente de Anthropic usa solo la clave que guardó la persona, nunca credenciales del entorno de la máquina.
 - STOP de emergencia: pausa programaciones, cancela ejecuciones en curso y bloquea nuevas acciones hasta que se reanude.
-- Juanita nunca entrega tareas, exámenes ni evaluaciones de Canvas, y nunca automatiza Grupos de Facebook ni Revolico: los anuncios los publica la persona.
+- Juanita nunca entrega tareas, exámenes ni evaluaciones de Canvas, y nunca publica por su cuenta en Grupos de Facebook ni en Revolico: el botón lo pulsa la persona.
+- Extensión de Chrome: lee la pantalla de Facebook solo cuando la persona pulsa un botón, sin los chats privados, y no guarda lo leído. No hace clics ni maneja contraseñas o cookies. Su llave (sesión de tipo `extension`) abre solo `/api/extension/*`, hay una por persona y se anula al desconectar o al cambiar la contraseña. El texto de las publicaciones llega al modelo como material, sin herramientas que pueda usar.
 
 **Servidor en internet** (`scripts/server-setup.sh`)
 - Solo Caddy recibe tráfico de fuera. La API escucha en `127.0.0.1` y PostgreSQL no publica puerto. Cortafuegos con límite de intentos en SSH, actualizaciones de seguridad automáticas, contenedores sin escalada de privilegios y la aplicación sin usuario root.

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Juanita</title>
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <header>
+      <img src="icon.png" alt="" width="28" height="28" />
+      <h1>Juanita</h1>
+      <button id="disconnect" class="quiet" hidden>Desconectar</button>
+    </header>
+
+    <section id="setup" hidden>
+      <p>Para empezar, conecta esta extensión con tu Juanita.</p>
+      <ol>
+        <li>Pulsa el botón de abajo. Se abrirá Juanita.</li>
+        <li>En «Juanita dentro de Facebook», pulsa «Conectar la extensión».</li>
+        <li>Vuelve a Facebook.</li>
+      </ol>
+      <button id="open" class="go">Abrir Juanita</button>
+    </section>
+
+    <main id="chat" hidden>
+      <div id="log" role="log" aria-label="Conversación">
+        <div class="hint">
+          <p>Abre en Facebook lo que quieras revisar y elige:</p>
+          <button data-ask="Revisa lo que hay en pantalla: qué es importante, qué preguntas puedo contestar y si algo parece una estafa.">Revisar lo que veo</button>
+          <button data-start="Escríbeme una publicación: ">Escribir una publicación</button>
+          <button data-mine data-ask="Mejora el texto que estoy escribiendo, sin cambiar lo que digo.">Mejorar lo que escribo</button>
+          <p class="small">También puedes marcar un texto con el ratón y pedirme algo sobre él.</p>
+        </div>
+      </div>
+      <form id="form">
+        <label for="ask" class="sr">Qué necesitas</label>
+        <textarea id="ask" rows="3" maxlength="4000" placeholder="Pídeme lo que necesites…" required></textarea>
+        <button class="go">Enviar</button>
+      </form>
+      <p class="small foot">Leo la pantalla solo cuando pulsas un botón. Publicar, comentar y guardar los pulsas tú en Facebook.</p>
+    </main>
+    <script src="panel.js"></script>
+  </body>
+</html>

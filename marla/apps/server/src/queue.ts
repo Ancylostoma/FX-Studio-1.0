@@ -56,7 +56,7 @@ export async function workChats(handler: (job: ChatJob) => Promise<unknown>): Pr
   await (await queue()).work<ChatJob>(CHATS, { localConcurrency: 3 }, async ([job]) => handler(job!.data));
 }
 
-/** Scheduled checks that wait or run now, by JobRun id. */
+/** Scheduled checks that wait for their turn or for another try, by JobRun id. */
 export async function pendingSchedules(): Promise<string[]> {
   const jobs = await (await queue()).findJobs<{ jobRunId: string }>(SCHEDULES, { queued: true });
   return jobs.map((j) => j.data.jobRunId);

@@ -16,7 +16,7 @@ export const SESSION_COOKIE = 'marla_session';
 export const CSRF_COOKIE = 'marla_csrf';
 export const CSRF_HEADER = 'x-marla-csrf';
 
-export async function createSession(reply: FastifyReply | null, userId: string, kind: 'cookie' | 'bearer', userAgent?: string) {
+export async function createSession(reply: FastifyReply | null, userId: string, kind: 'cookie' | 'bearer' | 'extension', userAgent?: string) {
   const token = randomToken(32);
   const expiresAt = new Date(Date.now() + config.SESSION_TTL_DAYS * 86400_000);
   const session = await prisma.session.create({
@@ -38,8 +38,8 @@ export function clearSessionCookies(reply: FastifyReply) {
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-/** Resolves the session from a Bearer token (mobile) or the session cookie (web). */
-export async function authenticate(req: FastifyRequest): Promise<{ user: User; session: Session } | null> {
+/** Resolves the session from a Bearer token (mobile or extension) or the session cookie (web). */
+export async function authenticate(req: FastifyRequest, bearer: 'bearer' | 'extension' = 'bearer'): Promise<{ user: User; session: Session } | null> {
   const header = req.headers.authorization;
   let token: string | undefined;
   let viaCookie = false;
@@ -52,7 +52,7 @@ export async function authenticate(req: FastifyRequest): Promise<{ user: User; s
   const session = await prisma.session.findUnique({ where: { tokenHash: sha256(token) }, include: { user: true } });
   if (!session || session.expiresAt < new Date()) return null;
   if (viaCookie && session.kind !== 'cookie') return null;
-  if (!viaCookie && session.kind !== 'bearer') return null;
+  if (!viaCookie && session.kind !== bearer) return null;
 
   // CSRF: cookie-authenticated state-changing requests need the double-submit header.
   if (viaCookie && !SAFE_METHODS.has(req.method)) {
@@ -72,6 +72,14 @@ export async function authenticate(req: FastifyRequest): Promise<{ user: User; s
 export async function requireAuth(req: FastifyRequest) {
   const auth = await authenticate(req);
   if (!auth) throw new AppError(401, 'unauthorized', 'Inicia sesión para continuar');
+  req.user = auth.user;
+  req.authSession = auth.session;
+}
+
+/** For the Chrome extension: its token opens these routes and no others. */
+export async function requireExtension(req: FastifyRequest) {
+  const auth = req.headers.authorization ? await authenticate(req, 'extension') : null;
+  if (!auth) throw new AppError(401, 'unauthorized', 'La extensión no está conectada con Juanita');
   req.user = auth.user;
   req.authSession = auth.session;
 }

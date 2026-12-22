@@ -63,11 +63,11 @@ Documentación oficial: https://developerdocs.instructure.com/services/canvas
 
 ## Facebook: Páginas y Grupos
 
-**La verdad incómoda:** Meta retiró la Groups API en abril de 2024 (permisos `publish_to_groups` y `groups_access_member_info`). **No existe forma oficial de que una app lea o publique en Grupos.** Juanita no lo intenta: nada de scraping, endpoints ocultos, robo de sesión, extracción de credenciales ni automatización del navegador.
+**La verdad incómoda:** Meta retiró la Groups API en abril de 2024 (permisos `publish_to_groups` y `groups_access_member_info`). **No existe forma oficial de que una app lea o publique en Grupos.** Juanita no lo intenta: nada de scraping, endpoints ocultos, robo de sesión, extracción de credenciales ni un navegador que trabaje solo.
 
 Modos por grupo, con indicador de capacidad visible:
 - **A — Oficial (solo Páginas):** Graph API con `pages_show_list`, `pages_read_engagement` y `pages_manage_posts`. Requiere una app de Meta con App Review aprobado (`META_APP_ID`, `META_APP_SECRET`, URI de redirección `${PUBLIC_API_URL}/api/oauth/callback`). Publicar en la Página pasa siempre por una aprobación.
-- **B — Asistido:** pegas publicaciones y comentarios del grupo. Juanita detecta preguntas sin responder, urgentes y repetidas, clasifica, resume y redacta respuestas. Las previsualizas, apruebas o rechazas, y **tú** las publicas a mano (copiar y abrir el grupo).
+- **B — Asistido:** pegas publicaciones y comentarios del grupo, o abres el [panel de la extensión](#extensión-de-chrome-carpeta-extension) al lado de Facebook. Juanita detecta preguntas sin responder, urgentes y repetidas, clasifica, resume y redacta respuestas. Las previsualizas, apruebas o rechazas, y **tú** las publicas a mano (copiar y abrir el grupo).
 - **C — Importación autorizada:** subes un archivo (JSON/CSV/texto) que exportaste o te autorizaron a usar.
 
 **Entrar en grupos.** Tampoco hay forma oficial de que un programa se una a un grupo, y hacerlo manejando la sesión de la persona es lo que lleva a Facebook a bloquear cuentas. Juanita abre la búsqueda de Facebook, guarda en qué punto está cada grupo (*Quiero unirme*, *Solicitud enviada*, *Soy miembro*) y prepara las respuestas a las preguntas de entrada solo con lo que la persona contó de sí misma; lo que falta queda como `[completar]`. El botón «Unirte al grupo» lo pulsa la persona. Los anuncios solo proponen grupos donde ya es miembro.
@@ -76,7 +76,7 @@ Un grupo **nunca** aparece como "conectado" o "monitorizado". La interfaz muestr
 
 ## Anuncios: Revolico y grupos de Facebook
 
-**No es un conector.** Juanita no entra en ninguno de los dos sitios, ni para leer ni para publicar:
+**No es un conector.** Juanita no entra por su cuenta en ninguno de los dos sitios, ni para leer ni para publicar:
 - **Revolico:** sus [condiciones de uso](https://help.revolico.com/es/articles/7263759-condiciones-de-uso) prohíben usar herramientas para publicar o renovar anuncios de forma masiva o automática sin su consentimiento escrito, y no aceptan anuncios duplicados, muy parecidos o en la categoría equivocada. (Consultadas a través de un buscador en diciembre de 2026: la web no era accesible desde el entorno de desarrollo.)
 - **Facebook:** ver el apartado anterior.
 
@@ -89,10 +89,19 @@ Qué hace la sección **Anuncios** (y `create_ad` / `list_ads` en el chat):
 
 ### Extensión de Chrome (carpeta `extension/`)
 
-Hace los clics que sí se pueden hacer: abre Revolico y, cuando la persona lo pide, escribe título, descripción, precio, moneda y teléfono en el formulario que tiene delante. **Nunca pulsa Publicar, ni renueva, ni navega por el sitio.** Con el texto seleccionado en cualquier página, el menú del botón derecho lo lleva a Juanita para revisarlo o responderlo.
+**En Facebook.** El icono de Juanita abre un panel al lado de la página, en el Chrome de la persona y con su sesión de siempre. Juanita no conoce la contraseña ni las cookies.
+
+- **Lee** el texto que hay en pantalla en el momento en que la persona pulsa un botón, o solo lo que haya marcado con el ratón. El panel enseña exactamente qué ha leído. «Mejorar lo que escribo» envía solo el texto de la persona. No lee los chats privados, no baja por la página, no abre otras y no guarda lo que lee.
+- **Escribe** publicaciones, comentarios, respuestas y correcciones en el cuadro que la persona abrió («Escribe algo…», «Comentar», «Editar publicación»). Sustituye lo que hubiera en él.
+- **No pulsa nada.** Publicar, Comentar y Guardar son botones de Facebook y los pulsa la persona: ese clic es la aprobación.
+- **Riesgo que hay que conocer:** Meta [solo permite](https://developers.facebook.com/docs/development/terms-and-policies/automated-data-collection/) que un programa acceda a sus datos por su API o con permiso escrito, y ha demandado a empresas cuyas extensiones [recogían datos](https://about.fb.com/news/2021/01/combating-scraping-by-malicious-browser-extensions/). Leer una pantalla a petición de su dueño no es lo mismo, pero Meta no lo autoriza expresamente y podría limitar la cuenta.
+- **Conexión:** en *Comunidades de Facebook* → «Conectar la extensión». Recibe una llave propia que solo sirve para ese panel; «Desconectar» la anula.
+- **Sin comprobar:** la página real de Facebook, que no es accesible desde el entorno de desarrollo. Está probada contra una imitación (`e2e/facebook.cjs`), también con Lexical, el editor de textos de Meta. Si Facebook no acepta el texto, el panel lo dice y queda el botón de copiar.
+
+**En Revolico.** Abre el sitio y, cuando la persona lo pide, escribe título, descripción, precio, moneda y teléfono en el formulario que tiene delante. **Nunca pulsa Publicar, ni renueva, ni navega por el sitio.** Con el texto seleccionado en cualquier página, el menú del botón derecho lo lleva a Juanita para revisarlo o responderlo.
 
 - **Instalación:** `chrome://extensions` → "Modo de desarrollador" → "Cargar descomprimida" → carpeta `extension`. Solo en el ordenador y con Juanita en `http://localhost:8787`.
-- **Permisos:** guardar el anuncio pendiente (dos horas como máximo) y el menú contextual. Solo actúa en Juanita y en Revolico. En Facebook no actúa: allí es un único texto y basta con copiar y pegar.
+- **Permisos:** panel lateral, menú contextual y guardar la llave y el anuncio pendiente (dos horas como máximo). Solo actúa en Juanita, Facebook y Revolico.
 - **Sin comprobar:** el formulario real de Revolico. El sitio pide una verificación contra robots que no se intentó saltar, así que la extensión busca los campos por su etiqueta y está probada contra un formulario de imitación (`e2e/extension.cjs`). Lo que no encuentra lo dice, y quedan los botones de copiar.
 
 ### Modelos locales

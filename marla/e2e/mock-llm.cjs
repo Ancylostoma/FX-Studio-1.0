@@ -6,6 +6,15 @@
  */
 const http = require('node:http');
 
+/** The panel next to Facebook asks for JSON. It answers with what it was given, so the test sees that it arrived. */
+function forPanel(raw) {
+  if (!raw.includes('mientras usa Facebook en su navegador')) return null;
+  const read = /Marta Prueba/.test(raw) ? 'Marta pregunta por bicicletas.' : 'No he visto a Marta.';
+  const extra = [/Publicaci[oó]n lejana/, /chat privado/].some((re) => re.test(raw)) ? ' He visto de más.' : '';
+  const drafts = /Escr[ií]beme|Mejora/.test(raw.slice(raw.lastIndexOf('Lo que pide ahora'))) ? [{ label: 'Publicación', text: 'Vendo mi bicicleta por 120 USD. 🚲\n\n- Rueda 26\n- Con casco\n\n¿Te interesa?' }] : [];
+  return JSON.stringify({ reply: read + extra, drafts });
+}
+
 /** The rules of the real API that Juanita must respect, and prices that can be checked by hand. */
 function anthropic(body, req, res) {
   const send = (status, obj) => {
@@ -22,7 +31,7 @@ function anthropic(body, req, res) {
   const content =
     body.tools && !answered && /tarea/i.test(JSON.stringify(body.messages[lastUser]))
       ? [{ type: 'thinking', thinking: '', signature: 'sig' }, { type: 'tool_use', id: `toolu_${body.messages.length}`, name: 'create_task', input: { title: 'Llamar al dentista' } }]
-      : [{ type: 'thinking', thinking: '', signature: 'sig' }, { type: 'text', text: answered ? '[Verificado] Apunté la tarea del dentista.' : 'listo' }];
+      : [{ type: 'thinking', thinking: '', signature: 'sig' }, { type: 'text', text: forPanel(JSON.stringify(body)) ?? (answered ? '[Verificado] Apunté la tarea del dentista.' : 'listo') }];
   send(200, {
     id: 'msg_e2e',
     type: 'message',
@@ -76,9 +85,10 @@ http
         return send({ ...base, choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: ad } }] });
       }
       const text =
-        last.role === 'tool'
+        forPanel(raw) ??
+        (last.role === 'tool'
           ? '[Verificado] Creé la tarea "Estudiar para el examen de prueba". [Sugerencia] Empieza hoy con 30 minutos.'
-          : 'listo';
+          : 'listo');
       return send({ ...base, choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: text } }] });
     });
   })

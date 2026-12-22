@@ -1,13 +1,18 @@
 {
   "manifest_version": 3,
   "name": "Juanita",
-  "version": "1.0.0",
-  "description": "Rellena tus anuncios de Juanita en Revolico y lleva a Juanita el texto que selecciones. Nunca pulsa Publicar.",
+  "version": "1.1.0",
+  "description": "Juanita al lado de Facebook: lee lo que tienes en pantalla cuando se lo pides y escribe en el cuadro que abras. También rellena tus anuncios en Revolico. Nunca pulsa Publicar.",
+  "minimum_chrome_version": "116",
   "icons": { "192": "icon.png" },
-  "permissions": ["storage", "contextMenus"],
+  "permissions": ["storage", "contextMenus", "sidePanel"],
+  "host_permissions": ["http://localhost:8787/*"],
+  "action": { "default_title": "Abrir Juanita" },
+  "side_panel": { "default_path": "panel.html" },
   "background": { "service_worker": "background.js" },
   "content_scripts": [
     { "matches": ["http://localhost:8787/*"], "js": ["marla.js"], "run_at": "document_start" },
-    { "matches": ["https://www.revolico.com/*", "https://revolico.com/*"], "js": ["revolico.js"] }
+    { "matches": ["https://www.revolico.com/*", "https://revolico.com/*"], "js": ["revolico.js"] },
+    { "matches": ["https://www.facebook.com/*", "https://web.facebook.com/*"], "js": ["facebook.js"] }
   ]
 }

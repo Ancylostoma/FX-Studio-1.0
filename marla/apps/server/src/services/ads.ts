@@ -1,9 +1,8 @@
 import { z } from 'zod';
 import type { Ad } from '../generated/prisma/client.ts';
 import { prisma } from '../db.ts';
-import { AppError } from '../lib/errors.ts';
 import type { JsonSchema } from '../ai/types.ts';
-import { aiComplete, extractJson } from '../ai/complete.ts';
+import { askJson } from '../ai/complete.ts';
 import { analyzeText, similarity } from '../connectors/facebook.ts';
 
 /**
@@ -27,7 +26,7 @@ export function adDetails(b: z.infer<typeof adInput>): string {
   return [b.what, b.price && `Precio: ${b.price}`, b.place && `Lugar: ${b.place}`, b.contact && `Contacto: ${b.contact}`].filter(Boolean).join('\n');
 }
 
-const text = (max: number) => z.string().trim().min(1).transform((s) => s.slice(0, max));
+export const text = (max: number) => z.string().trim().min(1).transform((s) => s.slice(0, max));
 const composed = z.object({ title: text(120), description: text(6000), category: z.string().trim().transform((s) => s.slice(0, 120)).nullish(), facebook: text(6000) });
 const replies = z.object({ replies: z.array(z.object({ style: text(40), text: text(3000) })).min(1).transform((r) => r.slice(0, 4)) });
 const review = z.object({
@@ -37,36 +36,17 @@ const review = z.object({
   questions: z.array(z.string()).transform((s) => s.slice(0, 10)).default([]),
 });
 
-const str = { type: 'string' };
-const list = (items: object) => ({ type: 'array', items });
-const shape = (properties: Record<string, unknown>): JsonSchema => ({ type: 'object', properties, required: Object.keys(properties) });
+export const str = { type: 'string' };
+export const list = (items: object) => ({ type: 'array', items });
+export const shape = (properties: Record<string, unknown>): JsonSchema => ({ type: 'object', properties, required: Object.keys(properties) });
 /** The same shapes in the form that Ollama uses to keep a small model on track. */
 const COMPOSED = shape({ title: str, description: str, category: str, facebook: str });
 const REPLIES = shape({ replies: list(shape({ style: str, text: str })) });
 const REVIEW = shape({ level: { type: 'string', enum: ['ok', 'caution', 'danger'] }, summary: str, signals: list(str), questions: list(str) });
 
-/**
- * Asks for JSON and checks its shape. The first try goes without the private reasoning of "thinking"
- * models: on a home PC it can take minutes and use up the whole answer. Some versions of Ollama only
- * respect the shape when the model does reason, so the second try allows it, with more room.
- */
-async function askJson<T extends z.ZodType>(userId: string, schema: T, json: JsonSchema, system: string, prompt: string, purpose: string): Promise<z.infer<T>> {
-  let answer = '';
-  for (const attempt of [{ think: false, maxTokens: 3000 }, { think: undefined, maxTokens: 8000 }]) {
-    answer = await aiComplete(userId, system, prompt, { purpose, json, ...attempt });
-    const r = schema.safeParse(extractJson(answer));
-    if (r.success) return r.data;
-  }
-  throw new AppError(
-    502,
-    'ai_bad_format',
-    answer ? `La IA respondió, pero no con lo que se le pidió. Empezó así: «${answer.slice(0, 120)}»` : 'La IA terminó sin escribir nada. Suele pasar cuando el modelo gasta toda la respuesta en razonar.',
-  );
-}
-
-const NO_INVENT =
+export const NO_INVENT =
   'Usa SOLO los datos que te dan. No inventes precio, medidas, estado, marca, garantía, entrega, teléfono ni lugar. Si falta un dato, no lo menciones. No opines sobre el estado más allá de lo que te digan.';
-const GOOD_SPANISH = ' Escribe en español correcto, con mayúscula al empezar cada frase y en los nombres propios, y con tildes.';
+export const GOOD_SPANISH = ' Escribe en español correcto, con mayúscula al empezar cada frase y en los nombres propios, y con tildes.';
 /** One worked example does more for a small model than a page of rules. */
 const EXAMPLE =
   ' Ejemplo. Datos: "Lavadora Haier 8 kg, dos años de uso, le falta una perilla. Precio: 150 USD. Lugar: Marianao. Contacto: 5 000 0000". Respuesta: ' +
