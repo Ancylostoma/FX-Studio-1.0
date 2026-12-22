@@ -71,7 +71,7 @@ Interfaz común `complete()` con herramientas:
 
 - Cada llamada declara su clase: `light` (clasificar, resumir, anuncios, briefing) o `standard` (conversación y agente). Lo que no necesita IA (fechas límite, detección de cambios) no la usa.
 - Estrategias: `balanced` (Haiku para `light`, Sonnet para `standard`; si no se puede, Haiku y después Ollama), `economy` (todo Haiku), `local_first` (`light` en Ollama si responde) y `fixed` (el modelo del proveedor predeterminado).
-- **Reserva previa:** antes de cada petición de pago se calcula el coste máximo y se reserva con una sola actualización condicionada en PostgreSQL (`gastado + reservado + coste <= parada`). Veinte peticiones a la vez no pueden pasar el tope. Al responder se anota el coste real; si la conexión se corta después de enviar, se cuenta la reserva entera, porque el proveedor pudo cobrarla.
+- **Reserva previa:** antes de cada petición de pago se calcula el coste máximo y se reserva en una transacción que bloquea la fila del presupuesto (`gastado + reservado + coste <= parada`). Veinte peticiones a la vez no pueden pasar el tope. Al responder se anota el coste real; si la conexión se corta después de enviar, se cuenta la reserva entera, porque el proveedor pudo cobrarla.
 - Al llegar al tope, o si Anthropic rechaza por saldo, no se reintenta: las peticiones nuevas van a Ollama o quedan en `waiting_budget`, y se avisa.
 - Precios en `src/ai/pricing.ts`, con versión y fecha. `AI_PRICES_FILE` los sustituye sin cambiar código. Un modelo de pago sin precio conocido se rechaza.
 - Caché de prompts: las instrucciones y herramientas fijas van primero y marcadas; lo que cambia (hora, aprobaciones pendientes) va aparte, para no invalidarla.
