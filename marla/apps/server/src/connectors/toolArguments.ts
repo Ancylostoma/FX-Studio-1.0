@@ -11,6 +11,8 @@ export interface ArgumentRules {
   foldInto?: string;
   /** Extra constraints per property, for what the server's schema only says in prose. */
   tighten?: Record<string, Record<string, unknown>>;
+  /** Sentence always added to a text property, so it does not depend on the model remembering it. */
+  append?: Record<string, string>;
   /** Properties dropped silently. */
   drop?: string[];
 }
@@ -123,5 +125,8 @@ export function prepareArguments(schema: JsonSchema, input: unknown, rules: Argu
     args[rules.foldInto] = base + moved.join('\n');
   }
   for (const key of required) if (!(key in args) && !problems.some((p) => p.startsWith(`"${key}"`))) problems.push(`falta "${key}"`);
+  for (const [key, text] of Object.entries(rules.append ?? {})) {
+    if (typeof args[key] === 'string' && !args[key].includes(text)) args[key] = `${args[key].trim()}\n\n${text}`;
+  }
   return { arguments: args, problems };
 }

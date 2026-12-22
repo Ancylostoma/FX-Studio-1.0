@@ -11,12 +11,15 @@ import { prisma } from '../../src/db.ts';
 import { credentialsOf, getConnector } from '../../src/connectors/base.ts';
 import { callApprovedMcpTool, callMcpTool, resultLinks } from '../../src/connectors/mcp.ts';
 import { mcpAccessToken, type McpCredentials } from '../../src/connectors/mcpOAuth.ts';
+import { MCP_PRESETS } from '../../src/connectors/mcpPresets.ts';
 import { buildTools } from '../../src/agent/tools.ts';
 import { createUser, makeApp, resetDb } from '../helpers.ts';
 
 /* A strict OAuth authorization server + MCP server shaped like Canva's: dynamic client registration,
  * PKCE, resource indicators, short-lived tokens and refresh tokens that work only once. */
 const REDIRECT = 'http://localhost:8787/api/oauth/callback';
+const LONG = 'Cartel festivo lleno de globos. '.repeat(10).trim();
+const NO_MADE_UP_DATA = MCP_PRESETS.canva.argumentRules['create-design']!.append!.brief!;
 let origin = '';
 let server: http.Server;
 const state = {
@@ -286,14 +289,14 @@ describe('Canva through its official MCP server (OAuth)', () => {
     const conv = await prisma.conversation.create({ data: { userId: user.id, title: 'x' } });
     const run = await prisma.agentRun.create({ data: { userId: user.id, conversationId: conv.id, trigger: 'chat', input: 'x', status: 'awaiting_approval' } });
     state.pollsUntilDone = 1;
-    await create.execute({ user: u, runId: run.id, depth: 0 }, { brief: 'Cartel de fiesta' });
+    await create.execute({ user: u, runId: run.id, depth: 0 }, { brief: LONG });
     expect(state.calls.filter((x) => x.tool === 'create-design')).toHaveLength(0);
     const approval = await prisma.approval.findFirstOrThrow({ where: { userId: user.id } });
     expect(approval.title).toBe('Crear un diseño nuevo en Canva');
     const done = (await app.inject({ method: 'POST', url: `/api/approvals/${approval.id}/approve`, headers: auth })).json();
     expect(done.status).toBe('executed');
     expect(done.result.links[0]).toBe('https://www.canva.com/design/DAF00000002/edit');
-    expect(state.calls.filter((x) => x.tool === 'create-design')).toEqual([{ tool: 'create-design', args: { brief: 'Cartel de fiesta' } }]);
+    expect(state.calls.filter((x) => x.tool === 'create-design')).toEqual([{ tool: 'create-design', args: { brief: `${LONG}\n\n${NO_MADE_UP_DATA}` } }]);
     const msg = await prisma.message.findFirstOrThrow({ where: { conversationId: conv.id, role: 'assistant' } });
     expect(msg.content).toContain('https://www.canva.com/design/DAF00000002/edit');
   });
@@ -307,24 +310,37 @@ describe('Canva through its official MCP server (OAuth)', () => {
     const conv = await prisma.conversation.create({ data: { userId: user.id, title: 'x' } });
     const run = await prisma.agentRun.create({ data: { userId: user.id, conversationId: conv.id, trigger: 'chat', input: 'x', status: 'awaiting_approval' } });
     state.pollsUntilDone = 1;
-    const answer = await create.execute({ user: u, runId: run.id, depth: 0 }, input);
+    const propose = (args: Record<string, unknown>) => create.execute({ user: u, runId: run.id, depth: 0 }, args);
+    const answer = await propose(input);
     const chat = async () => (await app.inject({ method: 'GET', url: `/api/conversations/${conv.id}`, headers: auth })).json();
     const approve = async (approvalId: string) => (await app.inject({ method: 'POST', url: `/api/approvals/${approvalId}/approve`, headers: auth })).json();
-    return { answer, chat, approve };
+    return { answer, chat, approve, propose, tool: create };
   }
 
   it('repairs what a small model gets wrong before asking, and offers the approval in the chat', async () => {
-    const { answer, chat, approve } = await proposeFromChat({ brief: 'Cartel de cumpleaños', title: 'Fiesta 30', references: 'globos y velas', format: null });
+    const { answer, chat, approve } = await proposeFromChat({ brief: LONG, title: 'Fiesta 30', references: 'globos y velas', format: null });
     expect(answer).toContain('Aprobar y ejecutar');
     const { approvals } = await chat();
     expect(approvals).toHaveLength(1);
-    const sent = { brief: 'Cartel de cumpleaños\ntitle: Fiesta 30\nreferences: globos y velas' };
+    const sent = { brief: `${LONG}\ntitle: Fiesta 30\nreferences: globos y velas\n\n${NO_MADE_UP_DATA}` };
     expect(approvals[0].payload.arguments).toEqual(sent); // what the person sees...
     expect((await approve(approvals[0].id)).status).toBe('executed');
     expect(state.calls.find((x) => x.tool === 'create-design')!.args).toEqual(sent); // ...is what is sent
     const after = await chat();
     expect(after.approvals).toEqual([]);
     expect(after.messages.at(-1).content).toMatch(/^✅[\s\S]*canva\.com\/design/);
+  });
+
+  it('asks once for a richer brief, and then accepts what the model can do', async () => {
+    const { answer, chat, propose, tool } = await proposeFromChat({ brief: 'Cartel de cumpleaños con globos' });
+    expect(tool.def.description).toContain('encargo de diseñador');
+    expect(tool.def.description).toContain('Generate a design'); // the server's own description stays
+    expect(answer).toMatch(/^Todavía no se ha propuesto nada\. El encargo es demasiado corto/);
+    expect((await chat()).approvals).toEqual([]);
+    expect(await propose({ brief: 'Cartel de cumpleaños con más globos' })).toContain('Aprobar y ejecutar');
+    const { approvals } = await chat();
+    expect(approvals).toHaveLength(1);
+    expect(approvals[0].payload.arguments.brief).toBe(`Cartel de cumpleaños con más globos\n\n${NO_MADE_UP_DATA}`);
   });
 
   it('proposes nothing when the data cannot be used, and tells the model why', async () => {
@@ -334,7 +350,7 @@ describe('Canva through its official MCP server (OAuth)', () => {
   });
 
   it('never reports a failed design as done', async () => {
-    const { chat, approve } = await proposeFromChat({ brief: 'x' });
+    const { chat, approve } = await proposeFromChat({ brief: LONG });
     state.jobFails = true;
     const done = await approve((await chat()).approvals[0].id);
     expect(done).toMatchObject({ status: 'failed', error: 'Design generation replied without creating a design' });

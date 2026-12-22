@@ -399,6 +399,7 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
   }
 
   // MCP tools: only those the user explicitly allowed. "action" tools only create approvals.
+  const advised = new Set<string>();
   const mcpConnectors = (await readableConnectors(user.id)).filter((c) => c.type === 'mcp');
   for (const c of mcpConnectors) {
     const perms = permissionsOf(c);
@@ -421,7 +422,7 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
         connector: 'mcp',
         def: {
           name,
-          description: `[MCP ${c.label}${t.permission === 'action' ? ' · requiere aprobación' : ''}] ${t.description ?? t.name}`.slice(0, 1000),
+          description: `[MCP ${c.label}${t.permission === 'action' ? ' · requiere aprobación' : ''}] ${preset?.guidance[t.name] ? `${preset.guidance[t.name]}\n` : ''}${(t.description ?? t.name).slice(0, 1000)}`,
           inputSchema,
         },
         async execute(ctx, input) {
@@ -431,6 +432,11 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
             return `ERROR: no se ha ${t.permission === 'action' ? 'propuesto' : 'hecho'} nada porque los datos no valen: ${prepared.problems.join('; ')}. Corrígelos y vuelve a llamar a la herramienta.`;
           }
           const args = prepared.arguments;
+          const advice = advised.has(t.id) ? null : preset?.advise[t.name]?.(args);
+          if (advice) {
+            advised.add(t.id); // once: if the model cannot do better, its version still goes through
+            return `Todavía no se ha propuesto nada. ${advice} Vuelve a llamar a la herramienta con el encargo mejorado.`;
+          }
           if (t.permission === 'action') {
             const a = await proposeAction({
               userId: ctx.user.id,

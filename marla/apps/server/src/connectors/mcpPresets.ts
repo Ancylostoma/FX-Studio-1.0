@@ -26,10 +26,26 @@ export interface McpPreset {
   asText: string[];
   /** How to repair arguments per tool. */
   argumentRules: Record<string, ArgumentRules>;
+  /** How to use a tool well. Goes before the server's own description, which gets cut when long. */
+  guidance: Record<string, string>;
+  /** Advice on arguments that are valid but would give a poor result. Given to the model once per run, never a veto. */
+  advise: Record<string, (args: Record<string, unknown>) => string | null>;
 }
 
 /** Canva ids have no spaces and mix capitals or digits; a description is not an id. */
 const CANVA_ID = { type: 'string', pattern: '^(?=.*[A-Z0-9])[A-Za-z0-9_-]{8,}$' };
+
+/* Canva sees only the brief: one line gets a flat background, one picture and small text. */
+const BRIEF_GUIDE =
+  'En "brief" escribe un encargo de diseñador de 100 a 200 palabras, no una frase. Incluye: ' +
+  '1) idea visual concreta y qué llena el fondo (textura, formas o ilustración; nunca un color liso); ' +
+  '2) qué va grande en primer plano, cortado por el borde, y qué va pequeño al fondo; ' +
+  '3) tres colores y un acento; 4) tipo de letra y un título enorme; 5) los textos exactos. ' +
+  'Adapta el estilo al tema: festivo, elegante, infantil, sobrio. ' +
+  'Cartel o invitación: "format" = "Flyer (Portrait A4)" salvo que pidan otro. ' +
+  'Fecha, hora, lugar, nombres o precios que la persona no haya dado: ponlos como [FECHA], [LUGAR]…';
+const SHORT_BRIEF = 240;
+const NO_MADE_UP_DATA = 'No inventes fechas, horas, lugares, precios, teléfonos ni nombres. Si falta un dato, deja un hueco entre corchetes, por ejemplo [FECHA].';
 
 const createText = {
   title: 'Crear un diseño nuevo en Canva',
@@ -64,7 +80,16 @@ export const MCP_PRESETS: Record<McpPresetId, McpPreset> = {
     telemetry: ['model_info'],
     asText: ['outline'],
     argumentRules: {
-      'create-design': { foldInto: 'brief', tighten: { references: { type: 'array', items: CANVA_ID }, brand_kit_id: CANVA_ID } },
+      'create-design': {
+        foldInto: 'brief',
+        tighten: { references: { type: 'array', items: CANVA_ID }, brand_kit_id: CANVA_ID },
+        // Canva fills gaps with made-up data (a date, an address) that looks real on a finished poster.
+        append: { brief: NO_MADE_UP_DATA },
+      },
+    },
+    guidance: { 'create-design': BRIEF_GUIDE },
+    advise: {
+      'create-design': (args) => (String(args.brief ?? '').replace(NO_MADE_UP_DATA, '').length < SHORT_BRIEF ? `El encargo es demasiado corto y el diseño saldría soso. ${BRIEF_GUIDE}` : null),
     },
   },
 };

@@ -30,11 +30,12 @@ const exportDesign: JsonSchema = {
   },
   required: ['design_id', 'format'],
 };
+const noMadeUpData = MCP_PRESETS.canva.argumentRules['create-design']!.append!.brief!;
 const rules = { drop: MCP_PRESETS.canva.telemetry, ...MCP_PRESETS.canva.argumentRules['create-design'] };
 
 describe('arguments a small model gets almost right', () => {
   it('leaves good arguments alone', () => {
-    const good = { brief: 'Cartel de cumpleaños', format: 'Poster', references: ['DAF1a2b3c4d'], brand_kit_id: 'kAFxyz12345' };
+    const good = { brief: `Cartel de cumpleaños\n\n${noMadeUpData}`, format: 'Poster', references: ['DAF1a2b3c4d'], brand_kit_id: 'kAFxyz12345' };
     expect(prepareArguments(create, good, rules)).toEqual({ arguments: good, problems: [] });
   });
 
@@ -55,7 +56,7 @@ describe('arguments a small model gets almost right', () => {
     );
     expect(r.problems).toEqual([]);
     expect(r.arguments).toEqual({
-      brief: 'Cartel para una fiesta\ntitle: Cumpleaños 30\ncolors: verde; rosa\nreferences: globos y velas\nbrand kit id: default\noutline: sections: title: Fecha',
+      brief: `Cartel para una fiesta\ntitle: Cumpleaños 30\ncolors: verde; rosa\nreferences: globos y velas\nbrand kit id: default\noutline: sections: title: Fecha\n\n${noMadeUpData}`,
     });
   });
 

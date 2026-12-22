@@ -21,7 +21,7 @@
 | Grupos de Facebook | **Bloqueado** como integración directa | — | Solo modo asistido (pegar) o importación | Publicación manual por ti |
 | Servidor MCP remoto | Probado con datos simulados | Cabecera/token | Herramientas con permiso `read` | Herramientas con permiso `action` |
 | API REST personalizada | Probado con datos simulados | Cabeceras | `GET` | Otros métodos |
-| Canva | Conexión y búsqueda comprobadas con una cuenta real; crear diseños, solo con datos simulados | OAuth (sin registrar ninguna app) | Buscar y leer diseños, listar carpetas | Crear y exportar diseños, siempre con aprobación |
+| Canva | Comprobado con una cuenta real: conectar, buscar y crear un diseño. Exportar, solo con datos simulados | OAuth (sin registrar ninguna app) | Buscar y leer diseños, listar carpetas | Crear y exportar diseños, siempre con aprobación |
 | Slack, Notion, Dropbox, Microsoft 365, Google Drive | Planificado (sin adaptador nativo) | — | Vía servidor MCP oficial, si el proveedor lo ofrece | Según permiso por herramienta |
 
 > Canvas LMS (plataforma educativa de Instructure) y Canva (diseño gráfico) son productos distintos y aquí se tratan por separado.
@@ -53,7 +53,9 @@ Documentación oficial: https://developerdocs.instructure.com/services/canvas
 
 **Permisos recomendados:** lectura para buscar, leer y consultar; aprobación para `create-design` y `export-design`; todo lo demás (comentar, mover, editar, borrar…) queda bloqueado hasta que lo cambies en *Herramientas MCP*. Las herramientas nuevas que Canva publique empiezan bloqueadas.
 
-**Estado de las pruebas:** con una cuenta real se han comprobado el inicio de sesión y la búsqueda de diseños. Crear un diseño de principio a fin desde Marla solo se ha probado contra un servidor simulado que copia el formato y los errores observados en el real.
+**Estado de las pruebas:** con una cuenta real se han comprobado el inicio de sesión, la búsqueda y la creación de un diseño. La exportación solo se ha probado contra un servidor simulado.
+
+**Calidad de los diseños:** Canva solo ve el encargo (`brief`). Con una frase devuelve un fondo liso y una imagen, y rellena los huecos con datos inventados (fecha, hora, lugar). Por eso Marla pide al modelo un encargo de diseñador, se lo devuelve una vez si es demasiado corto y añade siempre la orden de no inventar datos y dejar huecos como `[FECHA]`.
 
 **Modelos pequeños (Ollama):** a veces mandan datos con un formato que Canva rechaza. Marla los revisa contra el esquema de cada herramienta antes de pedir la aprobación: convierte lo evidente, pasa al texto del encargo lo que no encaja y, si falta algo imprescindible, no propone nada.
 
