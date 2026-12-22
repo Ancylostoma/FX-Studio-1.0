@@ -33,6 +33,7 @@ const state = {
   calls: [] as Array<{ tool: string; args: Record<string, unknown> }>,
   pollsUntilDone: 2,
   jobFails: false,
+  noCredits: false,
 };
 
 function issue(res: http.ServerResponse) {
@@ -56,6 +57,7 @@ function canvaLikeServer() {
   mcp.registerTool('create-design', { description: 'Generate a design', // Same shape as Canva's: closed, with a list of ids that arrives as text when the model gets it wrong.
     inputSchema: z.strictObject({ brief: z.string().min(1), format: z.string().optional(), references: z.array(z.string()).optional(), ...extra }) }, async (a) => {
     track('create-design', a);
+    if (state.noCredits) return { isError: true, content: [{ type: 'text' as const, text: 'Not enough AI credits to generate the design.' }] };
     return json({ job_id: 'job-1', continuation_token: 'c-0', status: 'in_progress', polling_policy: { wait_seconds: 3 } });
   });
   mcp.registerTool('get-create-design-async-job', { description: 'Job status', inputSchema: { job_id: z.string(), continuation_token: z.string() } }, async (a) => {
@@ -143,7 +145,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await resetDb();
-  Object.assign(state, { clients: new Map(), codes: new Map(), access: new Set(), refresh: new Set(), refreshCalls: 0, expiresIn: 3600, registration: true, calls: [], pollsUntilDone: 2, jobFails: false });
+  Object.assign(state, { clients: new Map(), codes: new Map(), access: new Set(), refresh: new Set(), refreshCalls: 0, expiresIn: 3600, registration: true, calls: [], pollsUntilDone: 2, jobFails: false, noCredits: false });
 });
 
 /** What the provider's login page does once the person accepts: validates the request and issues a code. */
@@ -329,6 +331,15 @@ describe('Canva through its official MCP server (OAuth)', () => {
     const after = await chat();
     expect(after.approvals).toEqual([]);
     expect(after.messages.at(-1).content).toMatch(/^✅[\s\S]*canva\.com\/design/);
+  });
+
+  it('explains that the Canva credits ran out instead of inviting to repeat', async () => {
+    const { chat, approve } = await proposeFromChat({ brief: LONG });
+    state.noCredits = true;
+    expect((await approve((await chat()).approvals[0].id)).status).toBe('failed');
+    const last = (await chat()).messages.at(-1).content;
+    expect(last).toMatch(/^❌[\s\S]*créditos de IA de tu cuenta de Canva[\s\S]*día 1 de cada mes/);
+    expect(last).not.toContain('Pídemelo otra vez');
   });
 
   it('asks once for a richer brief, and then accepts what the model can do', async () => {

@@ -30,6 +30,8 @@ export interface McpPreset {
   guidance: Record<string, string>;
   /** Advice on arguments that are valid but would give a poor result. Given to the model once per run, never a veto. */
   advise: Record<string, (args: Record<string, unknown>) => string | null>;
+  /** Errors that asking again will not fix, explained with what the person can do. */
+  knownErrors: Array<{ match: RegExp; explain: string }>;
 }
 
 /** Canva ids have no spaces and mix capitals or digits; a description is not an id. */
@@ -87,6 +89,17 @@ export const MCP_PRESETS: Record<McpPresetId, McpPreset> = {
         append: { brief: NO_MADE_UP_DATA },
       },
     },
+    knownErrors: [
+      {
+        // Renewal dates and menu as given by Canva's help centre (December 2026).
+        match: /not enough ai credits/i,
+        explain:
+          'Se han acabado los créditos de IA de tu cuenta de Canva, así que repetirlo ahora volverá a fallar. ' +
+          'En Canva gratis se renuevan el día 1 de cada mes; en Canva Pro, el día en que se renueva tu suscripción. ' +
+          'Puedes ver cuánto te queda en Canva: Configuración → Facturación → Uso de IA. ' +
+          'Mientras tanto puedes cambiar a mano los textos de un diseño que ya tengas: eso no gasta créditos.',
+      },
+    ],
     guidance: { 'create-design': BRIEF_GUIDE },
     advise: {
       'create-design': (args) => (String(args.brief ?? '').replace(NO_MADE_UP_DATA, '').length < SHORT_BRIEF ? `El encargo es demasiado corto y el diseño saldría soso. ${BRIEF_GUIDE}` : null),

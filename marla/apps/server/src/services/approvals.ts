@@ -9,6 +9,7 @@ import { notify } from './notifications.ts';
 import { graphClient } from '../connectors/facebook.ts';
 import { githubClient } from '../connectors/github.ts';
 import { callApprovedMcpTool, resultLinks, type McpCallResult } from '../connectors/mcp.ts';
+import { presetOf } from '../connectors/mcpPresets.ts';
 import { customRestRequest } from '../connectors/customRest.ts';
 
 /* =====================================================================
@@ -194,12 +195,18 @@ export async function approveAndExecute(userId: string, id: string, ip?: string)
     const failed = await prisma.approval.update({ where: { id }, data: { status: 'failed', error: msg } });
     await audit({ userId, actor: 'system', action: `action.${approval.action}`, approvalId: id, connector: connector?.type, result: 'failure', details: { error: msg } });
     await recordActivity({ userId, runId: approval.runId, type: 'action.failed', summary: `Falló: ${approval.title} — ${msg}`, connector: connector?.type });
-    if (approval.action === 'mcp.call') await reportToConversation(approval, `❌ No se pudo completar: ${approval.title}\n\n${connector?.label ?? 'El servicio'} respondió: ${msg}\n\nPídemelo otra vez si quieres que lo prepare de nuevo.`);
+    if (approval.action === 'mcp.call') await reportToConversation(approval, failureText(approval, connector, msg));
     await notify({ userId, kind: 'error', title: 'Una acción aprobada falló', body: `${approval.title}: ${msg}`, important: true });
     await publishEvent(userId, { type: 'approval', approvalId: id, status: 'failed' });
     await refreshRunStatus(id);
     return failed;
   }
+}
+
+function failureText(approval: Approval, connector: ConnectorAccount | null, msg: string): string {
+  const known = connector && presetOf(connector)?.knownErrors.find((e) => e.match.test(msg));
+  const detail = known ? known.explain : `${connector?.label ?? 'El servicio'} respondió: ${msg}\n\nPídemelo otra vez si quieres que lo prepare de nuevo.`;
+  return `❌ No se pudo completar: ${approval.title}\n\n${detail}`;
 }
 
 function successText(approval: Approval, r: McpCallResult & { links: string[] }): string {
