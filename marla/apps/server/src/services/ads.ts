@@ -9,7 +9,7 @@ import { analyzeText, similarity } from '../connectors/facebook.ts';
 /**
  * Classified ads (Revolico, Facebook groups).
  *
- * Marla writes and the person publishes. Revolico's terms forbid posting or renewing ads with automatic
+ * Juanita writes and the person publishes. Revolico's terms forbid posting or renewing ads with automatic
  * tools without its written consent, and Meta forbids automated access outside its APIs, so nothing here
  * contacts either site.
  */

@@ -1,4 +1,4 @@
-/** Runs on Marla's own page: says that the extension is there and passes on the ad that the person sends. */
+/** Runs on Juanita's own page: says that the extension is there and passes on the ad that the person sends. */
 document.documentElement.dataset.marlaExtension = chrome.runtime.getManifest().version;
 
 window.addEventListener('message', async (e) => {

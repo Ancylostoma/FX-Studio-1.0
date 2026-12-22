@@ -26,7 +26,7 @@ const FORM = `<!doctype html><meta charset="utf-8"><title>Insertar</title><heade
     await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
     return { origin: `http://127.0.0.1:${server.address().port}`, close: () => server.close() };
   };
-  const marlaSite = await serve(() => '<!doctype html><title>Marla</title>');
+  const marlaSite = await serve(() => '<!doctype html><title>Juanita</title>');
   const adSite = await serve((url) => (url === '/insertar' ? FORM : '<!doctype html><title>Portada</title><input type="search" placeholder="Buscar">'));
 
   // The same files as the real extension, pointed at the stand-ins.
@@ -49,7 +49,7 @@ const FORM = `<!doctype html><meta charset="utf-8"><title>Insertar</title><heade
       ctx.waitForEvent('page'),
       marla.evaluate((ad) => window.postMessage({ type: 'marla:ad', ad }, location.origin), AD),
     ]);
-    const box = site.getByRole('region', { name: 'Marla' });
+    const box = site.getByRole('region', { name: 'Juanita' });
     await box.getByText(AD.title).waitFor();
     await box.getByRole('button', { name: 'Rellenar el formulario' }).click();
     await box.getByText(/No veo ningún formulario/).waitFor();

@@ -1,12 +1,12 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 /**
- * Marla Android shell. The web build (dist/) is bundled in the APK; the app talks to the
- * user's own Marla server over HTTPS (URL entered on first launch). No secrets live here.
+ * Juanita Android shell. The web build (dist/) is bundled in the APK; the app talks to the
+ * user's own Juanita server over HTTPS (URL entered on first launch). No secrets live here.
  */
 const config: CapacitorConfig = {
-  appId: 'com.marla.assistant',
-  appName: 'Marla',
+  appId: 'com.juanita.assistant',
+  appName: 'Juanita',
   webDir: 'dist',
   server: { androidScheme: 'https' },
   android: {

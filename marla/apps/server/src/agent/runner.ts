@@ -78,7 +78,7 @@ export async function createPendingRun(input: Omit<RunAgentInput, 'runId'>) {
 }
 
 /**
- * Agent loop (manual tool-use loop so every call goes through Marla's permission policy).
+ * Agent loop (manual tool-use loop so every call goes through Juanita's permission policy).
  * Read/internal/draft tools execute directly; action tools only create approval requests.
  */
 export async function runAgent(input: RunAgentInput, providerOverride?: AiProvider): Promise<RunAgentResult> {

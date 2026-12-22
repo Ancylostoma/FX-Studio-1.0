@@ -64,7 +64,7 @@ function withTokens(session: McpOAuthSession, tokens: OAuthTokens): McpOAuthSess
   };
 }
 
-/** Discovers the server's login, registers Marla if needed and returns the page where the user signs in. */
+/** Discovers the server's login, registers Juanita if needed and returns the page where the user signs in. */
 export async function beginMcpOAuth(c: ConnectorAccount, redirectUri: string, state: string) {
   const cfg = asObject<McpOAuthConfig>(c.config);
   if (!cfg.url) throw badRequest('El conector MCP no tiene URL');
@@ -106,7 +106,7 @@ export async function beginMcpOAuth(c: ConnectorAccount, redirectUri: string, st
       client = await registerClient(info.authorizationServerUrl, {
         metadata,
         clientMetadata: {
-          client_name: 'Marla AI Assistant',
+          client_name: 'Juanita AI Assistant',
           redirect_uris: [redirectUri],
           grant_types: ['authorization_code', 'refresh_token'],
           response_types: ['code'],

@@ -43,7 +43,7 @@ export function connectorCatalog(): ConnectorType[] {
         'Token personal (Cuenta → Configuración → Nuevo token de acceso) si tu institución lo permite, o',
         'Developer Key OAuth2 emitida por el administrador de Canvas de tu institución',
       ],
-      limitations: ['Marla nunca entrega tareas, exámenes ni evaluaciones por ti.', 'Algunas instituciones desactivan los tokens personales.'],
+      limitations: ['Juanita nunca entrega tareas, exámenes ni evaluaciones por ti.', 'Algunas instituciones desactivan los tokens personales.'],
       oauthProvider: 'canvas',
       oauthReady: oauthConfigured('canvas'),
       docsUrl: 'https://developerdocs.instructure.com/services/canvas',
@@ -88,8 +88,8 @@ export function connectorCatalog(): ConnectorType[] {
       maturity: 'tested_mock',
       authModes: ['oauth'],
       requirements: [
-        `Conéctalo desde el ordenador donde está instalada Marla, abriendo ${config.PUBLIC_WEB_URL} (después funciona también en el móvil)`,
-        'Una cuenta de Canva: inicias sesión en la web de Canva y Marla nunca ve tu contraseña',
+        `Conéctalo desde el ordenador donde está instalada Juanita, abriendo ${config.PUBLIC_WEB_URL} (después funciona también en el móvil)`,
+        'Una cuenta de Canva: inicias sesión en la web de Canva y Juanita nunca ve tu contraseña',
       ],
       limitations: [
         'Crear y exportar diseños pide tu aprobación cada vez.',
@@ -109,7 +109,7 @@ export function connectorCatalog(): ConnectorType[] {
       requirements: [
         'URL https del servidor MCP',
         'Cabecera de autenticación, o inicio de sesión OAuth si el servidor lo ofrece',
-        `Si usas OAuth, conéctalo desde el ordenador donde está instalada Marla (${config.PUBLIC_WEB_URL})`,
+        `Si usas OAuth, conéctalo desde el ordenador donde está instalada Juanita (${config.PUBLIC_WEB_URL})`,
       ],
       limitations: ['Algunos proveedores solo aceptan aplicaciones registradas en su portal: en ese caso necesitas un Client ID.'],
       oauthProvider: 'mcp',

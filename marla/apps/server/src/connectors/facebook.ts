@@ -22,7 +22,7 @@ export const GROUP_CAPABILITIES = {
     reason:
       'Meta retiró la API de Grupos (publish_to_groups y groups_access_member_info) en abril de 2024. No existe integración oficial para grupos.',
   },
-  assisted: { available: true, reason: 'Pegas o compartes publicaciones que puedes ver y Marla las analiza y redacta respuestas. Tú publicas manualmente.' },
+  assisted: { available: true, reason: 'Pegas o compartes publicaciones que puedes ver y Juanita las analiza y redacta respuestas. Tú publicas manualmente.' },
   import: { available: true, reason: 'Importas archivos que tienes derecho a procesar (exportación "Descarga tu información", CSV o texto).' },
 } as const;
 

@@ -64,7 +64,7 @@ describe('AI center', () => {
     expect(dialog.getByText(/Deben ir de menor a mayor/)).toBeTruthy();
     await user.clear(stop);
     await user.type(stop, '9.8');
-    await user.click(dialog.getByRole('checkbox', { name: 'Confirmo que Marla puede gastar hasta 9,80 USD al mes' }));
+    await user.click(dialog.getByRole('checkbox', { name: 'Confirmo que Juanita puede gastar hasta 9,80 USD al mes' }));
     await user.click(save);
     await waitFor(() => expect(calls.find((c) => c.url === '/api/ai/budget')?.body).toEqual({ monthly: 10, warn: 7, critical: 9, stop: 9.8, confirm: true }));
   });
@@ -103,7 +103,7 @@ describe('joining a Facebook group', () => {
 
     expect(await screen.findByText(/Eso lo haces tú/)).toBeTruthy();
     await user.type(screen.getByLabelText('Preguntas del grupo'), '¿Dónde vives?');
-    await user.type(screen.getByLabelText('Qué debe saber Marla de ti'), 'Playa');
+    await user.type(screen.getByLabelText('Qué debe saber Juanita de ti'), 'Playa');
     await user.click(screen.getByRole('button', { name: 'Preparar respuestas' }));
     expect(await screen.findByText('Vivo en Playa.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Copiar respuesta' }));

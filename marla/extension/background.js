@@ -12,8 +12,8 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
 });
 
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({ id: 'review', title: 'Marla: revisar este anuncio', contexts: ['selection'] });
-  chrome.contextMenus.create({ id: 'reply', title: 'Marla: responder a este mensaje', contexts: ['selection'] });
+  chrome.contextMenus.create({ id: 'review', title: 'Juanita: revisar este anuncio', contexts: ['selection'] });
+  chrome.contextMenus.create({ id: 'reply', title: 'Juanita: responder a este mensaje', contexts: ['selection'] });
 });
 
 // Only the selected text travels, inside the address after "#", which browsers never send to a server.

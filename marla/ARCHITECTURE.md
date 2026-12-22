@@ -1,4 +1,4 @@
-# Arquitectura de Marla
+# Arquitectura de Juanita
 
 ## Vista general
 
@@ -25,7 +25,7 @@ La misma imagen Docker ejecuta la API (que también sirve la web compilada) y el
 | `packages/shared` | Constantes y tipos compartidos: estados de tarea, tipos de programación, permisos MCP, etiquetas de procedencia y eventos en tiempo real. |
 | `apps/server` | API Fastify 5 + worker. `src/routes` (unos 85 endpoints), `src/services` (scheduler, jobs, aprobaciones, notificaciones, briefing, auditoría, automatización), `src/agent` (bucle, herramientas, prompts), `src/ai` (proveedores, precios y enrutador), `src/connectors`, `src/lib` (cripto, redacción, HTTP con reintentos), `prisma/` (esquema y migraciones). |
 | `apps/web` | React 19 + Vite 8 + Tailwind 4 + TanStack Query + react-router (HashRouter). PWA con `vite-plugin-pwa`. Proyecto Android en `apps/web/android`. |
-| `e2e` | Smoke test con Playwright + un servidor simulado de OpenAI y de Anthropic. `server.sh` instala Marla en un Ubuntu limpio (solo en CI). |
+| `e2e` | Smoke test con Playwright + un servidor simulado de OpenAI y de Anthropic. `server.sh` instala Juanita en un Ubuntu limpio (solo en CI). |
 | `Dockerfile`, `docker-compose.yml` | Imagen multi-etapa y pila completa. |
 | `docker-compose.cloud.yml`, `docker/`, `scripts/server-setup.sh` | Lo que añade un servidor en internet: Caddy, límites, copias e instalador. |
 

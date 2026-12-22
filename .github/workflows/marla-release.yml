@@ -1,4 +1,4 @@
-name: Marla release
+name: Juanita release
 
 # Creates a GitHub release with the Android APK and a web bundle when a tag `marla-vX.Y.Z` is pushed.
 # Release signing uses repository secrets only; nothing is committed:
@@ -87,20 +87,20 @@ jobs:
           cd android
           if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
             ./gradlew assembleRelease --no-daemon
-            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/marla-${{ steps.v.outputs.version }}.apk"
+            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/Juanita-${{ steps.v.outputs.version }}.apk"
           else
             ./gradlew assembleDebug --no-daemon
-            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/marla-${{ steps.v.outputs.version }}-debug.apk"
+            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/Juanita-${{ steps.v.outputs.version }}-debug.apk"
           fi
           rm -f "$RUNNER_TEMP/marla-release.jks"
 
       - name: Checksums
-        run: cd "$RUNNER_TEMP" && sha256sum marla-*.apk marla-web-*.tar.gz > SHA256SUMS.txt && cat SHA256SUMS.txt
+        run: cd "$RUNNER_TEMP" && sha256sum Juanita-*.apk marla-web-*.tar.gz > SHA256SUMS.txt && cat SHA256SUMS.txt
 
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTES="Marla ${{ steps.v.outputs.version }}. APK: $([ '${{ steps.sign.outputs.signed }}' = 'true' ] && echo 'release-signed' || echo 'DEBUG-signed (no signing secrets configured)'). See marla/README.md for setup."
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Marla ${{ steps.v.outputs.version }}" --notes "$NOTES" --verify-tag
-          gh release upload "$TAG" --clobber "$RUNNER_TEMP"/marla-*.apk "$RUNNER_TEMP"/marla-web-*.tar.gz "$RUNNER_TEMP"/SHA256SUMS.txt
+          NOTES="Juanita ${{ steps.v.outputs.version }}. APK: $([ '${{ steps.sign.outputs.signed }}' = 'true' ] && echo 'release-signed' || echo 'DEBUG-signed (no signing secrets configured)'). See marla/README.md for setup."
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Juanita ${{ steps.v.outputs.version }}" --notes "$NOTES" --verify-tag
+          gh release upload "$TAG" --clobber "$RUNNER_TEMP"/Juanita-*.apk "$RUNNER_TEMP"/marla-web-*.tar.gz "$RUNNER_TEMP"/SHA256SUMS.txt

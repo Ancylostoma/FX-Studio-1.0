@@ -8,13 +8,13 @@ import { adChecks, adInput, replyToBuyer, reviewAd, startAd, writeAd } from '../
 import { requireAuth } from '../http/auth.ts';
 import { parseWith } from '../http/validate.ts';
 
-/** Classified ads: Marla writes, the person publishes. */
+/** Classified ads: Juanita writes, the person publishes. */
 export async function adRoutes(app: FastifyInstance) {
   app.addHook('preHandler', requireAuth);
 
   // Writing happens inside this process: whatever a restart cut short can be tried again.
   app.addHook('onReady', async () => {
-    await prisma.ad.updateMany({ where: { status: 'writing' }, data: { status: 'failed', error: 'Marla se reinició mientras escribía. Pulsa "Reintentar".' } });
+    await prisma.ad.updateMany({ where: { status: 'writing' }, data: { status: 'failed', error: 'Juanita se reinició mientras escribía. Pulsa "Reintentar".' } });
   });
 
   /** A local model can take minutes, so the answer does not wait: the page asks for the list until it is ready. */
@@ -62,7 +62,7 @@ export async function adRoutes(app: FastifyInstance) {
     return replyToBuyer(req.user!.id, await own(req.user!.id, req.params.id), b.message);
   });
 
-  /** The person says whether they published it by hand. Marla never claims it on its own. */
+  /** The person says whether they published it by hand. Juanita never claims it on its own. */
   app.post<{ Params: { id: string } }>('/api/ads/:id/published', async (req) => {
     const b = parseWith(z.object({ site: z.enum(['revolico', 'facebook']), published: z.boolean() }), req.body);
     const ad = await own(req.user!.id, req.params.id);

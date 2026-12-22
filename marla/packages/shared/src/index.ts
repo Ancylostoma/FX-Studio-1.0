@@ -1,5 +1,5 @@
 /**
- * Shared constants and types between the Marla server and web clients.
+ * Shared constants and types between the Juanita server and web clients.
  * Keep this file dependency-free so both Vite and the Node bundle can consume it as source.
  */
 
@@ -53,7 +53,7 @@ export type ConnectorAccountStatus = (typeof CONNECTOR_ACCOUNT_STATUSES)[number]
 export interface ConnectorPermissions {
   /** Read authorized information. */
   read: boolean;
-  /** Prepare drafts inside Marla (never leaves Marla without approval). */
+  /** Prepare drafts inside Juanita (never leaves Juanita without approval). */
   draft: boolean;
   /** Propose external actions (each one still requires explicit approval). */
   action: boolean;

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Marla AI Assistant — one image for the API (which also serves the web app) and the worker.
+# Juanita AI Assistant — one image for the API (which also serves the web app) and the worker.
 
 FROM node:22-bookworm-slim AS build
 WORKDIR /app

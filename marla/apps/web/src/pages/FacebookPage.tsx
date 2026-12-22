@@ -188,7 +188,7 @@ function MembershipSelect({ value, onChange }: { value: Membership; onChange: (m
   );
 }
 
-/** The way into a group: the person asks to join and Marla writes the answers it needs. */
+/** The way into a group: the person asks to join and Juanita writes the answers it needs. */
 function JoinCard({ group }: { group: Group }) {
   const { t } = useI18n();
   const qc = useQueryClient();

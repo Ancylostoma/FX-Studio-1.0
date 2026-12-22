@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Marla",
+  "name": "Juanita",
   "version": "1.0.0",
-  "description": "Rellena tus anuncios de Marla en Revolico y lleva a Marla el texto que selecciones. Nunca pulsa Publicar.",
+  "description": "Rellena tus anuncios de Juanita en Revolico y lleva a Juanita el texto que selecciones. Nunca pulsa Publicar.",
   "icons": { "192": "icon.png" },
   "permissions": ["storage", "contextMenus"],
   "background": { "service_worker": "background.js" },

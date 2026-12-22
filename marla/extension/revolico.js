@@ -1,5 +1,5 @@
 /**
- * Runs on Revolico. Shows a small box while an ad sent from Marla is waiting and, when the person asks,
+ * Runs on Revolico. Shows a small box while an ad sent from Juanita is waiting and, when the person asks,
  * writes it into the form that is on the screen.
  *
  * It never submits, never renews and never moves through the site: Revolico's terms forbid automatic
@@ -85,7 +85,7 @@ function show(ad) {
     .go{width:100%;padding:9px;background:#4f46e5;color:#fff;font-weight:600} .x{background:none;color:#475569;padding:2px 6px}
     button:focus-visible{outline:2px solid #0f172a;outline-offset:2px}
   </style>
-  <section role="region" aria-label="Marla"><header>Marla <button class="x">Quitar</button></header>
+  <section role="region" aria-label="Juanita"><header>Juanita <button class="x">Quitar</button></header>
   <p class="t"></p><p class="msg" role="status"></p><button class="go">Rellenar el formulario</button></section>`;
   // The ad is written as text, never as HTML.
   root.querySelector('.t').textContent = ad.title;

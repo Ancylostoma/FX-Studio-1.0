@@ -17,7 +17,7 @@ import { runAgent } from './agent/runner.ts';
 const log = (msg: string, extra?: unknown) => console.log(JSON.stringify({ t: new Date().toISOString(), worker: true, msg, ...(extra ? { extra } : {}) }));
 
 async function main() {
-  log('Marla worker starting');
+  log('Juanita worker starting');
   const recovered = await recoverJobRuns();
   log('recovery', recovered);
 

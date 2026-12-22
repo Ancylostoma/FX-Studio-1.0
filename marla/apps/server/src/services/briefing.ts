@@ -10,7 +10,7 @@ import { recordActivity } from './audit.ts';
 interface Section {
   title: string;
   lines: string[];
-  /** Connector that produced the data (null = Marla's own data). */
+  /** Connector that produced the data (null = Juanita's own data). */
   connectorId: string | null;
   aiAllowed: boolean;
 }
@@ -21,7 +21,7 @@ function fmtDate(d: Date | string | null | undefined, tz: string) {
 }
 
 /**
- * Builds the daily briefing / weekly report deterministically from Marla's data and read-only
+ * Builds the daily briefing / weekly report deterministically from Juanita's data and read-only
  * connector checks. Works without any AI provider; if one is available (and the user consented),
  * an AI "top priorities" summary is added using only data the user allowed to share with AI.
  */
@@ -145,7 +145,7 @@ export async function generateBriefing(userId: string, kind: 'daily' | 'weekly' 
     const { provider } = await resolveProvider({ userId, purpose: 'resumen diario' }, 'light');
     const res = await provider.chat({
       system:
-        'Eres Marla. A partir del resumen, escribe en español como máximo 5 viñetas con las prioridades de hoy, de mayor a menor importancia. Marca cada viñeta con [Verificado] si sale del resumen o [Sugerencia] si es una recomendación tuya. No inventes datos.',
+        'Eres Juanita. A partir del resumen, escribe en español como máximo 5 viñetas con las prioridades de hoy, de mayor a menor importancia. Marca cada viñeta con [Verificado] si sale del resumen o [Sugerencia] si es una recomendación tuya. No inventes datos.',
       messages: [{ role: 'user', content: render(sections.filter((s) => s.aiAllowed)) }],
       maxTokens: 2000,
     });

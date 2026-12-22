@@ -15,7 +15,7 @@ const dollars = (micros: number | null | undefined) => (micros ?? 0) / 1_000_000
 export async function aiRoutes(app: FastifyInstance) {
   app.addHook('preHandler', requireAuth);
 
-  /** Everything the AI control center shows. Costs are Marla's own count, not the invoice. */
+  /** Everything the AI control center shows. Costs are Juanita's own count, not the invoice. */
   app.get('/api/ai', async (req) => {
     const userId = req.user!.id;
     const month = monthOf();

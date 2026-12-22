@@ -1,4 +1,4 @@
-package com.marla.assistant;
+package com.juanita.assistant;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

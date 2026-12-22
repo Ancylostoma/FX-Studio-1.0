@@ -1,8 +1,8 @@
-# Marla AI Assistant — Blueprint
+# Juanita AI Assistant — Blueprint
 
 ## Visión
 
-Un asistente personal que **trabaja aunque no lo mires**: revisa tus cuentas, detecta lo urgente, prepara borradores y te avisa, pero **nunca actúa en tu nombre fuera de Marla sin tu aprobación explícita**. Autoalojado, con el proveedor de IA que elijas (incluido un modelo local) y honesto sobre lo que puede y no puede hacer cada plataforma.
+Un asistente personal que **trabaja aunque no lo mires**: revisa tus cuentas, detecta lo urgente, prepara borradores y te avisa, pero **nunca actúa en tu nombre fuera de Juanita sin tu aprobación explícita**. Autoalojado, con el proveedor de IA que elijas (incluido un modelo local) y honesto sobre lo que puede y no puede hacer cada plataforma.
 
 ## Usuarios objetivo
 
@@ -12,7 +12,7 @@ Un asistente personal que **trabaja aunque no lo mires**: revisa tus cuentas, de
 
 ## Principios (no negociables)
 
-1. **Aprobación antes de actuar.** Leer, resumir, clasificar, redactar, informar y crear recordatorios internos es autónomo. Publicar, enviar, comentar o modificar fuera de Marla requiere una aprobación específica, de un solo uso y con caducidad.
+1. **Aprobación antes de actuar.** Leer, resumir, clasificar, redactar, informar y crear recordatorios internos es autónomo. Publicar, enviar, comentar o modificar fuera de Juanita requiere una aprobación específica, de un solo uso y con caducidad.
 2. **Honestidad técnica.** No se finge una integración que la plataforma no permite (Grupos de Facebook), no se simulan acciones exitosas y no se declara "conectado" lo que no lo está. Cada respuesta del agente separa lo verificado, lo que diste tú, las suposiciones y las sugerencias.
 3. **Solo APIs oficiales.** Nada de scraping no autorizado, endpoints ocultos, robo de sesión ni evasión de CAPTCHA.
 4. **Tus datos, tus claves.** Credenciales cifradas en el servidor, nada de secretos en el frontend, en el APK ni en git. Sin consentimiento no se envía contenido privado a un proveedor de IA externo.

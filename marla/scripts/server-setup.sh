@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Marla: instala o actualiza Marla en un servidor propio con Ubuntu (pensado para 1 CPU y 2 GB).
+# Juanita: instala o actualiza Juanita en un servidor propio con Ubuntu (pensado para 1 CPU y 2 GB).
 #
 #   curl -fsSL https://raw.githubusercontent.com/Ancylostoma/FX-Studio-1.0/claude/youthful-sagan-8qrkgi/marla/scripts/server-setup.sh -o marla.sh
 #   sudo bash marla.sh
@@ -8,7 +8,7 @@
 # claves nuevas en /opt/marla/.env, HTTPS y copias cifradas diarias. Repetirlo actualiza el programa
 # y conserva las claves y los datos.
 #
-# Sin preguntas: MARLA_DOMAIN=marla.ejemplo.com MARLA_YES=1 sudo -E bash marla.sh
+# Sin preguntas: MARLA_DOMAIN=juanita.ejemplo.com MARLA_YES=1 sudo -E bash marla.sh
 set -euo pipefail
 
 DIR=/opt/marla
@@ -54,7 +54,7 @@ APT::Periodic::Unattended-Upgrade "1";
 CONF
 ok 'Actualizaciones de seguridad automáticas'
 
-# Construir Marla necesita más de 2 GB durante unos minutos.
+# Construir Juanita necesita más de 2 GB durante unos minutos.
 if [ "$(awk '/MemTotal/ {print int($2 / 1024)}' /proc/meminfo)" -lt 3900 ] && [ "$(swapon --noheadings | wc -l)" = 0 ]; then
   fallocate -l 2G /swapfile
   chmod 600 /swapfile
@@ -103,14 +103,14 @@ if [ -z "$SOURCE" ]; then
   curl -fsSL "https://codeload.github.com/Ancylostoma/FX-Studio-1.0/tar.gz/refs/heads/$BRANCH" | tar -xz -C "$TMP"
   SOURCE=$(find "$TMP" -maxdepth 2 -type d -name marla | head -n 1)
 fi
-[ -f "$SOURCE/docker-compose.cloud.yml" ] || die 'la descarga no contiene Marla.'
+[ -f "$SOURCE/docker-compose.cloud.yml" ] || die 'la descarga no contiene Juanita.'
 [ ! -e "$SOURCE/.env" ] || die 'la descarga trae un .env inesperado.'
 rm -rf apps/server/src apps/web/src packages/shared/src # para no mezclar versiones
 tar -C "$SOURCE" --exclude=node_modules --exclude=dist -cf - . | tar -xf -
 ok "Código en $DIR"
 
 if [ ! -f .env ]; then
-  DOMAIN=${MARLA_DOMAIN:-$(ask '¿Tienes un dominio que ya apunte a este servidor? Escríbelo (por ejemplo marla.midominio.com), o pulsa Enter si no tienes:')}
+  DOMAIN=${MARLA_DOMAIN:-$(ask '¿Tienes un dominio que ya apunte a este servidor? Escríbelo (por ejemplo juanita.midominio.com), o pulsa Enter si no tienes:')}
   DOMAIN=$(sed -E 's#^https?://##; s#/.*$##' <<<"$DOMAIN" | tr -d '[:space:]')
   if [ -z "$DOMAIN" ]; then
     IP=$(curl -fsS4 --max-time 10 https://api.ipify.org || ip -4 route get 1.1.1.1 | awk '{print $7; exit}')
@@ -150,8 +150,8 @@ docker compose up -d --build --remove-orphans
 docker image prune -f >/dev/null # versiones anteriores, que llenarían el disco
 
 say 'Comprobando'
-curl -fsS http://127.0.0.1:8787/api/health >/dev/null || die "Marla no responde. Mira qué pasa con: cd $DIR && docker compose logs --tail 50 api"
-ok 'Marla responde'
+curl -fsS http://127.0.0.1:8787/api/health >/dev/null || die "Juanita no responde. Mira qué pasa con: cd $DIR && docker compose logs --tail 50 api"
+ok 'Juanita responde'
 SECURE=
 for _ in $(seq 1 "${MARLA_HTTPS_TRIES:-24}"); do
   if curl -fsS --max-time 5 "https://$DOMAIN/api/health" >/dev/null 2>&1; then SECURE=1; break; fi
@@ -161,7 +161,7 @@ if [ -n "$SECURE" ]; then ok "https://$DOMAIN funciona"; else
   warn "https://$DOMAIN todavía no responde. Si es tu dominio, comprueba que apunta a este servidor. El motivo sale con: cd $DIR && docker compose logs --tail 30 caddy"
 fi
 
-printf '\n\033[1;32mMarla está instalada: https://%s\033[0m\n' "$DOMAIN"
+printf '\n\033[1;32mJuanita está instalada: https://%s\033[0m\n' "$DOMAIN"
 if [ "$(curl -fsS http://127.0.0.1:8787/api/auth/status | grep -c '"hasUsers":false')" = 1 ]; then
   printf '\nCódigo para crear tu cuenta: %s\n' "$(value SETUP_CODE)"
 fi

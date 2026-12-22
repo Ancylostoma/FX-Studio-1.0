@@ -1,4 +1,4 @@
-# Roadmap de Marla
+# Roadmap de Juanita
 
 ## Fase 1 — Base ✅
 Monorepo con npm workspaces, PostgreSQL + Prisma, autenticación (cookie, CSRF, bearer), configuración validada, auditoría, Docker multi-etapa y Compose.

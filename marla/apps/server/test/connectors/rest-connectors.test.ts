@@ -103,7 +103,7 @@ describe('Canvas LMS (REST API against a mock Canvas server)', () => {
     expect(sp1.created).toBe(1);
     expect(sp2.created).toBe(0);
     const task = await prisma.task.findFirstOrThrow({ where: { userId: user.id, source: 'canvas' } });
-    expect(task.description).toContain('Marla no entrega trabajos por ti');
+    expect(task.description).toContain('Juanita no entrega trabajos por ti');
     expect(canvas.requests.every((r) => r.method === 'GET')).toBe(true);
   });
 

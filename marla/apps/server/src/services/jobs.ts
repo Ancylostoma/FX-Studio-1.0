@@ -90,7 +90,7 @@ async function runKind(
       if (!c) throw new Error('El conector ya no existe');
       if (!permissionsOf(c).read) throw new Error('El conector no tiene permiso de lectura');
       if (c.status === 'not_configured' || c.status === 'disconnected') {
-        await notify({ userId, kind: 'alert', title: `${c.label} está desconectado`, body: 'Vuelve a conectarlo para que Marla pueda revisarlo.', link: '/connectors', important: true, dedupeKey: `disconnected:${c.id}:${new Date().toISOString().slice(0, 10)}` });
+        await notify({ userId, kind: 'alert', title: `${c.label} está desconectado`, body: 'Vuelve a conectarlo para que Juanita pueda revisarlo.', link: '/connectors', important: true, dedupeKey: `disconnected:${c.id}:${new Date().toISOString().slice(0, 10)}` });
         throw new Error(`${c.label} no está conectado`);
       }
       try {

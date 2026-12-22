@@ -1,4 +1,4 @@
-name: Marla CI
+name: Juanita CI
 
 on:
   push:
@@ -102,8 +102,8 @@ jobs:
         run: npm run cap:sync
       - name: Assemble debug APK
         working-directory: marla/apps/web/android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleDebug --no-daemon && cp app/build/outputs/apk/debug/app-debug.apk Juanita.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: marla-debug-apk
-          path: marla/apps/web/android/app/build/outputs/apk/debug/app-debug.apk
+          name: Juanita
+          path: marla/apps/web/android/Juanita.apk

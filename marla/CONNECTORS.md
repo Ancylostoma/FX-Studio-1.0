@@ -1,4 +1,4 @@
-# Conectores de Marla
+# Conectores de Juanita
 
 ## Estados
 
@@ -28,13 +28,13 @@
 
 ## Canvas LMS
 
-**Qué hace:** lista cursos activos, tareas con fecha de entrega, anuncios recientes, módulos y páginas, y eventos de calendario. Con eso Marla genera planes de estudio, avisos de entregas próximas y resúmenes por curso. Puedes elegir qué cursos se vigilan, y las programaciones (por ejemplo, vigilar fechas límite cada 6 h) se asocian a tu cuenta de Canvas. Programar por curso individual aún no está implementado.
+**Qué hace:** lista cursos activos, tareas con fecha de entrega, anuncios recientes, módulos y páginas, y eventos de calendario. Con eso Juanita genera planes de estudio, avisos de entregas próximas y resúmenes por curso. Puedes elegir qué cursos se vigilan, y las programaciones (por ejemplo, vigilar fechas límite cada 6 h) se asocian a tu cuenta de Canvas. Programar por curso individual aún no está implementado.
 
 **Lo que nunca hará:** entregar tareas, responder exámenes o cuestionarios, ni cualquier acción calificable en tu nombre.
 
 **Autorizar con token personal (lo más simple):**
 1. En Canvas: *Cuenta → Configuración → Nuevo token de acceso*. Algunas instituciones lo desactivan.
-2. En Marla: *Aplicaciones conectadas → Canvas LMS*, pon la URL (`https://tuinstitucion.instructure.com`) y el token.
+2. En Juanita: *Aplicaciones conectadas → Canvas LMS*, pon la URL (`https://tuinstitucion.instructure.com`) y el token.
 
 **Autorizar con OAuth2:** el administrador de Canvas de tu institución crea una *Developer Key* con la URI de redirección `${PUBLIC_API_URL}/api/oauth/callback`. Después, en el servidor: `CANVAS_OAUTH_CLIENT_ID`, `CANVAS_OAUTH_CLIENT_SECRET` y `CANVAS_OAUTH_BASE_URL`.
 
@@ -47,36 +47,36 @@ Documentación oficial: https://developerdocs.instructure.com/services/canvas
 **Qué hace:** usa el [servidor MCP oficial de Canva](https://www.canva.dev/docs/mcp/) (`https://mcp.canva.com/mcp`). Puede buscar y leer tus diseños, y proponer crear o exportar uno. Cada creación o exportación espera tu aprobación.
 
 **Conectar:**
-1. En el ordenador donde está instalada Marla, abre `http://localhost:8787` (Canva devuelve la respuesta a esa dirección, así que desde el móvil no funciona este paso; una vez conectado, sí se usa desde el móvil).
-2. *Aplicaciones conectadas → Canva → Conectar*. Inicias sesión en la web de Canva y aceptas. Marla nunca ve tu contraseña.
+1. En el ordenador donde está instalada Juanita, abre `http://localhost:8787` (Canva devuelve la respuesta a esa dirección, así que desde el móvil no funciona este paso; una vez conectado, sí se usa desde el móvil).
+2. *Aplicaciones conectadas → Canva → Conectar*. Inicias sesión en la web de Canva y aceptas. Juanita nunca ve tu contraseña.
 3. En la tarjeta de Canva, *Activar lo recomendado* y después el permiso *Enviar datos a la IA*.
 
 **Permisos recomendados:** lectura para buscar, leer y consultar; aprobación para `create-design` y `export-design`; todo lo demás (comentar, mover, editar, borrar…) queda bloqueado hasta que lo cambies en *Herramientas MCP*. Las herramientas nuevas que Canva publique empiezan bloqueadas.
 
 **Estado de las pruebas:** con una cuenta real se han comprobado el inicio de sesión, la búsqueda y la creación de un diseño. La exportación solo se ha probado contra un servidor simulado.
 
-**Calidad de los diseños:** Canva solo ve el encargo (`brief`). Con una frase devuelve un fondo liso y una imagen, y rellena los huecos con datos inventados (fecha, hora, lugar). Por eso Marla pide al modelo un encargo de diseñador, se lo devuelve una vez si es demasiado corto y añade siempre la orden de no inventar datos y dejar huecos como `[FECHA]`.
+**Calidad de los diseños:** Canva solo ve el encargo (`brief`). Con una frase devuelve un fondo liso y una imagen, y rellena los huecos con datos inventados (fecha, hora, lugar). Por eso Juanita pide al modelo un encargo de diseñador, se lo devuelve una vez si es demasiado corto y añade siempre la orden de no inventar datos y dejar huecos como `[FECHA]`.
 
-**Modelos pequeños (Ollama):** a veces mandan datos con un formato que Canva rechaza. Marla los revisa contra el esquema de cada herramienta antes de pedir la aprobación: convierte lo evidente, pasa al texto del encargo lo que no encaja y, si falta algo imprescindible, no propone nada.
+**Modelos pequeños (Ollama):** a veces mandan datos con un formato que Canva rechaza. Juanita los revisa contra el esquema de cada herramienta antes de pedir la aprobación: convierte lo evidente, pasa al texto del encargo lo que no encaja y, si falta algo imprescindible, no propone nada.
 
 `CANVA_MCP_URL` cambia la dirección del servidor, solo por si Canva la mueve.
 
 ## Facebook: Páginas y Grupos
 
-**La verdad incómoda:** Meta retiró la Groups API en abril de 2024 (permisos `publish_to_groups` y `groups_access_member_info`). **No existe forma oficial de que una app lea o publique en Grupos.** Marla no lo intenta: nada de scraping, endpoints ocultos, robo de sesión, extracción de credenciales ni automatización del navegador.
+**La verdad incómoda:** Meta retiró la Groups API en abril de 2024 (permisos `publish_to_groups` y `groups_access_member_info`). **No existe forma oficial de que una app lea o publique en Grupos.** Juanita no lo intenta: nada de scraping, endpoints ocultos, robo de sesión, extracción de credenciales ni automatización del navegador.
 
 Modos por grupo, con indicador de capacidad visible:
 - **A — Oficial (solo Páginas):** Graph API con `pages_show_list`, `pages_read_engagement` y `pages_manage_posts`. Requiere una app de Meta con App Review aprobado (`META_APP_ID`, `META_APP_SECRET`, URI de redirección `${PUBLIC_API_URL}/api/oauth/callback`). Publicar en la Página pasa siempre por una aprobación.
-- **B — Asistido:** pegas publicaciones y comentarios del grupo. Marla detecta preguntas sin responder, urgentes y repetidas, clasifica, resume y redacta respuestas. Las previsualizas, apruebas o rechazas, y **tú** las publicas a mano (copiar y abrir el grupo).
+- **B — Asistido:** pegas publicaciones y comentarios del grupo. Juanita detecta preguntas sin responder, urgentes y repetidas, clasifica, resume y redacta respuestas. Las previsualizas, apruebas o rechazas, y **tú** las publicas a mano (copiar y abrir el grupo).
 - **C — Importación autorizada:** subes un archivo (JSON/CSV/texto) que exportaste o te autorizaron a usar.
 
-**Entrar en grupos.** Tampoco hay forma oficial de que un programa se una a un grupo, y hacerlo manejando la sesión de la persona es lo que lleva a Facebook a bloquear cuentas. Marla abre la búsqueda de Facebook, guarda en qué punto está cada grupo (*Quiero unirme*, *Solicitud enviada*, *Soy miembro*) y prepara las respuestas a las preguntas de entrada solo con lo que la persona contó de sí misma; lo que falta queda como `[completar]`. El botón «Unirte al grupo» lo pulsa la persona. Los anuncios solo proponen grupos donde ya es miembro.
+**Entrar en grupos.** Tampoco hay forma oficial de que un programa se una a un grupo, y hacerlo manejando la sesión de la persona es lo que lleva a Facebook a bloquear cuentas. Juanita abre la búsqueda de Facebook, guarda en qué punto está cada grupo (*Quiero unirme*, *Solicitud enviada*, *Soy miembro*) y prepara las respuestas a las preguntas de entrada solo con lo que la persona contó de sí misma; lo que falta queda como `[completar]`. El botón «Unirte al grupo» lo pulsa la persona. Los anuncios solo proponen grupos donde ya es miembro.
 
 Un grupo **nunca** aparece como "conectado" o "monitorizado". La interfaz muestra "Asistido: sin acceso automático".
 
 ## Anuncios: Revolico y grupos de Facebook
 
-**No es un conector.** Marla no entra en ninguno de los dos sitios, ni para leer ni para publicar:
+**No es un conector.** Juanita no entra en ninguno de los dos sitios, ni para leer ni para publicar:
 - **Revolico:** sus [condiciones de uso](https://help.revolico.com/es/articles/7263759-condiciones-de-uso) prohíben usar herramientas para publicar o renovar anuncios de forma masiva o automática sin su consentimiento escrito, y no aceptan anuncios duplicados, muy parecidos o en la categoría equivocada. (Consultadas a través de un buscador en diciembre de 2026: la web no era accesible desde el entorno de desarrollo.)
 - **Facebook:** ver el apartado anterior.
 
@@ -85,19 +85,19 @@ Qué hace la sección **Anuncios** (y `create_ad` / `list_ads` en el chat):
 - Avisa si el anuncio se parece mucho a otro que ya se publicó en Revolico.
 - Propone respuestas a un mensaje pegado y revisa un anuncio ajeno pegado. No conoce los precios del mercado ni a quien vende.
 - Pide un cartel a Canva desde el chat, con la aprobación de siempre.
-- "Ya lo publiqué" lo marca la persona. Marla nunca lo da por hecho.
+- "Ya lo publiqué" lo marca la persona. Juanita nunca lo da por hecho.
 
 ### Extensión de Chrome (carpeta `extension/`)
 
-Hace los clics que sí se pueden hacer: abre Revolico y, cuando la persona lo pide, escribe título, descripción, precio, moneda y teléfono en el formulario que tiene delante. **Nunca pulsa Publicar, ni renueva, ni navega por el sitio.** Con el texto seleccionado en cualquier página, el menú del botón derecho lo lleva a Marla para revisarlo o responderlo.
+Hace los clics que sí se pueden hacer: abre Revolico y, cuando la persona lo pide, escribe título, descripción, precio, moneda y teléfono en el formulario que tiene delante. **Nunca pulsa Publicar, ni renueva, ni navega por el sitio.** Con el texto seleccionado en cualquier página, el menú del botón derecho lo lleva a Juanita para revisarlo o responderlo.
 
-- **Instalación:** `chrome://extensions` → "Modo de desarrollador" → "Cargar descomprimida" → carpeta `extension`. Solo en el ordenador y con Marla en `http://localhost:8787`.
-- **Permisos:** guardar el anuncio pendiente (dos horas como máximo) y el menú contextual. Solo actúa en Marla y en Revolico. En Facebook no actúa: allí es un único texto y basta con copiar y pegar.
+- **Instalación:** `chrome://extensions` → "Modo de desarrollador" → "Cargar descomprimida" → carpeta `extension`. Solo en el ordenador y con Juanita en `http://localhost:8787`.
+- **Permisos:** guardar el anuncio pendiente (dos horas como máximo) y el menú contextual. Solo actúa en Juanita y en Revolico. En Facebook no actúa: allí es un único texto y basta con copiar y pegar.
 - **Sin comprobar:** el formulario real de Revolico. El sitio pide una verificación contra robots que no se intentó saltar, así que la extensión busca los campos por su etiqueta y está probada contra un formulario de imitación (`e2e/extension.cjs`). Lo que no encuentra lo dice, y quedan los botones de copiar.
 
 ### Modelos locales
 
-Probado con `qwen3.5` real en Ollama 0.40, sin tarjeta gráfica (4 núcleos): unos 40 segundos por anuncio. Para estos textos Marla pide al modelo que no razone antes de escribir: con el razonamiento activado, el mismo anuncio superaba los cinco minutos sin llegar a escribir nada.
+Probado con `qwen3.5` real en Ollama 0.40, sin tarjeta gráfica (4 núcleos): unos 40 segundos por anuncio. Para estos textos Juanita pide al modelo que no razone antes de escribir: con el razonamiento activado, el mismo anuncio superaba los cinco minutos sin llegar a escribir nada.
 
 ## Gmail y Google Calendar
 
@@ -105,7 +105,7 @@ Solo lectura: `gmail.readonly` y `calendar.readonly`. Requiere un cliente OAuth 
 
 ## GitHub
 
-Token *fine-grained* con permisos de lectura de notificaciones, issues y pull requests (y escritura de issues solo si quieres que Marla proponga comentarios, que siempre pasan por aprobación). Admite GitHub Enterprise mediante una URL base.
+Token *fine-grained* con permisos de lectura de notificaciones, issues y pull requests (y escritura de issues solo si quieres que Juanita proponga comentarios, que siempre pasan por aprobación). Admite GitHub Enterprise mediante una URL base.
 
 ## Servidores MCP
 

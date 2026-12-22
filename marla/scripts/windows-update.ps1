@@ -1,5 +1,5 @@
 <#
-  Marla: actualiza la instalacion de Windows conservando tu cuenta y tus datos.
+  Juanita: actualiza la instalacion de Windows conservando tu cuenta y tus datos.
 
   Uso (en cualquier ventana de PowerShell, con Docker Desktop abierto):
     irm https://raw.githubusercontent.com/Ancylostoma/FX-Studio-1.0/claude/youthful-sagan-8qrkgi/marla/scripts/windows-update.ps1 | iex
@@ -19,7 +19,7 @@ function Update-Marla {
   $ProgressPreference = 'SilentlyContinue'
   $work = Join-Path ([System.IO.Path]::GetTempPath()) ('marla-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
   try {
-    Write-Host '== Marla: actualizando ==' -ForegroundColor Cyan
+    Write-Host '== Juanita: actualizando ==' -ForegroundColor Cyan
 
     # 1. Docker en marcha
     if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { throw 'No encuentro Docker. Abre Docker Desktop y repite.' }
@@ -30,7 +30,7 @@ function Update-Marla {
     # Acentos graves en la plantilla (y no comillas): Windows PowerShell 5.1 pierde las comillas dobles.
     $dirs = @(docker ps -a --filter 'label=com.docker.compose.project=marla' --format '{{.Label `com.docker.compose.project.working_dir`}}' | Where-Object { $_ } | Sort-Object -Unique)
     $root = $dirs | Where-Object { Test-Path -LiteralPath (Join-Path $_ '.env') } | Select-Object -First 1
-    if (-not $root) { throw 'No encuentro la carpeta donde instalaste Marla (la que tiene el archivo .env). No he cambiado nada. Enviame este mensaje.' }
+    if (-not $root) { throw 'No encuentro la carpeta donde instalaste Juanita (la que tiene el archivo .env). No he cambiado nada. Enviame este mensaje.' }
     Write-Host "[ok] Instalacion encontrada: $root"
     $envFile = Join-Path $root '.env'
     $envHash = (Get-FileHash -LiteralPath $envFile).Hash
@@ -44,7 +44,7 @@ function Update-Marla {
     catch { throw "No se pudo descargar: $($_.Exception.Message). No he cambiado nada." }
     Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $work 'x') -ErrorAction Stop
     $new = Get-ChildItem -LiteralPath (Join-Path $work 'x') -Directory | ForEach-Object { Join-Path $_.FullName 'marla' } | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'docker-compose.yml') } | Select-Object -First 1
-    if (-not $new) { throw 'La descarga no contiene Marla. No he cambiado nada.' }
+    if (-not $new) { throw 'La descarga no contiene Juanita. No he cambiado nada.' }
     if (Test-Path -LiteralPath (Join-Path $new '.env')) { throw 'La descarga trae un .env inesperado. No he cambiado nada.' }
 
     # 4. Sustituir el programa. Las carpetas de codigo se vacian antes, para no mezclar versiones.
@@ -65,19 +65,19 @@ function Update-Marla {
     }
 
     # 6. Esperar a que responda
-    Write-Host 'Esperando a que Marla responda...'
+    Write-Host 'Esperando a que Juanita responda...'
     for ($i = 0; $i -lt $Attempts; $i++) {
       try {
         if ((Invoke-RestMethod -Uri $HealthUrl -TimeoutSec 5 -UseBasicParsing).ok) {
           Write-Host ''
-          Write-Host 'Marla esta actualizada y funcionando en http://localhost:8787' -ForegroundColor Green
+          Write-Host 'Juanita esta actualizada y funcionando en http://localhost:8787' -ForegroundColor Green
           Write-Host "Carpeta de la extension de Chrome: $(Join-Path $root 'extension')"
           return
         }
       } catch { }
       Start-Sleep -Seconds 5
     }
-    throw 'Marla se ha construido pero no responde. Copia lo que sale arriba y enviamelo.'
+    throw 'Juanita se ha construido pero no responde. Copia lo que sale arriba y enviamelo.'
   } catch {
     Write-Host ''
     Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red

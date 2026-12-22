@@ -22,7 +22,7 @@ services:
     logging: *logs
 
   postgres:
-    # Sized for a small server. Marla uses about 20 connections.
+    # Sized for a small server. Juanita uses about 20 connections.
     command: ["postgres", "-c", "shared_buffers=128MB", "-c", "effective_cache_size=512MB", "-c", "max_connections=60"]
     mem_limit: 512m
     logging: *logs

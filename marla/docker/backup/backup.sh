@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Encrypted backups of Marla's database.
+# Encrypted backups of Juanita's database.
 #
 #   marla-backup loop             every day (this is what the container runs)
 #   marla-backup now              right now
@@ -10,7 +10,7 @@
 # Copies are encrypted with BACKUP_PASSPHRASE before they are stored or sent anywhere. With
 # BACKUP_S3_* set they also go to storage outside the server (any S3-compatible service): one per
 # weekday and one per month, which replace themselves. The result is written to the SystemStatus
-# table, where Marla reads it to warn when backups fail or stop.
+# table, where Juanita reads it to warn when backups fail or stop.
 set -euo pipefail
 umask 077
 
@@ -54,7 +54,7 @@ newest() { find "$DIR" -name 'marla-*.dump.enc' | sort | tail -n 1; }
 backup() {
   local file
   file="$DIR/marla-$(date -u +%F).dump.enc"
-  # The job queue is left out: Marla builds it again, and old jobs must not run twice after a restore.
+  # The job queue is left out: Juanita builds it again, and old jobs must not run twice after a restore.
   pg_dump "$DATABASE_URL" --format=custom --exclude-schema=pgboss | encrypt >"$file.tmp"
   mv "$file.tmp" "$file"
   echo "Copia hecha: $(basename "$file") ($(stat -c %s "$file") bytes)"
@@ -113,7 +113,7 @@ restore() {
   old="${DB}_antes_$(date -u +%Y%m%d%H%M%S)"
   if ! sql "$SERVER/postgres" -c "ALTER DATABASE \"$DB\" RENAME TO \"$old\""; then
     sql "$SERVER/postgres" -c "DROP DATABASE \"${DB}_restaurada\""
-    echo "No he cambiado nada: Marla está en marcha. Párala antes con: docker compose stop api worker"
+    echo "No he cambiado nada: Juanita está en marcha. Párala antes con: docker compose stop api worker"
     exit 1
   fi
   sql "$SERVER/postgres" -c "ALTER DATABASE \"${DB}_restaurada\" RENAME TO \"$DB\""

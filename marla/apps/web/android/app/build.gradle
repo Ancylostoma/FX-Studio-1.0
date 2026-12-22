@@ -8,10 +8,10 @@ def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 android {
-    namespace = "com.marla.assistant"
+    namespace = "com.juanita.assistant"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.marla.assistant"
+        applicationId "com.juanita.assistant"
         minSdkVersion rootProject.ext.minSdkVersion
         // See variables.gradle: kept at 36 for Android 17's local network permission.
         targetSdk = rootProject.ext.targetSdkVersion

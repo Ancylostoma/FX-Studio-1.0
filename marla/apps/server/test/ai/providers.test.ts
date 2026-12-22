@@ -66,7 +66,7 @@ describe('Anthropic adapter (official SDK against a local mock of the Messages A
     );
     close = srv.close;
     const p = new AnthropicProvider('test-key-not-real', 'claude-opus-5-5', {}, srv.url);
-    const r = await p.chat({ system: 'Eres Marla', context: 'Hoy es martes', messages: history, tools, effort: 'medium' });
+    const r = await p.chat({ system: 'Eres Juanita', context: 'Hoy es martes', messages: history, tools, effort: 'medium' });
     const req = srv.requests[0]!;
     expect(req.method).toBe('POST');
     expect(req.url).toMatch(/^\/v1\/messages/);
@@ -74,7 +74,7 @@ describe('Anthropic adapter (official SDK against a local mock of the Messages A
     const body = req.json();
     const cache_control = { type: 'ephemeral' };
     expect(body).toMatchObject({ model: 'claude-opus-5-5', output_config: { effort: 'medium' } });
-    expect(body.system).toEqual([{ type: 'text', text: 'Eres Marla', cache_control }, { type: 'text', text: 'Hoy es martes' }]);
+    expect(body.system).toEqual([{ type: 'text', text: 'Eres Juanita', cache_control }, { type: 'text', text: 'Hoy es martes' }]);
     // The next request of a tool loop repeats everything up to here.
     expect(body.messages.at(-1).content.map((c: { cache_control?: unknown }) => c.cache_control)).toEqual([undefined, cache_control]);
     expect(body.thinking).toBeUndefined();
@@ -207,7 +207,7 @@ describe('Ollama adapter', () => {
     expect(srv.requests[0]!.json().stream).toBe(false);
     expect(r.toolCalls[0]).toMatchObject({ name: 'list_tasks', input: { limit: 1 } });
     expect(r.usage).toEqual({ inputTokens: 7, outputTokens: 3 });
-    // An explicit context window, so Ollama does not silently cut Marla's instructions.
+    // An explicit context window, so Ollama does not silently cut Juanita's instructions.
     expect(srv.requests[0]!.json().options.num_ctx).toBe(OLLAMA_DEFAULT_NUM_CTX);
   });
 

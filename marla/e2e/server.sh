@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs Marla on this machine with the real installer, as a person would on a new server, and
+# Installs Juanita on this machine with the real installer, as a person would on a new server, and
 # checks HTTPS, the owner account, the worker, and a backup that survives losing the data.
 # Only for throwaway Ubuntu machines (CI): it changes the firewall and installs Docker.
 set -euo pipefail

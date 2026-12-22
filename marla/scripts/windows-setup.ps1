@@ -1,5 +1,5 @@
 ﻿<#
-  Marla: instalación del servidor en Windows con Docker Desktop.
+  Juanita: instalación del servidor en Windows con Docker Desktop.
 
   Uso (PowerShell abierto dentro de la carpeta "marla"):
     powershell -ExecutionPolicy Bypass -File scripts\windows-setup.ps1
@@ -17,7 +17,7 @@ function Stop-WithError([string]$message) {
   exit 1
 }
 
-Write-Host '== Marla: preparando el servidor ==' -ForegroundColor Cyan
+Write-Host '== Juanita: preparando el servidor ==' -ForegroundColor Cyan
 
 # 1. Docker instalado y en marcha
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
@@ -51,7 +51,7 @@ if (Test-Path $envFile) {
 }
 
 # 3. Construir e iniciar
-Write-Host 'Construyendo e iniciando Marla. La primera vez tarda entre 5 y 15 minutos...'
+Write-Host 'Construyendo e iniciando Juanita. La primera vez tarda entre 5 y 15 minutos...'
 docker compose up -d --build
 if ($LASTEXITCODE -ne 0) {
   Stop-WithError 'docker compose ha fallado. Copia el texto de error de arriba y envíamelo.'
@@ -72,7 +72,7 @@ if (-not $healthy) {
 }
 
 Write-Host ''
-Write-Host 'Marla está funcionando en http://localhost:8787' -ForegroundColor Green
+Write-Host 'Juanita está funcionando en http://localhost:8787' -ForegroundColor Green
 Write-Host 'Siguiente paso: abre esa dirección en Edge o Chrome y crea tu cuenta.'
 Write-Host 'IMPORTANTE: guarda una copia del archivo .env en un lugar seguro (USB, gestor de contraseñas).'
 Write-Host '            Contiene la clave que cifra tus credenciales; si la pierdes, tendrás que volver a introducirlas.'

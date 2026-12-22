@@ -1,4 +1,4 @@
-/** Marla's Chrome extension: it fills in the Revolico form with an ad. See /extension. */
+/** Juanita's Chrome extension: it fills in the Revolico form with an ad. See /extension. */
 
 export const hasExtension = () => Boolean(document.documentElement.dataset.marlaExtension);
 

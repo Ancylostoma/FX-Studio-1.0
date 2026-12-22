@@ -66,7 +66,7 @@ export async function contentRoutes(app: FastifyInstance) {
       formal: 'Dale un tono más formal y profesional.',
       custom: b.custom ?? 'Mejóralo.',
     } as const;
-    const text = await aiComplete(req.user!.id, 'Eres la redactora de Marla. Devuelve SOLO el texto reescrito, sin comentarios.', `${map[b.instruction]}\n\nTexto:\n"""${d.content}"""`, { purpose: 'mejorar borrador' });
+    const text = await aiComplete(req.user!.id, 'Eres la redactora de Juanita. Devuelve SOLO el texto reescrito, sin comentarios.', `${map[b.instruction]}\n\nTexto:\n"""${d.content}"""`, { purpose: 'mejorar borrador' });
     return { suggestion: text.replace(/^"""|"""$/g, '').trim() };
   });
 
@@ -151,7 +151,7 @@ export async function contentRoutes(app: FastifyInstance) {
     if (!d) throw notFound('Documento');
     const summary = await aiComplete(
       req.user!.id,
-      'Eres Marla. Resume el documento en español: idea principal, puntos clave (viñetas), fechas o tareas que contiene. No inventes información.',
+      'Eres Juanita. Resume el documento en español: idea principal, puntos clave (viñetas), fechas o tareas que contiene. No inventes información.',
       `Documento "${d.name}":\n${d.text.slice(0, 150_000)}`,
       { purpose: `resumen de ${d.name}`, maxTokens: 3000 },
     );

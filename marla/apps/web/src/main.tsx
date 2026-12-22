@@ -27,7 +27,7 @@ async function start() {
     const { registerSW } = await import('virtual:pwa-register');
     const updateSW = registerSW({
       onNeedRefresh() {
-        const msg = document.documentElement.lang === 'en' ? 'A new version of Marla is available. Reload now?' : 'Hay una nueva versión de Marla. ¿Recargar ahora?';
+        const msg = document.documentElement.lang === 'en' ? 'A new version of Juanita is available. Reload now?' : 'Hay una nueva versión de Juanita. ¿Recargar ahora?';
         if (window.confirm(msg)) void updateSW(true);
       },
     });

@@ -1,4 +1,4 @@
-// Marla AI Assistant — database schema (PostgreSQL, Prisma 7)
+// Juanita AI Assistant — database schema (PostgreSQL, Prisma 7)
 
 generator client {
   provider     = "prisma-client"
@@ -469,7 +469,7 @@ model FacebookGroup {
   url         String
   /// official | assisted | import | unsupported
   mode        String   @default("assisted")
-  /// to_join | requested | member. Told by the person: Marla cannot see it.
+  /// to_join | requested | member. Told by the person: Juanita cannot see it.
   membership  String   @default("member")
   notes       String?
   monitor     Boolean  @default(true)
@@ -529,7 +529,7 @@ model Draft {
   @@index([userId, status])
 }
 
-/// A classified ad. Marla writes it; the person publishes it by hand and confirms here.
+/// A classified ad. Juanita writes it; the person publishes it by hand and confirms here.
 model Ad {
   id           String    @id @default(cuid())
   userId       String

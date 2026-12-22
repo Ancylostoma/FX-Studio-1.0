@@ -1,4 +1,4 @@
-# Seguridad de Marla
+# Seguridad de Juanita
 
 Este documento describe los controles que **existen en el código**, los riesgos que se aceptan y los hallazgos abiertos. Si algo no aparece aquí, no hay que suponer que esté protegido.
 
@@ -42,7 +42,7 @@ Este documento describe los controles que **existen en el código**, los riesgos
 - El agente solo ve herramientas internas acotadas y las herramientas MCP con permiso explícito (`read`/`draft`/`action`; las `action` pasan por aprobación). No hay ejecución de código ni acceso arbitrario.
 - Tope de gasto de IA aplicado antes de cada petición, con reserva atómica. Cambiarlo exige confirmación y queda en la auditoría. El cliente de Anthropic usa solo la clave que guardó la persona, nunca credenciales del entorno de la máquina.
 - STOP de emergencia: pausa programaciones, cancela ejecuciones en curso y bloquea nuevas acciones hasta que se reanude.
-- Marla nunca entrega tareas, exámenes ni evaluaciones de Canvas, y nunca automatiza Grupos de Facebook ni Revolico: los anuncios los publica la persona.
+- Juanita nunca entrega tareas, exámenes ni evaluaciones de Canvas, y nunca automatiza Grupos de Facebook ni Revolico: los anuncios los publica la persona.
 
 **Servidor en internet** (`scripts/server-setup.sh`)
 - Solo Caddy recibe tráfico de fuera. La API escucha en `127.0.0.1` y PostgreSQL no publica puerto. Cortafuegos con límite de intentos en SSH, actualizaciones de seguridad automáticas, contenedores sin escalada de privilegios y la aplicación sin usuario root.
@@ -54,10 +54,10 @@ Este documento describe los controles que **existen en el código**, los riesgos
 
 ## Riesgos aceptados y hallazgos abiertos
 
-1. **Keystores versionados en la raíz del repositorio (fuera de `marla/`)**: `debug.keystore`, `remesas-android/remesas.keystore` y `tutor-android/tutor.keystore` están en el historial de git. Marla no los usa, pero si alguno firma apps publicadas, **debe considerarse comprometido**: rota la clave (Play App Signing permite subir una nueva clave de subida) y elimínalos del historial. No los he tocado porque pertenecen a otros proyectos.
-2. **`npm audit`: 4 avisos "high"** en dependencias de producción, todos del CLI de Prisma: `effect` (ReDoS en `Schema.TemplateLiteral`, GHSA-7589-6fvf-x4pw) y `mysql2` (inyección SQL en un modo especial de MySQL, GHSA-f763-mv98-7rv9; Marla solo usa PostgreSQL y nunca lo carga). El CLI de Prisma solo se ejecuta al aplicar migraciones (`migrate deploy`) con la configuración local y no procesa datos de usuarios. La "solución" de `npm audit fix --force` degrada a Prisma 6 (incompatible). Se acepta hasta que Prisma publique una versión corregida.
+1. **Keystores versionados en la raíz del repositorio (fuera de `marla/`)**: `debug.keystore`, `remesas-android/remesas.keystore` y `tutor-android/tutor.keystore` están en el historial de git. Juanita no los usa, pero si alguno firma apps publicadas, **debe considerarse comprometido**: rota la clave (Play App Signing permite subir una nueva clave de subida) y elimínalos del historial. No los he tocado porque pertenecen a otros proyectos.
+2. **`npm audit`: 4 avisos "high"** en dependencias de producción, todos del CLI de Prisma: `effect` (ReDoS en `Schema.TemplateLiteral`, GHSA-7589-6fvf-x4pw) y `mysql2` (inyección SQL en un modo especial de MySQL, GHSA-f763-mv98-7rv9; Juanita solo usa PostgreSQL y nunca lo carga). El CLI de Prisma solo se ejecuta al aplicar migraciones (`migrate deploy`) con la configuración local y no procesa datos de usuarios. La "solución" de `npm audit fix --force` degrada a Prisma 6 (incompatible). Se acepta hasta que Prisma publique una versión corregida.
 3. **Peticiones a hosts internos (SSRF)**: un usuario autenticado puede dar URLs de proveedor de IA, MCP o REST que apunten a direcciones privadas. Es intencionado (Ollama local, MCP en tu LAN) y en producción se exige `https` para MCP, REST y Canvas. En un despliegue **multiusuario** habría que añadir una lista de destinos permitidos.
-4. **OAuth de MCP**: Marla confía en los metadatos que publica el servidor MCP para saber dónde iniciar sesión (solo `https`). El token queda ligado a la URL autorizada y no se envía a otra. Conecta solo servidores en los que confíes.
+4. **OAuth de MCP**: Juanita confía en los metadatos que publica el servidor MCP para saber dónde iniciar sesión (solo `https`). El token queda ligado a la URL autorizada y no se envía a otra. Conecta solo servidores en los que confíes.
 5. **Sin 2FA** todavía. Mitigación: registro cerrado, rate limit y contraseñas largas.
 6. El WebView de Android no recibe la cabecera CSP del servidor (la web va empaquetada en el APK). El riesgo es bajo porque el renderizado Markdown no admite HTML y solo enlaza `http(s)`.
 

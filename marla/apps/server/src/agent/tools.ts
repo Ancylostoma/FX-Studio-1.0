@@ -18,8 +18,8 @@ import { TASK_PRIORITIES, TASK_STATUSES } from '@marla/shared';
 /**
  * Tool policy:
  *  read      — reads authorized information
- *  internal  — changes data inside Marla only (tasks, memories, reminders)
- *  draft     — prepares content inside Marla, never leaves it
+ *  internal  — changes data inside Juanita only (tasks, memories, reminders)
+ *  draft     — prepares content inside Juanita, never leaves it
  *  action    — external effect: executing the tool only creates an approval request
  */
 export type ToolKind = 'read' | 'internal' | 'draft' | 'action';
@@ -39,7 +39,7 @@ export interface AgentTool {
 }
 
 const proposedText = (id: string) =>
-  `Acción propuesta y pendiente de aprobación (id ${id}). NO se ha ejecutado todavía. La persona la aprueba con el botón "Aprobar y ejecutar" que Marla le muestra: dile que lo pulse. No le preguntes si la apruebas tú ni la propongas otra vez.`;
+  `Acción propuesta y pendiente de aprobación (id ${id}). NO se ha ejecutado todavía. La persona la aprueba con el botón "Aprobar y ejecutar" que Juanita le muestra: dile que lo pulse. No le preguntes si la apruebas tú ni la propongas otra vez.`;
 
 const obj = (properties: Record<string, unknown>, required: string[] = []): JsonSchema => ({
   type: 'object',
@@ -120,7 +120,7 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
     kind: 'internal',
     def: {
       name: 'create_task',
-      description: 'Crea una tarea interna en Marla (no afecta servicios externos).',
+      description: 'Crea una tarea interna en Juanita (no afecta servicios externos).',
       inputSchema: obj(
         {
           title: { type: 'string' },
@@ -248,7 +248,7 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
 
   tools.push({
     kind: 'read',
-    def: { name: 'list_documents', description: 'Lista los documentos que la persona subió a Marla.', inputSchema: obj({}) },
+    def: { name: 'list_documents', description: 'Lista los documentos que la persona subió a Juanita.', inputSchema: obj({}) },
     async execute(ctx) {
       const docs = await prisma.document.findMany({ where: { userId: ctx.user.id }, orderBy: { createdAt: 'desc' }, take: 50 });
       return json(docs.map((d) => ({ id: d.id, name: d.name, size: d.size, summary: d.summary })));
@@ -276,7 +276,7 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
     kind: 'draft',
     def: {
       name: 'create_draft',
-      description: 'Guarda un borrador dentro de Marla para que la persona lo revise. No publica ni envía nada.',
+      description: 'Guarda un borrador dentro de Juanita para que la persona lo revise. No publica ni envía nada.',
       inputSchema: obj(
         {
           kind: { type: 'string', enum: ['facebook_reply', 'facebook_post', 'page_post', 'email', 'note', 'generic'] },
@@ -340,7 +340,7 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
     kind: 'read',
     def: {
       name: 'list_ads',
-      description: 'Lista los anuncios guardados en Marla, con sus datos y si la persona confirmó que los publicó.',
+      description: 'Lista los anuncios guardados en Juanita, con sus datos y si la persona confirmó que los publicó.',
       inputSchema: obj({}),
     },
     async execute(ctx) {

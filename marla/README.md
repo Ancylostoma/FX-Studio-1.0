@@ -1,4 +1,6 @@
-# Marla AI Assistant
+# Juanita AI Assistant
+
+> Antes se llamaba Marla. Por dentro (carpeta `marla/`, variables `MARLA_*`, contenedores y base de datos) conserva ese nombre: cambiarlo dejaría a las instalaciones existentes sin su cuenta y sus datos.
 
 Asistente personal de IA, autoalojado y extensible: conversa, planifica, gestiona tareas, vigila tus cuentas conectadas en segundo plano, redacta borradores y **pide tu aprobación antes de cualquier acción externa**. Funciona como web, como PWA instalable y como app Android (Capacitor). El servidor ejecuta las revisiones programadas aunque cierres el navegador o el teléfono.
 
@@ -110,7 +112,7 @@ Requisitos: Node 24+ (lo exige el CLI de Capacitor 9), JDK 21 y Android SDK (`AN
 cd marla/apps/web && npm run android:debug
 ```
 
-El APK queda en `apps/web/android/app/build/outputs/apk/debug/app-debug.apk`. Al abrirla, la app pide la URL **https** de tu servidor; el token de sesión se guarda en el almacén seguro de Android (Keystore). Para push, coloca tu `google-services.json` de Firebase en `apps/web/android/app/` (no se versiona), compila la web con `VITE_FCM_ENABLED=true` antes de `cap:sync` y configura `FCM_*` en el servidor. Sin esa variable la app no toca el plugin de push: sin Firebase, ese plugin cierra la app al registrarse.
+El APK queda en `apps/web/android/app/build/outputs/apk/debug/app-debug.apk` (en GitHub se descarga como `Juanita.apk`). Al abrirla, la app pide la URL **https** de tu servidor; el token de sesión se guarda en el almacén seguro de Android (Keystore). Para push, coloca tu `google-services.json` de Firebase en `apps/web/android/app/` (no se versiona), compila la web con `VITE_FCM_ENABLED=true` antes de `cap:sync` y configura `FCM_*` en el servidor. Sin esa variable la app no toca el plugin de push: sin Firebase, ese plugin cierra la app al registrarse.
 
 **Acceso desde el móvil.** La app solo se conecta por https. Dos formas de publicar un servidor que corre en tu PC:
 

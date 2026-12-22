@@ -17,7 +17,7 @@ type Block = Record<string, unknown> & { type: string };
  * Converts neutral messages to Anthropic Messages API params.
  *
  * Assistant turns produced by Anthropic are replayed with their original content blocks. Thinking
- * blocks are only valid while everything before them is unchanged, and Marla's instructions carry the
+ * blocks are only valid while everything before them is unchanged, and Juanita's instructions carry the
  * date and memories: so they go back unchanged within the current turn (its tool calls need them) and
  * are left out of earlier turns, which the API would otherwise reject.
  */

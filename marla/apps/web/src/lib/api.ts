@@ -88,7 +88,7 @@ export async function api<T = unknown>(path: string, opts: RequestOptions = {}):
     text = await res.text();
   } catch {
     if (timedOut) throw new ApiError(0, 'timeout', 'El servidor no responde. Comprueba la dirección y que tu conexión con él (Tailscale o túnel) esté activa.');
-    throw new ApiError(0, 'network', isNative && !baseUrl ? 'Configura la dirección de tu servidor Marla.' : 'No se pudo conectar con el servidor.');
+    throw new ApiError(0, 'network', isNative && !baseUrl ? 'Configura la dirección de tu servidor Juanita.' : 'No se pudo conectar con el servidor.');
   } finally {
     clearTimeout(timer);
     opts.signal?.removeEventListener('abort', forwardAbort);

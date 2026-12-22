@@ -137,7 +137,7 @@ export async function facebookRoutes(app: FastifyInstance) {
     return items.map((i) => ({ ...i, repeatOf: repeats.get(i.id) ?? null }));
   });
 
-  /** Mode B: the user pastes content they can see; Marla analyzes it. */
+  /** Mode B: the user pastes content they can see; Juanita analyzes it. */
   app.post<{ Params: { id: string } }>('/api/facebook/groups/:id/items', async (req) => {
     const item = z.object({
       content: z.string().min(1).max(20000),
@@ -210,7 +210,7 @@ export async function facebookRoutes(app: FastifyInstance) {
     if (!item) throw notFound('Publicación');
     const text = await aiComplete(
       req.user!.id,
-      'Eres la community manager de Marla. Redactas respuestas para grupos de Facebook: respetuosas, útiles, sin inventar datos y sin prometer cosas que no se sabe. Devuelve SOLO JSON: {"drafts":[{"style":"...","text":"..."}]}',
+      'Eres la community manager de Juanita. Redactas respuestas para grupos de Facebook: respetuosas, útiles, sin inventar datos y sin prometer cosas que no se sabe. Devuelve SOLO JSON: {"drafts":[{"style":"...","text":"..."}]}',
       `Grupo: ${item.group.name}\nAutor: ${item.author ?? 'desconocido'}\nPublicación:\n"""${item.content}"""\n\nEstilos pedidos: ${b.styles.join(', ')}\n${b.guidance ? `Indicaciones de la persona: ${b.guidance}` : ''}`,
       { purpose: 'borradores de respuesta para Facebook' },
     );
@@ -273,7 +273,7 @@ export async function facebookRoutes(app: FastifyInstance) {
       try {
         aiSummary = await aiComplete(
           req.user!.id,
-          'Eres Marla. Resume la actividad de un grupo de Facebook a partir de publicaciones que la persona compartió. Señala temas principales, preguntas sin responder que merecen atención y contenido potencialmente engañoso. Usa etiquetas [Verificado] (sale del contenido) y [Sugerencia]. Máximo 12 viñetas.',
+          'Eres Juanita. Resume la actividad de un grupo de Facebook a partir de publicaciones que la persona compartió. Señala temas principales, preguntas sin responder que merecen atención y contenido potencialmente engañoso. Usa etiquetas [Verificado] (sale del contenido) y [Sugerencia]. Máximo 12 viñetas.',
           items
             .slice(0, 80)
             .map((i) => `- (${i.category}${i.isQuestion ? ', pregunta' : ''}${i.answered ? ', respondida' : ''}${i.urgent ? ', URGENTE' : ''}) ${i.author ?? 'anónimo'}: ${i.content.slice(0, 400)}`)

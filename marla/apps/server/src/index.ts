@@ -9,7 +9,7 @@ async function main() {
   const app = await buildApp();
   await startEventSubscriber();
   await app.listen({ port: config.PORT, host: config.HOST });
-  app.log.info(`Marla API listening on ${config.HOST}:${config.PORT} (agent execution: ${config.AGENT_EXECUTION})`);
+  app.log.info(`Juanita API listening on ${config.HOST}:${config.PORT} (agent execution: ${config.AGENT_EXECUTION})`);
 
   const watch = config.AGENT_EXECUTION === 'queue' ? setInterval(() => void checkWorker().catch((err) => app.log.error({ err }, 'worker check failed')), 60_000) : undefined;
 

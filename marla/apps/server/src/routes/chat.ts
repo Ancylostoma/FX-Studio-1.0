@@ -58,7 +58,7 @@ export async function chatRoutes(app: FastifyInstance) {
     const conv = await prisma.conversation.findFirst({ where: { id: req.params.id, userId } });
     if (!conv) throw notFound('Conversación');
     const busy = await prisma.agentRun.findFirst({ where: { conversationId: conv.id, status: { in: ['pending', 'running'] } } });
-    if (busy) throw new AppError(409, 'run_in_progress', 'Marla todavía está trabajando en el mensaje anterior');
+    if (busy) throw new AppError(409, 'run_in_progress', 'Juanita todavía está trabajando en el mensaje anterior');
     if (conv.title === 'Nueva conversación') {
       await prisma.conversation.update({ where: { id: conv.id }, data: { title: b.content.slice(0, 60) } });
     }

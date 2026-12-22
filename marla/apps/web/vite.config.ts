@@ -14,8 +14,8 @@ export default defineConfig({
       injectRegister: null, // registered manually (skipped inside the native Android app)
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Marla — Asistente personal',
-        short_name: 'Marla',
+        name: 'Juanita — Asistente personal',
+        short_name: 'Juanita',
         description: 'Asistente personal proactivo: tareas, estudios, comunidades y revisiones programadas.',
         lang: 'es',
         theme_color: '#4f46e5',

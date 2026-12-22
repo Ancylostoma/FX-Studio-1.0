@@ -6,7 +6,7 @@
  */
 const http = require('node:http');
 
-/** The rules of the real API that Marla must respect, and prices that can be checked by hand. */
+/** The rules of the real API that Juanita must respect, and prices that can be checked by hand. */
 function anthropic(body, req, res) {
   const send = (status, obj) => {
     res.writeHead(status, { 'content-type': 'application/json' });

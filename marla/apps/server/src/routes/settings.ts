@@ -87,7 +87,7 @@ export async function settingsRoutes(app: FastifyInstance) {
         prisma.auditLog.findMany({ where: { userId } }),
       ]);
     await audit({ userId, actor: 'user', action: 'account.export', result: 'success', ip: req.ip });
-    reply.header('content-disposition', `attachment; filename="marla-export-${new Date().toISOString().slice(0, 10)}.json"`);
+    reply.header('content-disposition', `attachment; filename="juanita-export-${new Date().toISOString().slice(0, 10)}.json"`);
     return {
       exportedAt: new Date().toISOString(),
       user: publicUser(req.user!),

@@ -355,7 +355,7 @@ export async function connectorRoutes(app: FastifyInstance) {
             data: {
               userId: c.userId,
               title: `Preparar: ${a.name}`,
-              description: `${a.courseName}${ov.demo ? ' [DEMO]' : ''}\nEntrega: ${due.toLocaleString('es-ES')}${a.html_url ? `\n${a.html_url}` : ''}\nMarla no entrega trabajos por ti.`,
+              description: `${a.courseName}${ov.demo ? ' [DEMO]' : ''}\nEntrega: ${due.toLocaleString('es-ES')}${a.html_url ? `\n${a.html_url}` : ''}\nJuanita no entrega trabajos por ti.`,
               priority: due.getTime() - Date.now() < 72 * 3600_000 ? 'high' : 'normal',
               dueAt: prep,
               source: 'canvas',

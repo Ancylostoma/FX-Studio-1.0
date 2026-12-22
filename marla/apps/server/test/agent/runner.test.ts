@@ -119,7 +119,7 @@ describe('agent loop', () => {
       ]);
       const r = await runAgent({ userId: user.id, input: 'Anota en el CRM que llame a Lucía', trigger: 'chat' }, p);
       expect(r.run.status).toBe('awaiting_approval');
-      expect(srv.requests).toHaveLength(0); // nothing left Marla yet
+      expect(srv.requests).toHaveLength(0); // nothing left Juanita yet
       const approval = await prisma.approval.findFirstOrThrow({ where: { runId: r.run.id } });
       expect(approval).toMatchObject({ status: 'pending', action: 'custom_rest.request', targetAccount: 'Mi CRM', destination: 'POST notes' });
       expect(approval.payload).toEqual(payload);

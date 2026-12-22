@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Marla</string>
-    <string name="title_activity_main">Marla</string>
-    <string name="package_name">com.marla.assistant</string>
-    <string name="custom_url_scheme">com.marla.assistant</string>
+    <string name="app_name">Juanita</string>
+    <string name="title_activity_main">Juanita</string>
+    <string name="package_name">com.juanita.assistant</string>
+    <string name="custom_url_scheme">com.juanita.assistant</string>
 </resources>

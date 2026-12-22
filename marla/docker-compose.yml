@@ -1,4 +1,4 @@
-# Marla AI Assistant — self-hosted stack.
+# Juanita AI Assistant — self-hosted stack.
 #   cp .env.example .env   # fill in POSTGRES_PASSWORD and MARLA_ENCRYPTION_KEY at least
 #   docker compose up -d --build
 #   docker compose --profile ollama up -d   # optional local model server

@@ -44,7 +44,7 @@ describe('ads page', () => {
     });
     const user = userEvent.setup();
     renderWithProviders(<AdsPage />);
-    expect(screen.getByText(/Marla escribe, revisa y prepara; tú publicas/)).toBeTruthy();
+    expect(screen.getByText(/Juanita escribe, revisa y prepara; tú publicas/)).toBeTruthy();
     await user.type(screen.getByLabelText('¿Qué vendes u ofreces?'), 'Bicicleta');
     await user.type(screen.getByLabelText('Precio'), '120 USD');
     await user.click(screen.getByRole('button', { name: 'Escribir el anuncio' }));
@@ -98,7 +98,7 @@ describe('ads page', () => {
   it('hands the ad to the Chrome extension, with the price and the contact apart', async () => {
     mockFetch({ '/api/ads': [ad({ details: 'Bicicleta\nPrecio: 120 USD\nContacto: 5 555 1234' })], '/api/facebook/groups': [], '/api/connectors': [] });
     const first = renderWithProviders(<AdsPage />, { route: '/ads?tab=mine&message=%C2%BFSigue%20disponible%3F' });
-    expect(await screen.findByText('¿Quieres que Marla rellene el formulario por ti?')).toBeTruthy();
+    expect(await screen.findByText('¿Quieres que Juanita rellene el formulario por ti?')).toBeTruthy();
     expect((screen.getByRole('textbox', { name: 'Responder a un comprador' }) as HTMLTextAreaElement).value).toBe('¿Sigue disponible?');
     first.unmount();
 

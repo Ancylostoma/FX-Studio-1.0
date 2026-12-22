@@ -5,7 +5,7 @@ import { config } from '../config.ts';
 import { notify } from './notifications.ts';
 
 /**
- * Health of the server Marla runs on. The worker takes a sample every few minutes and warns the owner
+ * Health of the server Juanita runs on. The worker takes a sample every few minutes and warns the owner
  * (the first account) about a full disk, missing memory or backups that stopped working.
  */
 const DISK_ALERT = 85;
@@ -61,7 +61,7 @@ async function alertOwner(key: string, title: string, body: string, period = new
 export async function checkSystem(now = new Date()) {
   const s = await takeSample();
   await prisma.systemMetric.deleteMany({ where: { at: { lt: new Date(now.getTime() - KEEP_DAYS * 86400_000) } } });
-  if (s.diskPercent >= DISK_ALERT) await alertOwner('disk', 'El disco del servidor está casi lleno', `Ocupado al ${s.diskPercent} %. Si se llena, Marla dejará de guardar datos y de hacer copias.`);
+  if (s.diskPercent >= DISK_ALERT) await alertOwner('disk', 'El disco del servidor está casi lleno', `Ocupado al ${s.diskPercent} %. Si se llena, Juanita dejará de guardar datos y de hacer copias.`);
   const mem = percent(s.memoryUsedMb, s.memoryTotalMb);
   if (mem >= MEMORY_ALERT) await alertOwner('memory', 'Al servidor le queda poca memoria', `En uso: ${mem} %. Si pasa a menudo, conviene un servidor más grande.`);
 

@@ -90,7 +90,7 @@ async function sendEmail(to: string, subject: string, text: string) {
       auth: config.SMTP_USER ? { user: config.SMTP_USER, pass: config.SMTP_PASSWORD } : undefined,
     });
   }
-  await transporter.sendMail({ from: config.SMTP_FROM, to, subject: `Marla: ${subject}`, text });
+  await transporter.sendMail({ from: config.SMTP_FROM, to, subject: `Juanita: ${subject}`, text });
 }
 
 /* ---------------------- Firebase Cloud Messaging v1 ------------------- */

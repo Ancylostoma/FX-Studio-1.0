@@ -92,7 +92,7 @@ async function readStream(res: Response, silenceMs: number): Promise<OllamaReply
   }
 }
 
-/** Ollama's own default context window is small; Marla's instructions and tools need more room. */
+/** Ollama's own default context window is small; Juanita's instructions and tools need more room. */
 export const OLLAMA_DEFAULT_NUM_CTX = 16384;
 
 /** Local models served by Ollama (https://ollama.com) through its native /api/chat endpoint. */

@@ -274,7 +274,7 @@ function MessageItem({ m }: { m: Message }) {
         {isUser ? <UserIcon className="h-4 w-4" /> : <Bot className="h-4 w-4" />}
       </div>
       <div className={`max-w-[85%] rounded-2xl px-4 py-2 ${isUser ? 'bg-brand-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}`}>
-        <span className="sr-only">{isUser ? 'Tú' : 'Marla'}: </span>
+        <span className="sr-only">{isUser ? 'Tú' : 'Juanita'}: </span>
         {isUser ? <div className="text-sm whitespace-pre-wrap">{m.content}</div> : m.content ? <ProvenanceText text={m.content} /> : null}
         {m.toolCalls && m.toolCalls.length > 0 && (
           <div className="mt-1 flex flex-col gap-1">
@@ -301,7 +301,7 @@ function MessageItem({ m }: { m: Message }) {
 function RunPanel({ run }: { run: Run }) {
   const { t } = useI18n();
   const active = ACTIVE.includes(run.status) || run.status === 'awaiting_approval';
-  // Open while Marla works; folded afterwards so the log does not push the answer out of view.
+  // Open while Juanita works; folded afterwards so the log does not push the answer out of view.
   const [chosen, setOpen] = useState<boolean | null>(null);
   const open = chosen ?? ACTIVE.includes(run.status);
   const detail = useQuery({

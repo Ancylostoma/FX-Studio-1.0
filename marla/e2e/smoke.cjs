@@ -68,7 +68,7 @@ const step = async (name, fn) => {
     await step('assistant: message → tool call (create_task) → answer with provenance badges', async () => {
       await page.goto(`${BASE}/#/assistant`);
       await page.getByRole('button', { name: 'Nueva conversación' }).first().click();
-      await page.getByLabel(/Escribe a Marla/).fill('Crea una tarea para estudiar');
+      await page.getByLabel(/Escribe a Juanita/).fill('Crea una tarea para estudiar');
       await page.getByRole('button', { name: 'Enviar' }).click();
       await page.getByText('Creé la tarea', { exact: false }).waitFor({ timeout: 30_000 });
       await page.getByText('Verificado', { exact: true }).first().waitFor();
@@ -168,7 +168,7 @@ const step = async (name, fn) => {
       await page.goto(`${BASE}/#/assistant`);
       await page.getByRole('button', { name: 'Nueva conversación' }).first().click();
       for (const text of ['Apunta la tarea del dentista', 'Y otra tarea igual']) {
-        await page.getByLabel(/Escribe a Marla/).fill(text);
+        await page.getByLabel(/Escribe a Juanita/).fill(text);
         await page.getByRole('button', { name: 'Enviar' }).click();
         await page.getByText('Apunté la tarea del dentista.', { exact: false }).nth(text.startsWith('Y') ? 1 : 0).waitFor({ timeout: 30_000 });
       }

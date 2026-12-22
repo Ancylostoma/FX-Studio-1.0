@@ -8,7 +8,7 @@ import { notify } from './notifications.ts';
  *
  * Every paid request reserves its maximum cost before it is sent and is settled with the usage the
  * provider returns. Reservations of one person are serialized with a row lock, so several workers
- * cannot spend the same money twice. This is Marla's own count: the provider's invoice is the real one.
+ * cannot spend the same money twice. This is Juanita's own count: the provider's invoice is the real one.
  */
 
 /** Thrown before a paid request is sent. Nothing was spent. */
