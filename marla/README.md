@@ -2,7 +2,7 @@
 
 Asistente personal de IA, autoalojado y extensible: conversa, planifica, gestiona tareas, vigila tus cuentas conectadas en segundo plano, redacta borradores y **pide tu aprobación antes de cualquier acción externa**. Funciona como web, como PWA instalable y como app Android (Capacitor). El servidor ejecuta las revisiones programadas aunque cierres el navegador o el teléfono.
 
-> **Estado honesto (v0.1.0).** Todo lo descrito aquí está implementado y probado con tests automáticos. **Ningún conector se ha probado todavía contra una cuenta real** (Canvas, Google, GitHub, Meta, MCP): todos están en estado *Probado con datos simulados* hasta que configures credenciales reales. Detalle por conector en [CONNECTORS.md](CONNECTORS.md).
+> **Estado honesto (v0.1.0).** Todo lo descrito aquí está implementado y probado con tests automáticos. Con cuentas reales solo se han usado **Canva** (buscar y crear un diseño), **Ollama** y la **app Android** en un móvil. El resto (Canvas, Google, GitHub, Meta y la API de Claude) está *Probado con datos simulados* hasta que pongas credenciales. Detalle en [CONNECTORS.md](CONNECTORS.md).
 
 | Inicio | Asistente | Facebook (honesto) |
 |---|---|---|
