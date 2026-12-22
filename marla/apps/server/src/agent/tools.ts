@@ -11,7 +11,7 @@ import { presetOf } from '../connectors/mcpPresets.ts';
 import { customRestRequest } from '../connectors/customRest.ts';
 import { proposeAction } from '../services/approvals.ts';
 import { recordActivity } from '../services/audit.ts';
-import { adInput, composeAd, unknownNumbers } from '../services/ads.ts';
+import { adInput, notGiven, startAd, writeAd } from '../services/ads.ts';
 import { SPECIALISTS } from './prompts.ts';
 import { TASK_PRIORITIES, TASK_STATUSES } from '@marla/shared';
 
@@ -322,15 +322,16 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
       ),
     },
     async execute(ctx, input) {
-      const ad = await composeAd(ctx.user.id, parse(adInput, input));
-      const odd = unknownNumbers(`${ad.title}\n${ad.description}\n${ad.facebookText}`, ad.details);
+      const ad = await writeAd(await startAd(ctx.user.id, parse(adInput, input)));
+      if (ad.status !== 'ready') throw new Error(`No se pudo escribir el anuncio: ${ad.error}`);
+      const odd = notGiven(`${ad.title}\n${ad.description}\n${ad.facebookText}`, ad.details);
       return [
         'Anuncio guardado en la sección "Anuncios". NO está publicado: la persona lo copia y lo publica desde ahí.',
         `Título: ${ad.title}`,
         `Categoría sugerida: ${ad.category ?? 'sin sugerencia'}`,
         `Descripción para Revolico:\n${ad.description}`,
         `Texto para Facebook:\n${ad.facebookText}`,
-        ...(odd.length ? [`Avisa a la persona: estos números no los dio ella y debe comprobarlos: ${odd.join(', ')}`] : []),
+        ...(odd.length ? [`Avisa a la persona: esto no lo dijo ella y debe comprobarlo: ${odd.join(', ')}`] : []),
       ].join('\n\n');
     },
   });
@@ -343,7 +344,7 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
       inputSchema: obj({}),
     },
     async execute(ctx) {
-      const ads = await prisma.ad.findMany({ where: { userId: ctx.user.id }, orderBy: { createdAt: 'desc' }, take: 20 });
+      const ads = await prisma.ad.findMany({ where: { userId: ctx.user.id, status: 'ready' }, orderBy: { createdAt: 'desc' }, take: 20 });
       if (!ads.length) return 'No hay anuncios guardados.';
       return json(ads.map((a) => ({ titulo: a.title, datos: a.details, descripcion: a.description, publicadoEnRevolico: a.revolicoAt, publicadoEnFacebook: a.facebookAt })));
     },

@@ -182,6 +182,42 @@ describe('Ollama adapter', () => {
     expect(r.toolCalls).toEqual([]);
   });
 
+  it('joins a streamed answer and asks for JSON without private reasoning', async () => {
+    const format = { type: 'object' as const, properties: { a: { type: 'string' } } };
+    const srv = await mockServer(async (_req, res) => {
+      res.writeHead(200, { 'content-type': 'application/x-ndjson' });
+      const lines = [{ message: { content: '{"a":' } }, { message: { content: '"ñandú"}' } }, { model: 'qwen3', message: { content: '' }, done: true, done_reason: 'length', prompt_eval_count: 5, eval_count: 9 }];
+      const bytes = Buffer.from(lines.map((l) => JSON.stringify(l)).join('\n'));
+      // Cut in the middle of a line and of an accented letter, as a network does.
+      for (let i = 0; i < bytes.length; i += 7) {
+        res.write(bytes.subarray(i, i + 7));
+        await new Promise((r) => setTimeout(r, 1));
+      }
+      res.end();
+    });
+    close = srv.close;
+    const r = await new OllamaProvider(srv.url, 'qwen3', false).chat({ system: 's', messages: [{ role: 'user', content: 'x' }], json: format, think: false });
+    expect(srv.requests[0]!.json()).toMatchObject({ stream: true, think: false, format });
+    expect(r).toMatchObject({ text: '{"a":"ñandú"}', stopReason: 'max_tokens', usage: { inputTokens: 5, outputTokens: 9 } });
+  });
+
+  it('drops the reasoning option when the model rejects it, and does not wait forever for a silent one', async () => {
+    const srv = await mockServer((req, res) => {
+      if ('think' in req.json()) return sendJson(res, 400, { error: '"tiny" does not support thinking' });
+      return sendJson(res, 200, { message: { content: 'vale' }, done_reason: 'stop' });
+    });
+    close = srv.close;
+    expect((await new OllamaProvider(srv.url, 'tiny', false).chat({ system: 's', messages: [{ role: 'user', content: 'x' }], think: false })).text).toBe('vale');
+    await srv.close();
+
+    const silent = await mockServer((_req, res) => {
+      res.writeHead(200);
+      res.write('{"message":{"content":"hola"}}\n');
+    });
+    close = silent.close;
+    await expect(new OllamaProvider(silent.url, 'q', false, 4096, 80).chat({ system: 's', messages: [{ role: 'user', content: 'x' }] })).rejects.toThrow(/dejó de responder/);
+  });
+
   it('still reports other Ollama errors (e.g. unknown model)', async () => {
     const srv = await mockServer((req, res) => sendJson(res, 404, { error: "model 'qwen9' not found" }));
     close = srv.close;

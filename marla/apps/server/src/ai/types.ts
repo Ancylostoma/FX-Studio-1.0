@@ -38,6 +38,10 @@ export interface ChatRequest {
   messages: NeutralMessage[];
   tools?: ToolDef[];
   maxTokens?: number;
+  /** Asks for an answer in this JSON shape. A hint: providers that cannot enforce it ignore it. */
+  json?: JsonSchema;
+  /** Whether a local "thinking" model may reason first. Reasoning can use up the whole answer on small PCs. */
+  think?: boolean;
 }
 
 export type StopReason = 'end' | 'tool_use' | 'max_tokens' | 'refusal' | 'other';

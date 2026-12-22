@@ -1,15 +1,24 @@
 import type { FastifyInstance } from 'fastify';
+import type { Ad } from '../generated/prisma/client.ts';
 import { z } from 'zod';
 import { prisma } from '../db.ts';
 import { notFound } from '../lib/errors.ts';
 import { audit } from '../services/audit.ts';
-import { adChecks, adInput, composeAd, replyToBuyer, reviewAd } from '../services/ads.ts';
+import { adChecks, adInput, replyToBuyer, reviewAd, startAd, writeAd } from '../services/ads.ts';
 import { requireAuth } from '../http/auth.ts';
 import { parseWith } from '../http/validate.ts';
 
 /** Classified ads: Marla writes, the person publishes. */
 export async function adRoutes(app: FastifyInstance) {
   app.addHook('preHandler', requireAuth);
+
+  // Writing happens inside this process: whatever a restart cut short can be tried again.
+  app.addHook('onReady', async () => {
+    await prisma.ad.updateMany({ where: { status: 'writing' }, data: { status: 'failed', error: 'Marla se reinició mientras escribía. Pulsa "Reintentar".' } });
+  });
+
+  /** A local model can take minutes, so the answer does not wait: the page asks for the list until it is ready. */
+  const writeInBackground = (ad: Ad) => void writeAd(ad).catch((err) => app.log.error({ err }, 'ad write failed'));
 
   const own = async (userId: string, id: string) => {
     const ad = await prisma.ad.findFirst({ where: { id, userId } });
@@ -22,7 +31,18 @@ export async function adRoutes(app: FastifyInstance) {
     return ads.map((a) => ({ ...a, checks: adChecks(a, ads) }));
   });
 
-  app.post('/api/ads', async (req) => composeAd(req.user!.id, parseWith(adInput, req.body)));
+  app.post('/api/ads', async (req) => {
+    const ad = await startAd(req.user!.id, parseWith(adInput, req.body));
+    writeInBackground(ad);
+    return ad;
+  });
+
+  app.post<{ Params: { id: string } }>('/api/ads/:id/retry', async (req) => {
+    const ad = await own(req.user!.id, req.params.id);
+    const { count } = await prisma.ad.updateMany({ where: { id: ad.id, status: 'failed' }, data: { status: 'writing', error: null } });
+    if (count) writeInBackground(ad);
+    return { ok: true };
+  });
 
   app.post('/api/ads/review', async (req) => reviewAd(req.user!.id, parseWith(z.object({ text: z.string().trim().min(10).max(10000) }), req.body).text));
 

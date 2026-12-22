@@ -66,7 +66,7 @@ describe('agent loop', () => {
     expect(await prisma.ad.findFirstOrThrow({ where: { userId: user.id } })).toMatchObject({ title: 'Bicicleta rueda 26', revolicoAt: null, facebookAt: null });
     const result = p.requests[2]!.messages.find((m) => m.role === 'tool')!.content;
     expect(result).toContain('NO está publicado');
-    expect(result).toContain('debe comprobarlos: 55559999');
+    expect(result).toContain('debe comprobarlo: 55559999');
   });
 
   it('runs internal tools, feeds results back and completes', async () => {

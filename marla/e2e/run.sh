@@ -32,3 +32,4 @@ node e2e/mock-llm.cjs & LLM_PID=$!
 
 for _ in $(seq 1 60); do curl -sf "http://localhost:$PORT/api/health" >/dev/null && break; sleep 0.5; done
 E2E_BASE_URL="http://localhost:$PORT" node e2e/smoke.cjs
+node e2e/extension.cjs

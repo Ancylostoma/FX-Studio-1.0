@@ -205,6 +205,8 @@ export interface Ad {
   id: string;
   /** What the person said about it: the only source of facts. */
   details: string;
+  status: 'writing' | 'ready' | 'failed';
+  error: string | null;
   title: string;
   description: string;
   category: string | null;
@@ -213,7 +215,7 @@ export interface Ad {
   facebookAt: string | null;
   createdAt: string;
   updatedAt: string;
-  checks: { unknownNumbers: string[]; similarTo: string | null };
+  checks: { notGiven: string[]; similarTo: string | null };
 }
 
 export interface Run {

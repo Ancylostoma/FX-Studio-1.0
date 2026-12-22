@@ -39,6 +39,56 @@ export function stripThinking(content: string): string {
   return (open === -1 ? closed : closed.slice(0, open)).trim();
 }
 
+/** A stream that stays silent this long is dead: slow PCs still send a token every few seconds. */
+const SILENCE_MS = 300_000;
+
+interface OllamaReply {
+  model?: string;
+  message: { content: string; tool_calls?: Array<{ function: { name: string; arguments: Record<string, unknown> | string } }> };
+  done_reason?: string;
+  prompt_eval_count?: number;
+  eval_count?: number;
+  error?: string;
+}
+
+/**
+ * Joins the pieces of a streamed answer (one JSON object per line). Streaming matters on slow PCs: a
+ * long answer in one piece would hit the five-minute limit even though the model is still writing.
+ */
+async function readStream(res: Response, silenceMs: number): Promise<OllamaReply> {
+  const reader = res.body!.getReader();
+  const decoder = new TextDecoder();
+  const all: OllamaReply = { message: { content: '' } };
+  let rest = '';
+  const take = (line: string) => {
+    if (!line.trim()) return;
+    const part = JSON.parse(line) as OllamaReply;
+    if (part.error) throw new ProviderError(`Ollama: ${part.error.slice(0, 300)}`);
+    const { message, ...info } = part;
+    Object.assign(all, info);
+    all.message.content += message?.content ?? '';
+  };
+  for (;;) {
+    let timer: NodeJS.Timeout | undefined;
+    const silence = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new ProviderError('Ollama dejó de responder a mitad de la respuesta')), silenceMs);
+    });
+    try {
+      const { done, value } = await Promise.race([reader.read(), silence]);
+      rest += decoder.decode(value, { stream: !done });
+      const lines = rest.split('\n');
+      rest = done ? '' : lines.pop()!;
+      lines.forEach(take);
+      if (done) return all;
+    } catch (err) {
+      void reader.cancel().catch(() => undefined);
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
 /** Ollama's own default context window is small; Marla's instructions and tools need more room. */
 export const OLLAMA_DEFAULT_NUM_CTX = 16384;
 
@@ -50,6 +100,7 @@ export class OllamaProvider implements AiProvider {
     public model: string,
     public external: boolean,
     private numCtx: number = OLLAMA_DEFAULT_NUM_CTX,
+    private silenceMs: number = SILENCE_MS,
   ) {}
 
   private post(body: Record<string, unknown>) {
@@ -66,7 +117,9 @@ export class OllamaProvider implements AiProvider {
     const body: Record<string, unknown> = {
       model: this.model,
       messages: toOllamaMessages(req.system, req.messages),
-      stream: false,
+      stream: !req.tools?.length,
+      ...(req.json ? { format: req.json } : {}),
+      ...(req.think === undefined ? {} : { think: req.think }),
       // Without an explicit num_ctx Ollama silently drops the start of long prompts (the instructions).
       options: { num_predict: req.maxTokens ?? 4096, num_ctx: this.numCtx },
     };
@@ -77,7 +130,15 @@ export class OllamaProvider implements AiProvider {
       }));
     }
     let res = await this.post(body);
+    if (res.ok && body.stream) return this.reply(await readStream(res, this.silenceMs));
     let text = await res.text();
+    // Models that do not reason, and old versions of Ollama, may reject the option.
+    if (res.status === 400 && 'think' in body && /think/i.test(text)) {
+      delete body.think;
+      res = await this.post(body);
+      if (res.ok && body.stream) return this.reply(await readStream(res, this.silenceMs));
+      text = await res.text();
+    }
     // Some local models cannot call tools: answer as plain chat instead of failing.
     if (res.status === 400 && body.tools && /does not support tools/i.test(text)) {
       delete body.tools;
@@ -85,13 +146,10 @@ export class OllamaProvider implements AiProvider {
       text = await res.text();
     }
     if (!res.ok) throw new ProviderError(`Ollama ${res.status}: ${text.slice(0, 300)}`, res.status);
-    const data = JSON.parse(text) as {
-      model?: string;
-      message: { content: string; tool_calls?: Array<{ function: { name: string; arguments: Record<string, unknown> | string } }> };
-      done_reason?: string;
-      prompt_eval_count?: number;
-      eval_count?: number;
-    };
+    return this.reply(JSON.parse(text) as OllamaReply);
+  }
+
+  private reply(data: OllamaReply): ChatResponse {
     const toolCalls = (data.message.tool_calls ?? []).map((tc) => ({
       id: `ollama_${randomUUID()}`,
       name: tc.function.name,

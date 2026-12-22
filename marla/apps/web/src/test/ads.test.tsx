@@ -15,17 +15,21 @@ afterEach(() => {
 });
 
 const ad = (over: object = {}) => ({
-  id: 'a1', details: 'Bicicleta\nPrecio: 120 USD', title: 'Bicicleta de montaña', description: 'Frenos nuevos', category: 'Bicicletas', facebookText: '🚲 Vendo bicicleta',
-  revolicoAt: null, facebookAt: null, createdAt: '2026-12-22', updatedAt: '2026-12-22', checks: { unknownNumbers: [], similarTo: null }, ...over,
+  id: 'a1', status: 'ready', error: null, details: 'Bicicleta\nPrecio: 120 USD', title: 'Bicicleta de montaña', description: 'Frenos nuevos', category: 'Bicicletas', facebookText: '🚲 Vendo bicicleta',
+  revolicoAt: null, facebookAt: null, createdAt: '2026-12-22', updatedAt: '2026-12-22', checks: { notGiven: [], similarTo: null }, ...over,
 });
 
 describe('ads page', () => {
   it('writes an ad, copies the text and records that the person published it', async () => {
     let ads: object[] = [];
+    let reads = 0;
     const calls = mockFetch({
-      '/api/ads': () => ads,
+      '/api/ads': () => {
+        if (ads.length && ++reads === 2) ads = [ad({ checks: { notGiven: ['200'], similarTo: 'Otra bicicleta' } })];
+        return ads;
+      },
       'POST /api/ads': () => {
-        ads = [ad({ checks: { unknownNumbers: ['200'], similarTo: 'Otra bicicleta' } })];
+        ads = [ad({ status: 'writing', title: '', description: '', facebookText: '' })];
         return ads[0];
       },
       'POST /api/ads/a1/published': () => {
@@ -42,7 +46,8 @@ describe('ads page', () => {
     await user.type(screen.getByLabelText('Precio'), '120 USD');
     await user.click(screen.getByRole('button', { name: 'Escribir el anuncio' }));
 
-    const revolico = await screen.findByRole('region', { name: 'Revolico' });
+    expect(await screen.findByText(/Escribiendo el anuncio…/)).toBeTruthy();
+    const revolico = await screen.findByRole('region', { name: 'Revolico' }, { timeout: 5000 });
     expect(calls.find((c) => c.method === 'POST')!.body).toEqual({ what: 'Bicicleta', price: '120 USD', place: '', contact: '' });
     expect(screen.getByText('200')).toBeTruthy();
     expect(screen.getByText('Otra bicicleta')).toBeTruthy();
@@ -76,6 +81,29 @@ describe('ads page', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Pedir un cartel a Canva' }));
     await waitFor(() => expect(calls.some((c) => c.url.endsWith('/c9/messages'))).toBe(true));
     expect(String((calls.find((c) => c.url.endsWith('/c9/messages'))!.body as { content: string }).content)).toContain('Precio: 120 USD');
+  });
+
+  it('says why an ad failed and tries again', async () => {
+    const calls = mockFetch({ '/api/ads': [ad({ status: 'failed', error: 'Comprueba que Ollama está abierto', title: '' })], '/api/facebook/groups': [], '/api/connectors': [], 'POST /api/ads/a1/retry': { ok: true } });
+    renderWithProviders(<AdsPage />, { route: '/ads?tab=mine' });
+    expect(await screen.findByText('Comprueba que Ollama está abierto')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith('/retry'))).toBe(true));
+  });
+
+  it('hands the ad to the Chrome extension, with the price and the contact apart', async () => {
+    mockFetch({ '/api/ads': [ad({ details: 'Bicicleta\nPrecio: 120 USD\nContacto: 5 555 1234' })], '/api/facebook/groups': [], '/api/connectors': [] });
+    const first = renderWithProviders(<AdsPage />, { route: '/ads?tab=mine&message=%C2%BFSigue%20disponible%3F' });
+    expect(await screen.findByText('¿Quieres que Marla rellene el formulario por ti?')).toBeTruthy();
+    expect((screen.getByRole('textbox', { name: 'Responder a un comprador' }) as HTMLTextAreaElement).value).toBe('¿Sigue disponible?');
+    first.unmount();
+
+    document.documentElement.dataset.marlaExtension = '1.0.0';
+    const post = vi.spyOn(window, 'postMessage').mockImplementation(() => undefined);
+    renderWithProviders(<AdsPage />, { route: '/ads?tab=mine' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Rellenar en Revolico' }));
+    expect(post.mock.calls[0]![0]).toEqual({ type: 'marla:ad', ad: { title: 'Bicicleta de montaña', description: 'Frenos nuevos', category: 'Bicicletas', price: '120 USD', contact: '5 555 1234' } });
+    delete document.documentElement.dataset.marlaExtension;
   });
 
   it('shows the risk level of a pasted ad with its limits', async () => {

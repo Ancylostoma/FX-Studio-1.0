@@ -1,18 +1,26 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ClipboardCopy, ExternalLink, Image, MessageSquareReply, Sparkles, Tag, Trash2 } from 'lucide-react';
+import { ClipboardCopy, ExternalLink, Image, MessageSquareReply, MousePointerClick, RotateCcw, Sparkles, Tag, Trash2 } from 'lucide-react';
 import { api, errMsg } from '../lib/api.ts';
+import { adForExtension, hasExtension, sendToExtension } from '../lib/extension.ts';
 import { useI18n } from '../i18n/index.tsx';
 import type { Ad, Connector, Conversation } from '../lib/types.ts';
 import { Badge, Button, Card, EmptyState, ErrorState, Field, Notice, PageHeader, Spinner, Tabs } from '../components/ui.tsx';
 
 const REVOLICO = 'https://www.revolico.com/';
 const FACEBOOK = 'https://www.facebook.com/groups/feed/';
+/** Replies and reviews wait for the answer, and a model on a home PC can need more than five minutes. */
+const SLOW_AI_MS = 20 * 60_000;
+type Tab = 'create' | 'mine' | 'review';
 
 export default function AdsPage() {
   const { t } = useI18n();
-  const [tab, setTab] = useState<'create' | 'mine' | 'review'>('create');
+  // The Chrome extension opens this page with the selected text already in place.
+  const [params, setParams] = useSearchParams();
+  const wanted = params.get('tab');
+  const tab: Tab = wanted === 'mine' || wanted === 'review' ? wanted : 'create';
+  const setTab = (next: Tab) => setParams({ tab: next });
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-4">
       <PageHeader title={t('nav.ads')} subtitle={t('ads.subtitle')} />
@@ -27,8 +35,8 @@ export default function AdsPage() {
         ]}
       />
       {tab === 'create' && <CreateAd onDone={() => setTab('mine')} />}
-      {tab === 'mine' && <MyAds />}
-      {tab === 'review' && <ReviewAd />}
+      {tab === 'mine' && <MyAds message={params.get('message') ?? ''} />}
+      {tab === 'review' && <ReviewAd key={params.get('text')} initial={params.get('text') ?? ''} />}
     </div>
   );
 }
@@ -69,16 +77,15 @@ function CreateAd({ onDone }: { onDone: () => void }) {
           <Button type="submit" variant="primary" disabled={what.trim().length < 3} loading={create.isPending} icon={<Sparkles className="h-4 w-4" />}>
             {t('ads.write')}
           </Button>
-          {create.isPending && <span className="text-sm text-slate-500">{t('ads.slow')}</span>}
         </div>
       </form>
     </Card>
   );
 }
 
-function MyAds() {
+function MyAds({ message }: { message: string }) {
   const { t } = useI18n();
-  const ads = useQuery({ queryKey: ['ads'], queryFn: () => api<Ad[]>('/api/ads') });
+  const ads = useQuery({ queryKey: ['ads'], queryFn: () => api<Ad[]>('/api/ads'), refetchInterval: (q) => (q.state.data?.some((a) => a.status === 'writing') ? 3000 : false) });
   const groups = useQuery({ queryKey: ['fb-groups'], queryFn: () => api<{ id: string; name: string; url: string }[]>('/api/facebook/groups') });
   const connectors = useQuery({ queryKey: ['connectors'], queryFn: () => api<Connector[]>('/api/connectors') });
   if (ads.isLoading) return <Spinner />;
@@ -87,10 +94,58 @@ function MyAds() {
   const canva = connectors.data?.some((c) => c.preset === 'canva' && c.status === 'connected') ?? false;
   return (
     <div className="flex flex-col gap-4">
-      {ads.data.map((ad) => (
-        <AdCard key={`${ad.id}-${ad.updatedAt}`} ad={ad} groups={groups.data ?? []} canva={canva} />
-      ))}
+      {ads.data.map((ad) =>
+        ad.status === 'ready' ? (
+          <AdCard key={`${ad.id}-${ad.updatedAt}`} ad={ad} groups={groups.data ?? []} canva={canva} message={message} />
+        ) : (
+          <UnfinishedAd key={ad.id} ad={ad} />
+        ),
+      )}
     </div>
+  );
+}
+
+/** An ad that is still being written, or that could not be written, with the reason. */
+function UnfinishedAd({ ad }: { ad: Ad }) {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const refresh = () => qc.invalidateQueries({ queryKey: ['ads'] });
+  const retry = useMutation({ mutationFn: () => api(`/api/ads/${ad.id}/retry`, { body: {} }), onSuccess: refresh });
+  const del = useMutation({ mutationFn: () => api(`/api/ads/${ad.id}`, { method: 'DELETE' }), onSuccess: refresh });
+  const [now, setNow] = useState(Date.now());
+  const writing = ad.status === 'writing';
+  useEffect(() => {
+    if (!writing) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [writing]);
+  const seconds = Math.max(0, Math.round((now - new Date(ad.updatedAt).getTime()) / 1000));
+  return (
+    <Card title={ad.details.split('\n')[0]!.slice(0, 80)}>
+      <div className="flex flex-col gap-3">
+        {writing ? (
+          <>
+            <Spinner label={`${t('ads.writing')} ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`} />
+            <p className="text-sm text-slate-500">{t('ads.slow')}</p>
+          </>
+        ) : (
+          <Notice tone="red">
+            <div className="font-medium">{t('ads.failed')}</div>
+            <p className="mt-1">{ad.error}</p>
+          </Notice>
+        )}
+        <div className="flex gap-2">
+          {!writing && (
+            <Button size="sm" variant="primary" loading={retry.isPending} onClick={() => retry.mutate()} icon={<RotateCcw className="h-3.5 w-3.5" />}>
+              {t('ads.retry')}
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" onClick={() => window.confirm(t('common.confirm')) && del.mutate()} icon={<Trash2 className="h-3.5 w-3.5" />}>
+            {t('common.delete')}
+          </Button>
+        </div>
+      </div>
+    </Card>
   );
 }
 
@@ -114,7 +169,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
 
 const linkClass = 'inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-brand-700 underline dark:text-brand-500';
 
-function AdCard({ ad, groups, canva }: { ad: Ad; groups: { id: string; name: string; url: string }[]; canva: boolean }) {
+function AdCard({ ad, groups, canva, message }: { ad: Ad; groups: { id: string; name: string; url: string }[]; canva: boolean; message: string }) {
   const { t } = useI18n();
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -139,6 +194,7 @@ function AdCard({ ad, groups, canva }: { ad: Ad; groups: { id: string; name: str
       void nav(`/assistant/${id}`);
     },
   });
+  const fill = useMutation({ mutationFn: () => sendToExtension(adForExtension({ ...ad, title, description })) });
   const done = (site: 'revolico' | 'facebook', at: string | null) => (
     <label className="flex items-center gap-2 text-sm">
       <input type="checkbox" checked={Boolean(at)} disabled={publish.isPending} onChange={(e) => publish.mutate({ site, published: e.target.checked })} />
@@ -153,9 +209,9 @@ function AdCard({ ad, groups, canva }: { ad: Ad; groups: { id: string; name: str
       actions={<Button size="sm" variant="ghost" aria-label={t('common.delete')} onClick={() => window.confirm(t('common.confirm')) && del.mutate()} icon={<Trash2 className="h-3.5 w-3.5" />} />}
     >
       <div className="flex flex-col gap-4">
-        {ad.checks.unknownNumbers.length > 0 && (
+        {ad.checks.notGiven.length > 0 && (
           <Notice tone="amber">
-            {t('ads.oddNumbers')} <strong>{ad.checks.unknownNumbers.join(' · ')}</strong>
+            {t('ads.notGiven')} <strong>{ad.checks.notGiven.join(' · ')}</strong>
           </Notice>
         )}
         {ad.checks.similarTo && (
@@ -170,6 +226,19 @@ function AdCard({ ad, groups, canva }: { ad: Ad; groups: { id: string; name: str
           </h3>
           <Field label={t('ads.title')}>{(id) => <input id={id} className="w-full" value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
           <Field label={t('ads.description')}>{(id) => <textarea id={id} rows={7} className="w-full" value={description} onChange={(e) => setDescription(e.target.value)} />}</Field>
+          {hasExtension() ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <Button variant="primary" loading={fill.isPending} onClick={() => fill.mutate()} icon={<MousePointerClick className="h-4 w-4" />}>
+                {t('ads.fill')}
+              </Button>
+              {fill.data === false && <span className="text-sm text-red-600">{t('ads.fillFailed')}</span>}
+            </div>
+          ) : (
+            <details className="text-sm">
+              <summary className="cursor-pointer font-medium">{t('ads.extension')}</summary>
+              <p className="mt-1 text-slate-600 dark:text-slate-400">{t('ads.extensionHow')}</p>
+            </details>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <CopyButton text={title} label={t('ads.copyTitle')} />
             <CopyButton text={description} label={t('ads.copyDescription')} />
@@ -214,17 +283,17 @@ function AdCard({ ad, groups, canva }: { ad: Ad; groups: { id: string; name: str
             )}
           </div>
         </section>
-        <Replies ad={ad} />
+        <Replies ad={ad} initial={message} />
         {error && <p className="text-sm text-red-600">{errMsg(error)}</p>}
       </div>
     </Card>
   );
 }
 
-function Replies({ ad }: { ad: Ad }) {
+function Replies({ ad, initial }: { ad: Ad; initial: string }) {
   const { t } = useI18n();
-  const [message, setMessage] = useState('');
-  const reply = useMutation({ mutationFn: () => api<{ style: string; text: string; unknownNumbers: string[] }[]>(`/api/ads/${ad.id}/reply`, { body: { message } }) });
+  const [message, setMessage] = useState(initial);
+  const reply = useMutation({ mutationFn: () => api<{ style: string; text: string; notGiven: string[] }[]>(`/api/ads/${ad.id}/reply`, { body: { message }, timeoutMs: SLOW_AI_MS }) });
   return (
     <section className="flex flex-col gap-2 border-t border-slate-200 pt-3 dark:border-slate-800" aria-label={t('ads.reply')}>
       <Field label={t('ads.reply')} hint={t('ads.replyHint')}>{(id) => <textarea id={id} rows={2} className="w-full" value={message} onChange={(e) => setMessage(e.target.value)} />}</Field>
@@ -238,9 +307,9 @@ function Replies({ ad }: { ad: Ad }) {
         <div key={i} className="rounded-lg bg-slate-100 p-3 text-sm dark:bg-slate-800">
           <div className="mb-1 font-medium">{r.style}</div>
           <p className="whitespace-pre-wrap">{r.text}</p>
-          {r.unknownNumbers.length > 0 && (
+          {r.notGiven.length > 0 && (
             <p className="mt-1 text-amber-700 dark:text-amber-300">
-              {t('ads.oddNumbers')} {r.unknownNumbers.join(' · ')}
+              {t('ads.notGiven')} {r.notGiven.join(' · ')}
             </p>
           )}
           <div className="mt-2">
@@ -254,10 +323,10 @@ function Replies({ ad }: { ad: Ad }) {
 
 const LEVEL = { ok: 'green', caution: 'amber', danger: 'red' } as const;
 
-function ReviewAd() {
+function ReviewAd({ initial }: { initial: string }) {
   const { t } = useI18n();
-  const [text, setText] = useState('');
-  const review = useMutation({ mutationFn: () => api<{ level: keyof typeof LEVEL; summary: string; signals: string[]; questions: string[] }>('/api/ads/review', { body: { text } }) });
+  const [text, setText] = useState(initial);
+  const review = useMutation({ mutationFn: () => api<{ level: keyof typeof LEVEL; summary: string; signals: string[]; questions: string[] }>('/api/ads/review', { body: { text }, timeoutMs: SLOW_AI_MS }) });
   return (
     <Card>
       <div className="flex flex-col gap-3">

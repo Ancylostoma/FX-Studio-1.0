@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Marla",
+  "version": "1.0.0",
+  "description": "Rellena tus anuncios de Marla en Revolico y lleva a Marla el texto que selecciones. Nunca pulsa Publicar.",
+  "icons": { "192": "icon.png" },
+  "permissions": ["storage", "contextMenus"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["http://localhost:8787/*"], "js": ["marla.js"], "run_at": "document_start" },
+    { "matches": ["https://www.revolico.com/*", "https://revolico.com/*"], "js": ["revolico.js"] }
+  ]
+}

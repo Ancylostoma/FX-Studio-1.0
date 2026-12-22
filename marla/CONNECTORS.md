@@ -79,11 +79,23 @@ Un grupo **nunca** aparece como "conectado" o "monitorizado". La interfaz muestr
 - **Facebook:** ver el apartado anterior.
 
 Qué hace la sección **Anuncios** (y `create_ad` / `list_ads` en el chat):
-- Redacta título, descripción y texto para grupos usando solo lo que la persona escribió. Los números que no salen de sus datos (precio, teléfono, medidas) se marcan para comprobarlos.
+- Redacta título, descripción y texto para grupos usando solo lo que la persona escribió. Los números y las afirmaciones que no salen de sus datos (precio, teléfono, "original", "en buen estado", envíos…) se marcan para comprobarlos.
 - Avisa si el anuncio se parece mucho a otro que ya se publicó en Revolico.
 - Propone respuestas a un mensaje pegado y revisa un anuncio ajeno pegado. No conoce los precios del mercado ni a quien vende.
 - Pide un cartel a Canva desde el chat, con la aprobación de siempre.
 - "Ya lo publiqué" lo marca la persona. Marla nunca lo da por hecho.
+
+### Extensión de Chrome (carpeta `extension/`)
+
+Hace los clics que sí se pueden hacer: abre Revolico y, cuando la persona lo pide, escribe título, descripción, precio, moneda y teléfono en el formulario que tiene delante. **Nunca pulsa Publicar, ni renueva, ni navega por el sitio.** Con el texto seleccionado en cualquier página, el menú del botón derecho lo lleva a Marla para revisarlo o responderlo.
+
+- **Instalación:** `chrome://extensions` → "Modo de desarrollador" → "Cargar descomprimida" → carpeta `extension`. Solo en el ordenador y con Marla en `http://localhost:8787`.
+- **Permisos:** guardar el anuncio pendiente (dos horas como máximo) y el menú contextual. Solo actúa en Marla y en Revolico. En Facebook no actúa: allí es un único texto y basta con copiar y pegar.
+- **Sin comprobar:** el formulario real de Revolico. El sitio pide una verificación contra robots que no se intentó saltar, así que la extensión busca los campos por su etiqueta y está probada contra un formulario de imitación (`e2e/extension.cjs`). Lo que no encuentra lo dice, y quedan los botones de copiar.
+
+### Modelos locales
+
+Probado con `qwen3.5` real en Ollama 0.40, sin tarjeta gráfica (4 núcleos): unos 40 segundos por anuncio. Para estos textos Marla pide al modelo que no razone antes de escribir: con el razonamiento activado, el mismo anuncio superaba los cinco minutos sin llegar a escribir nada.
 
 ## Gmail y Google Calendar
 

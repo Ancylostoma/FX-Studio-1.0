@@ -71,6 +71,7 @@ function Update-Marla {
         if ((Invoke-RestMethod -Uri $HealthUrl -TimeoutSec 5 -UseBasicParsing).ok) {
           Write-Host ''
           Write-Host 'Marla esta actualizada y funcionando en http://localhost:8787' -ForegroundColor Green
+          Write-Host "Carpeta de la extension de Chrome: $(Join-Path $root 'extension')"
           return
         }
       } catch { }

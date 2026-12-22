@@ -487,10 +487,12 @@ model Ad {
   id           String    @id @default(cuid())
   userId       String
   details      String // what the person said about it: the only source of facts
-  title        String
-  description  String
+  status       String    @default("ready") // writing | ready | failed
+  error        String? // why the last attempt to write it failed
+  title        String    @default("")
+  description  String    @default("")
   category     String?
-  facebookText String
+  facebookText String    @default("")
   revolicoAt   DateTime? // the person confirmed that it is published there
   facebookAt   DateTime?
   createdAt    DateTime  @default(now())
