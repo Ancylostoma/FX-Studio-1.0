@@ -35,11 +35,14 @@ api /api/system | grep -q '"expected":true,"ok":true' || fail worker
 api /api/tasks -d '{"title":"Comprar pan"}' >/dev/null
 
 echo "== Backups: encrypted, outside the server, and restored"
-sudo docker run -d --name s3 --network marla_default -e MINIO_ROOT_USER=marla-test -e MINIO_ROOT_PASSWORD=marla-test-secret --entrypoint sh minio/minio -c 'mkdir -p /data/copias && minio server /data' >/dev/null
+# A small S3 server that checks the signatures, as the real services do.
+sudo docker run -d --name s3 --network marla_default --entrypoint sh ghcr.io/versity/versitygw:v1.12.0 -c \
+  'mkdir -p /data/copias && exec "$(find / -xdev -type f -name versitygw | head -n 1)" --port :9000 --access marla-test --secret marla-test-secret posix --nometa /data' >/dev/null
 sudo sed -i -e 's#^BACKUP_S3_ENDPOINT=.*#BACKUP_S3_ENDPOINT=http://s3:9000#' -e 's#^BACKUP_S3_BUCKET=.*#BACKUP_S3_BUCKET=copias#' -e 's#^BACKUP_S3_REGION=.*#BACKUP_S3_REGION=us-east-1#' \
   -e 's#^BACKUP_S3_KEY_ID=.*#BACKUP_S3_KEY_ID=marla-test#' -e 's#^BACKUP_S3_SECRET=.*#BACKUP_S3_SECRET=marla-test-secret#' /opt/marla/.env
 dc up -d backup
 sleep 5
+sudo docker logs s3 | tail -3
 dc exec -T backup marla-backup now
 dc exec -T backup marla-backup check
 api /api/system | grep -q '"backup":{"ok":true,.*"offsite":true' || fail "offsite backup not reported"
