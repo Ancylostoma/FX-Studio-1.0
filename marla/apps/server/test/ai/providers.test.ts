@@ -120,6 +120,16 @@ describe('Anthropic adapter (official SDK against a local mock of the Messages A
     expect(format.schema).toMatchObject({ additionalProperties: false, properties: { list: { items: { additionalProperties: false } } } });
   });
 
+  it('says why Anthropic refused, in its own words and without the key', async () => {
+    let status = 403;
+    const srv = await mockServer((req, res) => sendJson(res, status, { type: 'error', error: { type: 'permission_error', message: 'Access restricted by network policy.' } }));
+    close = srv.close;
+    const ask = () => new AnthropicProvider('sk-ant-usr-1_de-prueba-larga', 'claude-haiku-5-5', {}, srv.url).chat({ system: 's', messages: [{ role: 'user', content: 'x' }] }).catch((e: Error) => e.message);
+    expect(await ask()).toBe('Anthropic no permite usar esta clave: Access restricted by network policy.');
+    status = 400;
+    expect(await ask()).toBe('Anthropic 400: Access restricted by network policy.');
+  });
+
   it('uses only the key of the person, whatever the machine has in its environment', async () => {
     const srv = await mockServer((req, res) => sendJson(res, 200, { id: 'm', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } }));
     close = srv.close;

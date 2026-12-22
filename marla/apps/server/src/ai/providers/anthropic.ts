@@ -181,11 +181,11 @@ export class AnthropicProvider implements AiProvider {
             continue;
           }
         }
-        if (err.status === 401) throw new ProviderError('Clave de Anthropic inválida', 401);
-        if (err.status === 403) throw new ProviderError('La clave no tiene permisos para este modelo', 403);
+        if (err.status === 401) throw new ProviderError('Anthropic no reconoce la clave: está mal copiada, borrada o caducada.', 401);
+        if (err.status === 403) throw new ProviderError(`Anthropic no permite usar esta clave: ${reason(err)}`, 403);
         if (err.status === 404) throw new ProviderError(`Modelo no encontrado: ${params.model}`, 404);
         if (err.status === 429) throw new ProviderError('Anthropic pide esperar un poco; inténtalo más tarde', 429);
-        throw new ProviderError(`Anthropic ${err.status}: ${err.message}`, err.status);
+        throw new ProviderError(`Anthropic ${err.status}: ${reason(err)}`, err.status);
       }
     }
   }
@@ -195,6 +195,12 @@ export class AnthropicProvider implements AiProvider {
     for await (const m of this.client.models.list()) ids.push(m.id);
     return ids;
   }
+}
+
+/** The sentence Anthropic wrote, without the JSON around it. */
+function reason(err: InstanceType<typeof Anthropic.APIError>): string {
+  const message = (err.error as { error?: { message?: unknown } } | undefined)?.error?.message;
+  return typeof message === 'string' ? message : err.message;
 }
 
 /** Out of prepaid credit, a payment problem, or the monthly spending limit set in the console. */
