@@ -7,6 +7,7 @@ import { checkGoogle } from './google.ts';
 import { checkFacebookPages } from './facebook.ts';
 import { mcpHealth } from './mcp.ts';
 import { oauthConfigured } from './oauth.ts';
+import { config } from '../config.ts';
 
 /**
  * Connector catalog. `maturity` describes the CODE, honestly:
@@ -24,7 +25,7 @@ export interface ConnectorType {
   requirements: string[];
   /** Platform restrictions the UI must show. */
   limitations: string[];
-  oauthProvider?: 'google' | 'canvas' | 'meta';
+  oauthProvider?: 'google' | 'canvas' | 'meta' | 'mcp';
   oauthReady?: boolean;
   docsUrl?: string;
 }
@@ -81,13 +82,38 @@ export function connectorCatalog(): ConnectorType[] {
       docsUrl: 'https://developers.facebook.com/documentation/pages-api',
     },
     {
+      type: 'canva',
+      name: 'Canva',
+      description: 'Busca y lee tus diseños, y crea o exporta diseños con tu aprobación. Usa el servidor oficial de Canva para asistentes.',
+      maturity: 'tested_mock',
+      authModes: ['oauth'],
+      requirements: [
+        `Conéctalo desde el ordenador donde está instalada Marla, abriendo ${config.PUBLIC_WEB_URL} (después funciona también en el móvil)`,
+        'Una cuenta de Canva: inicias sesión en la web de Canva y Marla nunca ve tu contraseña',
+      ],
+      limitations: [
+        'Crear y exportar diseños pide tu aprobación cada vez.',
+        'Lo que Canva permite depende de tu plan de Canva.',
+        'No tiene revisión periódica de cambios.',
+      ],
+      oauthProvider: 'mcp',
+      oauthReady: true,
+      docsUrl: 'https://www.canva.dev/docs/mcp/',
+    },
+    {
       type: 'mcp',
       name: 'Servidor MCP remoto',
       description: 'Cualquier servidor Model Context Protocol por HTTP (Streamable HTTP o SSE). Tú decides el permiso de cada herramienta.',
       maturity: 'tested_mock',
-      authModes: ['header'],
-      requirements: ['URL https del servidor MCP', 'Cabecera de autenticación si el servidor la pide'],
-      limitations: ['OAuth de MCP (autorización dinámica) aún no implementado: usa servidores con token o cabecera.'],
+      authModes: ['header', 'oauth'],
+      requirements: [
+        'URL https del servidor MCP',
+        'Cabecera de autenticación, o inicio de sesión OAuth si el servidor lo ofrece',
+        `Si usas OAuth, conéctalo desde el ordenador donde está instalada Marla (${config.PUBLIC_WEB_URL})`,
+      ],
+      limitations: ['Algunos proveedores solo aceptan aplicaciones registradas en su portal: en ese caso necesitas un Client ID.'],
+      oauthProvider: 'mcp',
+      oauthReady: true,
     },
     {
       type: 'custom_rest',
@@ -98,9 +124,9 @@ export function connectorCatalog(): ConnectorType[] {
       requirements: ['URL base https', 'Cabeceras de autenticación (opcional)'],
       limitations: [],
     },
-    ...['canva', 'slack', 'notion', 'dropbox', 'microsoft'].map<ConnectorType>((type) => ({
+    ...['slack', 'notion', 'dropbox', 'microsoft'].map<ConnectorType>((type) => ({
       type,
-      name: { canva: 'Canva', slack: 'Slack', notion: 'Notion', dropbox: 'Dropbox', microsoft: 'Microsoft 365' }[type]!,
+      name: { slack: 'Slack', notion: 'Notion', dropbox: 'Dropbox', microsoft: 'Microsoft 365' }[type]!,
       description: 'Sin adaptador nativo todavía. Si el proveedor ofrece un servidor MCP oficial, conéctalo como “Servidor MCP remoto”.',
       maturity: 'planned',
       authModes: [],

@@ -14,6 +14,7 @@ import { GithubClient } from '../connectors/github.ts';
 import { graphClient } from '../connectors/facebook.ts';
 import { callMcpTool, discoverMcpTools, validateMcpUrl } from '../connectors/mcp.ts';
 import { completeOAuth, startOAuth, type OAuthProviderId } from '../connectors/oauth.ts';
+import { isMcpPreset, MCP_PRESETS, presetOf } from '../connectors/mcpPresets.ts';
 import { proposeAction } from '../services/approvals.ts';
 import { audit, recordActivity } from '../services/audit.ts';
 import { requireAuth } from '../http/auth.ts';
@@ -27,7 +28,8 @@ function publicConnector(c: Awaited<ReturnType<typeof prisma.connectorAccount.fi
   return {
     id: c.id,
     type: c.type,
-    name: t?.name ?? c.type,
+    name: presetOf(c)?.name ?? t?.name ?? c.type,
+    preset: presetOf(c)?.id ?? null,
     label: c.label,
     status: c.status,
     mode: c.mode,
@@ -41,6 +43,14 @@ function publicConnector(c: Awaited<ReturnType<typeof prisma.connectorAccount.fi
     maturity: c.status === 'demo' ? 'tested_mock' : connected && c.lastError === null && c.lastSuccessAt ? 'operational' : connected ? 'connected_real' : (t?.maturity ?? 'implemented'),
     createdAt: c.createdAt,
   };
+}
+
+/** Pointing a preset (e.g. Canva) at another URL turns it into an ordinary MCP server: it is no longer the official one. */
+function mergeConfig(current: Record<string, unknown>, change: Record<string, unknown>): Prisma.InputJsonValue {
+  const { preset: _ignored, ...rest } = change;
+  const next: Record<string, unknown> = { ...current, ...rest };
+  if (next.url !== current.url) delete next.preset;
+  return next as Prisma.InputJsonValue;
 }
 
 export async function connectorRoutes(app: FastifyInstance) {
@@ -72,19 +82,27 @@ export async function connectorRoutes(app: FastifyInstance) {
     r.post('/api/connectors', async (req) => {
       const b = parseWith(
         z.object({
-          type: z.enum(['canvas', 'github', 'google', 'facebook_pages', 'mcp', 'custom_rest']),
+          type: z.enum(['canvas', 'github', 'google', 'facebook_pages', 'mcp', 'custom_rest', 'canva']),
           label: z.string().min(1).max(80),
           mode: z.enum(['token', 'oauth', 'demo', 'header']),
           config: z.record(z.string(), z.unknown()).optional(),
           credentials: z
-            .object({ token: z.string().max(4000).optional(), headers: z.record(z.string(), z.string().max(4000)).optional() })
+            .object({ token: z.string().max(4000).optional(), headers: z.record(z.string(), z.string().max(4000)).optional(), clientSecret: z.string().max(4000).optional() })
             .optional(),
           permissions: permissionsSchema.optional(),
         }),
         req.body,
       );
       const userId = req.user!.id;
-      const cfg = { ...(b.config ?? {}) } as Record<string, unknown>;
+      let cfg = { ...(b.config ?? {}) } as Record<string, unknown>;
+      delete cfg.preset; // set by the server only: it stands for the provider's official URL
+      // Catalog entries backed by an official MCP server are stored as ordinary MCP connectors.
+      let type: string = b.type;
+      if (isMcpPreset(b.type)) {
+        if (b.mode !== 'oauth') throw badRequest('Esta conexión usa OAuth');
+        type = 'mcp';
+        cfg = { url: MCP_PRESETS[b.type].url(), preset: b.type };
+      }
       if (b.type === 'canvas' && b.mode !== 'demo') {
         const url = String(cfg.baseUrl ?? '');
         if (!/^https:\/\//.test(url) && !(config.NODE_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1)/.test(url))) {
@@ -92,7 +110,7 @@ export async function connectorRoutes(app: FastifyInstance) {
         }
         cfg.baseUrl = url.replace(/\/+$/, '');
       }
-      if (b.type === 'mcp') validateMcpUrl(String(cfg.url ?? ''));
+      if (type === 'mcp') validateMcpUrl(String(cfg.url ?? ''));
       if (b.type === 'custom_rest' && !/^https:\/\//.test(String(cfg.baseUrl ?? '')) && config.NODE_ENV === 'production') {
         throw badRequest('La URL base debe usar https://');
       }
@@ -103,12 +121,14 @@ export async function connectorRoutes(app: FastifyInstance) {
         creds = b.type === 'canvas' ? { accessToken: b.credentials.token.trim() } : { token: b.credentials.token.trim() };
       } else if (b.mode === 'header') {
         creds = { headers: b.credentials?.headers ?? {} };
+      } else if (type === 'mcp' && b.credentials?.clientSecret) {
+        creds = { oauthClientSecret: b.credentials.clientSecret.trim() };
       }
 
       const c = await prisma.connectorAccount.create({
         data: {
           userId,
-          type: b.type,
+          type,
           label: b.label,
           mode: b.mode,
           status: b.mode === 'demo' ? 'demo' : 'not_configured',
@@ -175,7 +195,7 @@ export async function connectorRoutes(app: FastifyInstance) {
         where: { id: c.id },
         data: {
           ...(b.label ? { label: b.label } : {}),
-          ...(b.config ? { config: { ...asObject(c.config), ...b.config } as Prisma.InputJsonValue } : {}),
+          ...(b.config ? { config: mergeConfig(asObject(c.config), b.config) } : {}),
           permissions,
           ...(encryptedCredentials ? { encryptedCredentials } : {}),
         },
@@ -219,8 +239,8 @@ export async function connectorRoutes(app: FastifyInstance) {
     /* ------------------------------ OAuth ------------------------------ */
     // POST (not GET): starting OAuth creates server-side state, so it is CSRF-protected like any write.
     r.post<{ Params: { provider: string } }>('/api/oauth/:provider/start', async (req) => {
-      const provider = req.params.provider as OAuthProviderId;
-      if (!['google', 'canvas', 'meta'].includes(provider)) throw badRequest('Proveedor OAuth desconocido');
+      const provider = req.params.provider as OAuthProviderId | 'mcp';
+      if (!['google', 'canvas', 'meta', 'mcp'].includes(provider)) throw badRequest('Proveedor OAuth desconocido');
       const b = parseWith(z.object({ connectorId: z.string().min(1) }), req.body);
       return startOAuth(req.user!.id, provider, b.connectorId);
     });
@@ -235,6 +255,26 @@ export async function connectorRoutes(app: FastifyInstance) {
       const c = await getConnector(req.user!.id, req.params.id);
       if (c.type !== 'mcp') throw badRequest('No es un conector MCP');
       return discoverMcpTools(c);
+    });
+
+    /** Applies the preset's recommended permissions. Only on request: until then every tool stays blocked. */
+    r.post<{ Params: { id: string } }>('/api/connectors/:id/mcp-tools/recommended', async (req) => {
+      const c = await getConnector(req.user!.id, req.params.id);
+      const preset = presetOf(c);
+      if (!preset) throw badRequest('Este conector no tiene permisos recomendados: elige el permiso de cada herramienta');
+      const tools = await prisma.mcpTool.findMany({ where: { connectorId: c.id } });
+      const allowed = tools.filter((t) => preset.recommended[t.name]);
+      if (!allowed.length) throw badRequest('El servidor no ofrece ninguna de las herramientas recomendadas: elige el permiso de cada herramienta');
+      const before = permissionsOf(c);
+      await prisma.$transaction([
+        ...tools.map((t) => prisma.mcpTool.update({ where: { id: t.id }, data: { permission: preset.recommended[t.name] ?? 'blocked' } })),
+        prisma.connectorAccount.update({ where: { id: c.id }, data: { permissions: { ...before, action: true } } }),
+      ]);
+      await audit({
+        userId: c.userId, actor: 'user', action: 'mcp.recommended_permissions', connector: 'mcp', result: 'success',
+        details: { preset: preset.id, read: allowed.filter((t) => preset.recommended[t.name] === 'read').map((t) => t.name), action: allowed.filter((t) => preset.recommended[t.name] === 'action').map((t) => t.name) },
+      });
+      return { read: allowed.filter((t) => preset.recommended[t.name] === 'read').length, action: allowed.filter((t) => preset.recommended[t.name] === 'action').length, blocked: tools.length - allowed.length };
     });
 
     r.patch<{ Params: { id: string; toolId: string } }>('/api/connectors/:id/mcp-tools/:toolId', async (req) => {
@@ -254,15 +294,16 @@ export async function connectorRoutes(app: FastifyInstance) {
       if (!tool) throw notFound('Herramienta');
       if (tool.permission === 'blocked') throw badRequest('Esta herramienta está bloqueada');
       if (tool.permission === 'action') {
+        const texts = presetOf(c)?.actionTexts[tool.name];
         const a = await proposeAction({
           userId: c.userId,
           connectorId: c.id,
           action: 'mcp.call',
-          title: `Ejecutar ${tool.name} en ${c.label}`,
+          title: texts?.title ?? `Ejecutar ${tool.name} en ${c.label}`,
           targetAccount: c.label,
           destination: asObject<{ url?: string }>(c.config).url ?? c.label,
           payload: { tool: tool.name, arguments: b.arguments },
-          consequences: tool.description ?? 'Herramienta con efectos externos.',
+          consequences: texts?.consequences ?? tool.description ?? 'Herramienta con efectos externos.',
         });
         return { approvalId: a.id };
       }

@@ -1,7 +1,8 @@
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Check, Info, X } from 'lucide-react';
+import { AlertTriangle, Check, ExternalLink, Info, X } from 'lucide-react';
 import { api, errMsg } from '../lib/api.ts';
+import { resultLinks } from '../lib/links.ts';
 import { useI18n } from '../i18n/index.tsx';
 import type { Approval } from '../lib/types.ts';
 import { Button, Card, ErrorState, Notice, PageHeader, Spinner } from '../components/ui.tsx';
@@ -10,8 +11,10 @@ import { ApprovalStatusBadge, KV, When } from '../components/common.tsx';
 /** Extracts human-readable text fields from the exact payload, so the person sees precisely what will be sent. */
 function textFields(payload: unknown): [string, string][] {
   if (!payload || typeof payload !== 'object') return [];
-  return Object.entries(payload as Record<string, unknown>).filter(
-    (e): e is [string, string] => typeof e[1] === 'string' && ['message', 'body', 'content', 'text', 'comment', 'title'].includes(e[0]),
+  // MCP calls nest what will be sent under "arguments".
+  const { arguments: args, ...own } = payload as Record<string, unknown>;
+  return Object.entries({ ...own, ...(args && typeof args === 'object' ? args : {}) }).filter(
+    (e): e is [string, string] => typeof e[1] === 'string' && ['message', 'body', 'content', 'text', 'comment', 'title', 'brief'].includes(e[0]),
   );
 }
 
@@ -98,6 +101,11 @@ export default function ApprovalPage() {
         {a.result != null && (
           <div className="mt-4">
             <h2 className="mb-1 text-sm font-semibold">{t('appr.result')}</h2>
+            {resultLinks(a.result).map((u) => (
+              <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="mb-2 flex items-center gap-1 text-sm break-all text-brand-600 hover:underline">
+                <ExternalLink className="h-4 w-4 shrink-0" /> {u}
+              </a>
+            ))}
             <pre className="max-h-60 overflow-auto rounded-lg bg-slate-100 p-3 text-xs dark:bg-slate-800">{JSON.stringify(a.result, null, 2)}</pre>
           </div>
         )}

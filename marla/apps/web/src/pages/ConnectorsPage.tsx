@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink, KeyRound, Plug, PlugZap, RefreshCw, Trash2, Unplug, Wrench } from 'lucide-react';
+import { ExternalLink, KeyRound, Plug, PlugZap, RefreshCw, ShieldCheck, Trash2, Unplug, Wrench } from 'lucide-react';
 import { MCP_TOOL_PERMISSIONS } from '@marla/shared';
 import { api, errMsg } from '../lib/api.ts';
 import { useI18n, type MessageKey } from '../i18n/index.tsx';
@@ -132,6 +132,15 @@ function AccountCard({ c, entry }: { c: Connector; entry?: CatalogEntry }) {
   const disconnect = useMutation({ mutationFn: () => api(`/api/connectors/${c.id}/disconnect`, { method: 'POST' }), onSuccess: invalidate });
   const remove = useMutation({ mutationFn: () => api(`/api/connectors/${c.id}`, { method: 'DELETE' }), onSuccess: invalidate });
   const reauth = useMutation({ mutationFn: () => startOAuth(entry?.oauthProvider ?? '', c.id) });
+  const recommend = useMutation({
+    mutationFn: () => api<{ read: number; action: number; blocked: number }>(`/api/connectors/${c.id}/mcp-tools/recommended`, { method: 'POST' }),
+    onSuccess: () => {
+      invalidate();
+      void qc.invalidateQueries({ queryKey: ['mcp-tools', c.id] });
+    },
+  });
+  const tools = useQuery({ queryKey: ['mcp-tools', c.id], queryFn: () => api<McpTool[]>(`/api/connectors/${c.id}/mcp-tools`), enabled: Boolean(c.preset) && c.status === 'connected' });
+  const allBlocked = Boolean(c.preset) && Boolean(tools.data?.length) && tools.data!.every((x) => x.permission === 'blocked');
   const [showTools, setShowTools] = useState(false);
   const needsAuth = c.mode === 'oauth' && (c.status === 'not_configured' || c.status === 'disconnected' || c.status === 'error');
 
@@ -161,7 +170,18 @@ function AccountCard({ c, entry }: { c: Connector; entry?: CatalogEntry }) {
       </fieldset>
       {patch.isError && <p className="mt-1 text-xs text-red-600">{errMsg(patch.error)}</p>}
       {test.data && <p className={`mt-2 text-sm ${test.data.ok ? 'text-emerald-700' : 'text-red-600'}`}>{test.data.ok ? `✓ ${test.data.result?.summary ?? ''}` : test.data.error ?? test.data.result?.summary}</p>}
+      {allBlocked && <p className="mt-2 text-sm text-amber-700 dark:text-amber-400">{t('conn.toolsBlocked')}</p>}
+      {recommend.data && <p className="mt-2 text-sm text-emerald-700">{t('conn.recommendedDone', recommend.data)}</p>}
+      {recommend.isError && <p className="mt-2 text-sm text-red-600">{errMsg(recommend.error)}</p>}
+      {Boolean(c.preset) && c.status === 'connected' && !allBlocked && !c.permissions.ai && Boolean(tools.data?.length) && (
+        <p className="mt-2 text-sm text-amber-700 dark:text-amber-400">{t('conn.recommendedAi')}</p>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
+        {Boolean(c.preset) && c.status === 'connected' && (
+          <Button size="sm" variant={allBlocked ? 'primary' : undefined} loading={recommend.isPending} onClick={() => window.confirm(t('conn.recommendedConfirm')) && recommend.mutate()} icon={<ShieldCheck className="h-3.5 w-3.5" />}>
+            {t('conn.recommended')}
+          </Button>
+        )}
         {needsAuth && entry?.oauthProvider && (
           <Button size="sm" variant="primary" disabled={!entry.oauthReady} loading={reauth.isPending} onClick={() => reauth.mutate()} icon={<KeyRound className="h-3.5 w-3.5" />}>
             {t('conn.oauth')}
@@ -247,6 +267,8 @@ function AddConnectorModal({ entry, onClose }: { entry: CatalogEntry; onClose: (
   const [token, setToken] = useState('');
   const [headers, setHeaders] = useState('');
   const [healthPath, setHealthPath] = useState('');
+  const [clientId, setClientId] = useState('');
+  const [clientSecret, setClientSecret] = useState('');
 
   const create = useMutation({
     mutationFn: async () => {
@@ -260,6 +282,10 @@ function AddConnectorModal({ entry, onClose }: { entry: CatalogEntry; onClose: (
       const body: Record<string, unknown> = { type: entry.type, label, mode, config };
       if (mode === 'token') body.credentials = { token };
       if (mode === 'header') body.credentials = { headers: parseHeaders(headers) };
+      if (entry.type === 'mcp' && mode === 'oauth' && clientId) {
+        config.oauthClientId = clientId.trim();
+        if (clientSecret) body.credentials = { clientSecret };
+      }
       const c = await api<Connector>('/api/connectors', { body });
       if (mode === 'oauth' && entry.oauthProvider) {
         await startOAuth(entry.oauthProvider, c.id);
@@ -270,6 +296,8 @@ function AddConnectorModal({ entry, onClose }: { entry: CatalogEntry; onClose: (
       void qc.invalidateQueries({ queryKey: ['connectors'] });
       if (c.status !== 'error') onClose();
     },
+    // The account may exist even when starting OAuth failed: show it so it can be retried or removed.
+    onError: () => void qc.invalidateQueries({ queryKey: ['connectors'] }),
   });
 
   const submit = (e: FormEvent) => {
@@ -311,6 +339,15 @@ function AddConnectorModal({ entry, onClose }: { entry: CatalogEntry; onClose: (
         )}
         {mode === 'header' && (
           <Field label={t('conn.headers')}>{(id) => <textarea id={id} rows={3} value={headers} onChange={(e) => setHeaders(e.target.value)} placeholder="Authorization: Bearer …" autoComplete="off" spellCheck={false} />}</Field>
+        )}
+        {entry.type === 'mcp' && mode === 'oauth' && (
+          <details className="text-sm">
+            <summary className="cursor-pointer text-slate-500">{t('conn.manualClient')}</summary>
+            <div className="mt-2 flex flex-col gap-3">
+              <Field label="Client ID" hint={t('common.optional')}>{(id) => <input id={id} autoComplete="off" value={clientId} onChange={(e) => setClientId(e.target.value)} />}</Field>
+              <Field label="Client secret" hint={t('common.optional')}>{(id) => <input id={id} type="password" autoComplete="off" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} />}</Field>
+            </div>
+          </details>
         )}
         <ul className="list-disc pl-5 text-xs text-slate-500">
           {entry.requirements.map((r) => (

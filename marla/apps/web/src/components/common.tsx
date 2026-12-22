@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { TaskStatus } from '@marla/shared';
 import { useI18n, type MessageKey } from '../i18n/index.tsx';
+import { splitLinks } from '../lib/links.ts';
 import { fmtDate, relTime, splitProvenance } from '../lib/format.ts';
 import type { Activity, Approval } from '../lib/types.ts';
 import { Badge, type Tone } from './ui.tsx';
@@ -51,6 +52,18 @@ const provTone: Record<string, Tone> = { verified: 'green', user: 'blue', assump
 const provKey: Record<string, MessageKey> = { verified: 'prov.verified', user: 'prov.user', assumption: 'prov.assumption', suggestion: 'prov.suggestion' };
 
 /** Renders assistant text with provenance labels as colored badges (verified / user-provided / assumption / suggestion). */
+function Linkified({ text }: { text: string }) {
+  return splitLinks(text).map((p, i) =>
+    p.href ? (
+      <a key={i} href={p.href} target="_blank" rel="noopener noreferrer" className="break-all text-brand-600 underline">
+        {p.text}
+      </a>
+    ) : (
+      p.text
+    ),
+  );
+}
+
 export function ProvenanceText({ text }: { text: string }) {
   const { t } = useI18n();
   const segments = splitProvenance(text);
@@ -65,7 +78,7 @@ export function ProvenanceText({ text }: { text: string }) {
                 <Badge tone={provTone[s.provenance!] ?? 'slate'}>{t(provKey[s.provenance!]!)}</Badge>
               </span>
             )}
-            {s.text}
+            <Linkified text={s.text} />
           </span>
         );
       })}

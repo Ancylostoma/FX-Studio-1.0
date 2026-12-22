@@ -21,7 +21,8 @@
 | Grupos de Facebook | **Bloqueado** como integración directa | — | Solo modo asistido (pegar) o importación | Publicación manual por ti |
 | Servidor MCP remoto | Probado con datos simulados | Cabecera/token | Herramientas con permiso `read` | Herramientas con permiso `action` |
 | API REST personalizada | Probado con datos simulados | Cabeceras | `GET` | Otros métodos |
-| Canva, Slack, Notion, Dropbox, Microsoft 365, Google Drive | Planificado (sin adaptador nativo) | — | Vía servidor MCP oficial, si el proveedor lo ofrece | Según permiso por herramienta |
+| Canva | Probado con datos simulados; el inicio de sesión real llega hasta la página de permiso de Canva | OAuth (sin registrar ninguna app) | Buscar y leer diseños, listar carpetas | Crear y exportar diseños, siempre con aprobación |
+| Slack, Notion, Dropbox, Microsoft 365, Google Drive | Planificado (sin adaptador nativo) | — | Vía servidor MCP oficial, si el proveedor lo ofrece | Según permiso por herramienta |
 
 > Canvas LMS (plataforma educativa de Instructure) y Canva (diseño gráfico) son productos distintos y aquí se tratan por separado.
 
@@ -40,6 +41,21 @@
 **Sin credenciales:** el modo demo usa datos de ejemplo claramente marcados como tales, para probar la sección Académica.
 
 Documentación oficial: https://developerdocs.instructure.com/services/canvas
+
+## Canva
+
+**Qué hace:** usa el [servidor MCP oficial de Canva](https://www.canva.dev/docs/mcp/) (`https://mcp.canva.com/mcp`). Puede buscar y leer tus diseños, y proponer crear o exportar uno. Cada creación o exportación espera tu aprobación.
+
+**Conectar:**
+1. En el ordenador donde está instalada Marla, abre `http://localhost:8787` (Canva devuelve la respuesta a esa dirección, así que desde el móvil no funciona este paso; una vez conectado, sí se usa desde el móvil).
+2. *Aplicaciones conectadas → Canva → Conectar*. Inicias sesión en la web de Canva y aceptas. Marla nunca ve tu contraseña.
+3. En la tarjeta de Canva, *Activar lo recomendado* y después el permiso *Enviar datos a la IA*.
+
+**Permisos recomendados:** lectura para buscar, leer y consultar; aprobación para `create-design` y `export-design`; todo lo demás (comentar, mover, editar, borrar…) queda bloqueado hasta que lo cambies en *Herramientas MCP*. Las herramientas nuevas que Canva publique empiezan bloqueadas.
+
+**Estado de las pruebas:** el registro, PKCE, la renovación de tokens, los permisos y la espera del diseño están probados contra un servidor simulado. Contra el Canva real se ha comprobado que acepta el registro de Marla y su dirección de retorno; lo que ocurre después de iniciar sesión necesita una cuenta real.
+
+`CANVA_MCP_URL` cambia la dirección del servidor, solo por si Canva la mueve.
 
 ## Facebook: Páginas y Grupos
 
@@ -66,9 +82,10 @@ Token *fine-grained* con permisos de lectura de notificaciones, issues y pull re
 - Flujo: añadir → probar (diagnóstico y health check) → descubrir herramientas → asignar permiso a cada herramienta → activar.
 - Permisos por herramienta: `blocked` (por defecto para las nuevas), `read`, `draft` y `action` (requiere aprobación en cada uso).
 - Timeouts, logs de llamadas en la actividad y comprobación periódica de salud.
-- **Limitación:** la autorización OAuth dinámica de MCP aún no está implementada; usa servidores que acepten token o cabecera.
+- Autenticación: cabecera fija, u OAuth como lo define la especificación MCP (descubrimiento, registro dinámico, PKCE y renovación automática). Si el proveedor no registra aplicaciones automáticamente, crea una en su portal con la URI `${PUBLIC_API_URL}/api/oauth/callback` e introduce su Client ID en *Avanzado*.
+- El token solo se envía a la URL para la que se autorizó: si cambias la URL hay que autorizar de nuevo.
 
-Catálogo de entradas sugeridas: Gmail, Calendar, Drive, GitHub, Slack, Notion, Canvas, Canva, Dropbox, Microsoft y REST personalizado. Las que no tienen adaptador nativo indican que se conectan a través del servidor MCP oficial del proveedor, si existe.
+Catálogo de entradas sugeridas: Gmail, Calendar, Drive, GitHub, Slack, Notion, Canvas, Dropbox, Microsoft y REST personalizado. Las que no tienen adaptador nativo indican que se conectan a través del servidor MCP oficial del proveedor, si existe.
 
 ## API REST personalizada
 

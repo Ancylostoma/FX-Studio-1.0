@@ -97,6 +97,8 @@ export interface Notification {
 export interface Connector {
   id: string;
   type: string;
+  /** Catalog entry backed by an official MCP server, e.g. "canva". */
+  preset?: string | null;
   name: string;
   label: string;
   status: string;

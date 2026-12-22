@@ -19,6 +19,7 @@ Asistente personal de IA, autoalojado y extensible: conversa, planifica, gestion
 - **Aprobaciones**: toda acción externa muestra acción, cuenta, contenido exacto, destino y consecuencias; una aprobación vale **una sola vez** y caduca. Registro de auditoría y **botón STOP** que detiene toda la automatización.
 - **Facebook Community Manager honesto**: Páginas vía Graph API oficial; Grupos en modo asistido (pegas el contenido) o importación autorizada, porque la API de Grupos se retiró en abril de 2024. Nunca se muestra un grupo como "conectado".
 - **Canvas LMS**: cursos, tareas, entregas próximas, anuncios, módulos, plan de estudio. **Nunca entrega tareas ni exámenes.** (Canvas LMS ≠ Canva.)
+- **Canva**: buscar y leer diseños; crear y exportar con aprobación, mediante su servidor oficial. Ver [CONNECTORS.md](CONNECTORS.md#canva).
 - **MCP**: servidores remotos (Streamable HTTP/SSE) con descubrimiento de herramientas y permiso por herramienta: *bloqueada / lectura / borrador / acción*.
 - **Notificaciones** in-app (SSE en tiempo real), push Android (FCM HTTP v1) y correo (SMTP).
 - Interfaz en **español** (por defecto) e **inglés**.
@@ -45,6 +46,12 @@ docker compose up -d --build
 ```
 
 **En Windows** puedes saltarte los pasos anteriores: con Docker Desktop abierto, abre PowerShell en la carpeta `marla` y ejecuta `powershell -ExecutionPolicy Bypass -File scripts\windows-setup.ps1`. El script crea `.env` con una contraseña y una clave aleatorias, arranca la pila y espera a que responda.
+
+**Actualizar en Windows** conservando la cuenta y los datos (encuentra sola la carpeta y no toca `.env` ni la base de datos):
+
+```powershell
+irm https://raw.githubusercontent.com/Ancylostoma/FX-Studio-1.0/claude/youthful-sagan-8qrkgi/marla/scripts/windows-update.ps1 | iex
+```
 
 Abre `http://localhost:8787`. La primera cuenta registrada es la del propietario; después el registro queda cerrado (`ALLOW_REGISTRATION=false`). Luego, en **Ajustes → Proveedores de IA**, añade tu proveedor (clave de Anthropic, endpoint compatible con OpenAI u Ollama).
 

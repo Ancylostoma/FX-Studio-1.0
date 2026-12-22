@@ -1,14 +1,19 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
+import { StreamableHTTPClientTransport, StreamableHTTPError } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { SSEClientTransport, SseError } from '@modelcontextprotocol/sdk/client/sse.js';
 import type { ConnectorAccount } from '../generated/prisma/client.ts';
 import { prisma, asObject, Prisma } from '../db.ts';
 import { badRequest } from '../lib/errors.ts';
 import { redactString } from '../lib/redact.ts';
-import { credentialsOf, markHealth } from './base.ts';
+import { credentialsOf, getConnector, markHealth } from './base.ts';
+import { mcpAccessToken, type McpCredentials } from './mcpOAuth.ts';
+import { presetOf } from './mcpPresets.ts';
+import { validateMcpUrl } from './mcpUrl.ts';
+
+export { validateMcpUrl };
 
 /* Remote MCP servers (Streamable HTTP, with legacy SSE fallback).
- * Auth: static headers (e.g. Authorization: Bearer …) stored encrypted.
+ * Auth: OAuth (mcpOAuth.ts) or static headers (e.g. Authorization: Bearer …), stored encrypted.
  * Every discovered tool starts as "blocked"; the user explicitly sets read / draft / action. */
 
 export interface McpConfig {
@@ -16,29 +21,32 @@ export interface McpConfig {
   transport?: 'streamable_http' | 'sse' | 'auto';
   timeoutMs?: number;
 }
-interface McpCredentials {
-  headers?: Record<string, string>;
-}
 
-export function validateMcpUrl(raw: string, allowInsecureLocal = process.env.NODE_ENV !== 'production'): URL {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    throw badRequest('URL de servidor MCP inválida');
-  }
-  const local = ['localhost', '127.0.0.1', '::1'].includes(url.hostname);
-  if (url.protocol !== 'https:' && !(allowInsecureLocal && local && url.protocol === 'http:')) {
-    throw badRequest('Los servidores MCP remotos deben usar https://');
-  }
-  return url;
+/**
+ * The server rejected our credentials. Only transport-level 401s count: a tool that ran and then
+ * reports a "401" of its own must never be repeated.
+ */
+function isUnauthorized(err: unknown): boolean {
+  return (err instanceof StreamableHTTPError || err instanceof SseError) && err.code === 401;
 }
 
 async function withClient<T>(c: ConnectorAccount, fn: (client: Client) => Promise<T>): Promise<T> {
+  if (c.mode !== 'oauth') return connectAndRun(c, credentialsOf<McpCredentials>(c)?.headers ?? {}, fn);
+  const token = await mcpAccessToken(c);
+  try {
+    return await connectAndRun(c, { authorization: `Bearer ${token}` }, fn);
+  } catch (err) {
+    if (!isUnauthorized(err)) throw err;
+    // Rejected before its expected expiry: refresh once. A 401 means the call was not executed, so retrying is safe.
+    const renewed = await mcpAccessToken(await getConnector(c.userId, c.id), token);
+    return connectAndRun(c, { authorization: `Bearer ${renewed}` }, fn);
+  }
+}
+
+async function connectAndRun<T>(c: ConnectorAccount, headers: Record<string, string>, fn: (client: Client) => Promise<T>): Promise<T> {
   const cfg = asObject<McpConfig>(c.config);
   if (!cfg.url) throw badRequest('El conector MCP no tiene URL');
   const url = validateMcpUrl(cfg.url);
-  const headers = credentialsOf<McpCredentials>(c)?.headers ?? {};
   const timeout = cfg.timeoutMs ?? 20000;
   let client = new Client({ name: 'marla-ai-assistant', version: '0.1.0' });
   const connect = async (kind: 'streamable_http' | 'sse') => {
@@ -60,7 +68,7 @@ async function withClient<T>(c: ConnectorAccount, fn: (client: Client) => Promis
     try {
       await connect('streamable_http');
     } catch (err) {
-      if (mode === 'streamable_http') throw err;
+      if (mode === 'streamable_http' || isUnauthorized(err)) throw err;
       await connect('sse');
     }
   }
@@ -106,7 +114,7 @@ export async function discoverMcpTools(c: ConnectorAccount) {
   }
 }
 
-export async function callMcpTool(c: ConnectorAccount, name: string, args: Record<string, unknown>) {
+export async function callMcpTool(c: ConnectorAccount, name: string, args: Record<string, unknown>): Promise<McpCallResult> {
   const cfg = asObject<McpConfig>(c.config);
   const timeout = cfg.timeoutMs ?? 30000;
   return withClient(c, async (client) => {
@@ -118,6 +126,73 @@ export async function callMcpTool(c: ConnectorAccount, name: string, args: Recor
       .slice(0, 20000);
     return { isError: Boolean(result.isError), text, structured: result.structuredContent ?? null };
   });
+}
+
+export interface McpCallResult {
+  isError: boolean;
+  text: string;
+  structured: unknown;
+}
+
+/** Finds a string field anywhere in a tool result (servers answer with structured content or JSON in the text). */
+function findField(result: McpCallResult, field: string): string | null {
+  const search = (v: unknown, depth: number): string | null => {
+    if (!v || typeof v !== 'object' || depth > 6) return null;
+    const own = (v as Record<string, unknown>)[field];
+    if (typeof own === 'string' && own) return own;
+    if (typeof own === 'number') return String(own);
+    for (const child of Object.values(v)) {
+      const hit = search(child, depth + 1);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  let fromText: unknown = null;
+  try {
+    fromText = JSON.parse(result.text);
+  } catch {
+    // Plain text answer.
+  }
+  return search(result.structured, 0) ?? search(fromText, 0);
+}
+
+/**
+ * Calls a tool the user has approved. When it only starts a background job (Canva generates designs
+ * that way), waits for the job so the approval ends with the finished result, not with a job id.
+ */
+export async function callApprovedMcpTool(
+  c: ConnectorAccount,
+  name: string,
+  args: Record<string, unknown>,
+  opts: { maxWaitMs?: number; sleep?: (ms: number) => Promise<void> } = {},
+): Promise<McpCallResult> {
+  const first = await callMcpTool(c, name, args);
+  const statusTool = presetOf(c)?.jobs[name];
+  if (!statusTool || first.isError) return first;
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  let left = opts.maxWaitMs ?? 150_000;
+  let result = first;
+  const jobId = findField(first, 'job_id');
+  while (jobId && left > 0) {
+    const continuation = findField(result, 'continuation_token');
+    if (!continuation) break; // no token: nothing left to wait for
+    const seconds = Math.min(Math.max(Number(findField(result, 'wait_seconds')) || 5, 2), 30);
+    await sleep(seconds * 1000);
+    left -= seconds * 1000;
+    const next = await callMcpTool(c, statusTool, { job_id: jobId, continuation_token: continuation });
+    if (next.isError) return next;
+    result = next;
+    if (/^(completed?|success|succeeded|done|failed|error)$/i.test(findField(next, 'status') ?? '')) break;
+  }
+  return result;
+}
+
+/** https links in a tool result (documents first, then the rest), so the person can open what was created. */
+export function resultLinks(result: McpCallResult): string[] {
+  const all = `${result.text} ${JSON.stringify(result.structured ?? '')}`.match(/https:\/\/[^\s"'<>\\)\]}]+/g) ?? [];
+  const links = [...new Set(all.map((u) => u.replace(/[.,;:]+$/, '')))];
+  const isDocument = (u: string) => /\/(design|d)\//.test(u);
+  return [...links.filter(isDocument), ...links.filter((u) => !isDocument(u))].slice(0, 3);
 }
 
 export async function mcpHealth(c: ConnectorAccount) {

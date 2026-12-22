@@ -6,6 +6,7 @@ import { permissionsOf } from '../connectors/base.ts';
 import { runConnectorCheck } from '../connectors/registry.ts';
 import { academicOverview, canvasSource, type CanvasConfig } from '../connectors/canvas.ts';
 import { callMcpTool } from '../connectors/mcp.ts';
+import { presetOf } from '../connectors/mcpPresets.ts';
 import { customRestRequest } from '../connectors/customRest.ts';
 import { proposeAction } from '../services/approvals.ts';
 import { recordActivity } from '../services/audit.ts';
@@ -397,18 +398,21 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
   const mcpConnectors = (await readableConnectors(user.id)).filter((c) => c.type === 'mcp');
   for (const c of mcpConnectors) {
     const perms = permissionsOf(c);
+    const preset = presetOf(c);
     const mtools = await prisma.mcpTool.findMany({ where: { connectorId: c.id, permission: { not: 'blocked' } } });
     for (const t of mtools) {
       if (t.permission === 'action' && !perms.action) continue;
       const name = `mcp_${c.id.slice(-6)}_${t.name}`.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
       const schema = asObject<JsonSchema>(t.inputSchema);
+      const properties = Object.fromEntries(Object.entries(schema.properties ?? {}).filter(([k]) => !preset?.hiddenProperties.includes(k)));
+      const texts = preset?.actionTexts[t.name];
       tools.push({
         kind: t.permission === 'action' ? 'action' : t.permission === 'draft' ? 'draft' : 'read',
         connector: 'mcp',
         def: {
           name,
           description: `[MCP ${c.label}${t.permission === 'action' ? ' · requiere aprobación' : ''}] ${t.description ?? t.name}`.slice(0, 1000),
-          inputSchema: { type: 'object', properties: schema.properties ?? {}, ...(schema.required ? { required: schema.required } : {}) },
+          inputSchema: { type: 'object', properties, ...(schema.required ? { required: schema.required } : {}) },
         },
         async execute(ctx, input) {
           if (t.permission === 'action') {
@@ -417,11 +421,11 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
               runId: ctx.runId,
               connectorId: c.id,
               action: 'mcp.call',
-              title: `Ejecutar ${t.name} en ${c.label}`,
+              title: texts?.title ?? `Ejecutar ${t.name} en ${c.label}`,
               targetAccount: c.label,
               destination: asObject<{ url?: string }>(c.config).url ?? c.label,
               payload: { tool: t.name, arguments: input },
-              consequences: t.description ?? 'Ejecuta una herramienta con efectos externos en el servidor MCP.',
+              consequences: texts?.consequences ?? t.description ?? 'Ejecuta una herramienta con efectos externos en el servidor MCP.',
             });
             return `Acción propuesta y pendiente de aprobación (id ${a.id}). NO se ha ejecutado todavía.`;
           }

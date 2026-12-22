@@ -3,7 +3,9 @@ import { prisma, asObject } from '../db.ts';
 import { decryptSecret, encryptSecret, pkcePair, randomToken } from '../lib/crypto.ts';
 import { AppError, badRequest } from '../lib/errors.ts';
 import { fetchJson } from '../lib/http.ts';
-import { saveCredentials } from './base.ts';
+import { getConnector, saveCredentials } from './base.ts';
+import { discoverMcpTools } from './mcp.ts';
+import { beginMcpOAuth, finishMcpOAuth } from './mcpOAuth.ts';
 import { audit } from '../services/audit.ts';
 
 /* Generic OAuth 2.0 authorization-code flow with state validation and PKCE (S256) where supported. */
@@ -86,9 +88,21 @@ export function oauthConfigured(provider: OAuthProviderId): boolean {
 
 export const redirectUri = () => `${config.PUBLIC_API_URL.replace(/\/$/, '')}/api/oauth/callback`;
 
-export async function startOAuth(userId: string, provider: OAuthProviderId, connectorId: string) {
+const STATE_TTL_MS = 10 * 60_000;
+
+/** `mcp` discovers the provider at run time; the others are configured on the server. */
+export async function startOAuth(userId: string, provider: OAuthProviderId | 'mcp', connectorId: string) {
   const connector = await prisma.connectorAccount.findFirst({ where: { id: connectorId, userId } });
   if (!connector) throw badRequest('Conector no encontrado');
+  if (provider === 'mcp') {
+    if (connector.type !== 'mcp' || connector.mode !== 'oauth') throw badRequest('Este conector no usa OAuth');
+    const state = randomToken(32);
+    const { url, codeVerifier } = await beginMcpOAuth(connector, redirectUri(), state);
+    await prisma.oAuthState.create({
+      data: { userId, provider, state, connectorId, encryptedVerifier: encryptSecret(codeVerifier), redirectUri: redirectUri(), expiresAt: new Date(Date.now() + STATE_TTL_MS) },
+    });
+    return { url };
+  }
   const canvasBase = provider === 'canvas' ? asObject<{ baseUrl?: string }>(connector.config).baseUrl : undefined;
   const s = spec(provider, canvasBase);
   if (!s.clientId || !s.clientSecret) {
@@ -108,7 +122,7 @@ export async function startOAuth(userId: string, provider: OAuthProviderId, conn
       connectorId,
       encryptedVerifier: pkce ? encryptSecret(pkce.verifier) : null,
       redirectUri: redirectUri(),
-      expiresAt: new Date(Date.now() + 10 * 60_000),
+      expiresAt: new Date(Date.now() + STATE_TTL_MS),
     },
   });
   const url = new URL(s.authUrl);
@@ -158,6 +172,13 @@ export async function completeOAuth(state: string, code: string) {
     ? await prisma.connectorAccount.findFirst({ where: { id: row.connectorId, userId: row.userId } })
     : null;
   if (!connector) throw badRequest('Conector no encontrado');
+  if (row.provider === 'mcp') {
+    await finishMcpOAuth(connector, code, decryptSecret(row.encryptedVerifier!));
+    // "Connected" only after the server accepts the token and lists its tools (it marks the account's health).
+    await discoverMcpTools(await getConnector(row.userId, connector.id));
+    await audit({ userId: row.userId, actor: 'user', action: 'connector.oauth_connected', connector: 'mcp', result: 'success' });
+    return { userId: row.userId, connector };
+  }
   const provider = row.provider as OAuthProviderId;
   const canvasBase = provider === 'canvas' ? asObject<{ baseUrl?: string }>(connector.config).baseUrl : undefined;
   const s = spec(provider, canvasBase);
