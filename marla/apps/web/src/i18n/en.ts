@@ -301,6 +301,8 @@ export const en: Record<MessageKey, string> = {
   'appr.status.failed': 'Failed',
   'appr.status.expired': 'Expired',
   'appr.result': 'Result',
+  'appr.running': 'Working on it… it can take a couple of minutes. The result will appear in the conversation.',
+  'appr.details': 'See all the data',
 
   'set.profile': 'Profile',
   'set.language': 'Language',

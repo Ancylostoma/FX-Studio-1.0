@@ -5,6 +5,7 @@ import { prisma } from '../db.ts';
 import { AppError, notFound } from '../lib/errors.ts';
 import { createPendingRun, runAgent } from '../agent/runner.ts';
 import { agentRunsQueue } from '../queue.ts';
+import { conversationApprovals } from '../services/approvals.ts';
 import { requireAuth } from '../http/auth.ts';
 import { parseWith } from '../http/validate.ts';
 
@@ -46,7 +47,8 @@ export async function chatRoutes(app: FastifyInstance) {
       select: { id: true, role: true, content: true, toolCalls: true, toolName: true, runId: true, createdAt: true },
     });
     const runs = await prisma.agentRun.findMany({ where: { conversationId: conv.id }, orderBy: { createdAt: 'desc' }, take: 5 });
-    return { conversation: conv, messages, runs };
+    const approvals = await conversationApprovals(req.user!.id, conv.id, ['pending', 'executing']);
+    return { conversation: conv, messages, runs, approvals };
   });
 
   /** Sends a message: creates a run and executes it in the worker (or inline). */

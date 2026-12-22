@@ -7,12 +7,15 @@ import { useI18n } from '../i18n/index.tsx';
 import { createRecognizer, speechSupported } from '../lib/speech.ts';
 import type { Activity, Approval, Conversation, Message, Provider, Run } from '../lib/types.ts';
 import { Button, EmptyState, ErrorState, Notice, Spinner } from '../components/ui.tsx';
+import { ApprovalCard } from '../components/approval.tsx';
 import { ActivityItem, ApprovalRow, ProvenanceLegend, ProvenanceText, StatusBadge, When } from '../components/common.tsx';
 
 interface ConversationDetail {
   conversation: Conversation;
   messages: Message[];
   runs: Run[];
+  /** Actions of this conversation waiting for the person, or being executed. */
+  approvals?: Approval[];
 }
 
 const ACTIVE = ['pending', 'running'];
@@ -119,7 +122,7 @@ function ChatView({ id }: { id: string }) {
     queryKey: ['conversation', id],
     queryFn: () => api<ConversationDetail>(`/api/conversations/${id}`),
     // Poll as a fallback while a run is active (SSE invalidates sooner when connected).
-    refetchInterval: (q) => (q.state.data?.runs.some((r) => ACTIVE.includes(r.status)) ? 2500 : false),
+    refetchInterval: (q) => (q.state.data?.runs.some((r) => ACTIVE.includes(r.status)) || q.state.data?.approvals?.some((a) => a.status === 'executing') ? 2500 : false),
   });
   const activeRun = conv.data?.runs.find((r) => ACTIVE.includes(r.status) || r.status === 'awaiting_approval');
   const latestRun = conv.data?.runs[0];
@@ -139,7 +142,7 @@ function ChatView({ id }: { id: string }) {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' });
-  }, [conv.data?.messages.length, activeRun?.status]);
+  }, [conv.data?.messages.length, conv.data?.approvals?.length, activeRun?.status]);
 
   useEffect(() => () => recRef.current?.stop(), []);
 
@@ -187,7 +190,7 @@ function ChatView({ id }: { id: string }) {
 
   if (conv.isLoading) return <Spinner />;
   if (conv.isError) return <ErrorState error={conv.error} onRetry={() => void conv.refetch()} />;
-  const { messages } = conv.data!;
+  const { messages, approvals = [] } = conv.data!;
   const working = activeRun && ACTIVE.includes(activeRun.status);
 
   return (
@@ -203,7 +206,11 @@ function ChatView({ id }: { id: string }) {
             <MessageItem key={m.id} m={m} />
           ))}
         </ol>
-        {latestRun && <RunPanel run={latestRun} />}
+        {latestRun && <RunPanel key={latestRun.id} run={latestRun} />}
+        {/* Last, so the decision is what the person sees when the chat scrolls to the end. */}
+        {approvals.map((a) => (
+          <ApprovalCard key={a.id} a={a} />
+        ))}
         <div ref={bottomRef} />
       </div>
       <form onSubmit={submit} className="border-t border-slate-200 p-3 dark:border-slate-800">
@@ -294,10 +301,9 @@ function MessageItem({ m }: { m: Message }) {
 function RunPanel({ run }: { run: Run }) {
   const { t } = useI18n();
   const active = ACTIVE.includes(run.status) || run.status === 'awaiting_approval';
-  const [open, setOpen] = useState(active);
-  useEffect(() => {
-    if (active) setOpen(true);
-  }, [active]);
+  // Open while Marla works; folded afterwards so the log does not push the answer out of view.
+  const [chosen, setOpen] = useState<boolean | null>(null);
+  const open = chosen ?? ACTIVE.includes(run.status);
   const detail = useQuery({
     queryKey: ['run', run.id],
     queryFn: () => api<{ run: Run; activity: Activity[]; approvals: Approval[] }>(`/api/runs/${run.id}`),

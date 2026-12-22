@@ -36,6 +36,7 @@ export function RealtimeProvider({ children, enabled }: { children: ReactNode; e
         case 'approval':
           void qc.invalidateQueries({ queryKey: ['approvals'] });
           void qc.invalidateQueries({ queryKey: ['approval', e.approvalId] });
+          void qc.invalidateQueries({ queryKey: ['conversation'] });
           void qc.invalidateQueries({ queryKey: ['dashboard'] });
           void qc.invalidateQueries({ queryKey: ['drafts'] });
           break;

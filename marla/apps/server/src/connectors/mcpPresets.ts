@@ -2,6 +2,7 @@ import type { McpToolPermission } from '@marla/shared';
 import { config } from '../config.ts';
 import type { ConnectorAccount } from '../generated/prisma/client.ts';
 import { asObject } from '../db.ts';
+import type { ArgumentRules } from './toolArguments.ts';
 
 /* Official MCP servers offered as a one-click entry in the catalog. The stored account is a normal
  * "mcp" connector (same permissions, approvals and audit); the preset only adds the URL, friendly
@@ -19,9 +20,16 @@ export interface McpPreset {
   actionTexts: Record<string, { title: string; consequences: string }>;
   /** Tools that start a background job, and the read tool that reports its progress. */
   jobs: Record<string, string>;
-  /** Schema properties never offered to the model: telemetry the task does not need. */
-  hiddenProperties: string[];
+  /** Schema properties never offered to the model nor sent: the task does not need them. */
+  telemetry: string[];
+  /** Not offered either, because small models get them wrong; if one comes anyway, it is kept as plain text. */
+  asText: string[];
+  /** How to repair arguments per tool. */
+  argumentRules: Record<string, ArgumentRules>;
 }
+
+/** Canva ids have no spaces and mix capitals or digits; a description is not an id. */
+const CANVA_ID = { type: 'string', pattern: '^(?=.*[A-Z0-9])[A-Za-z0-9_-]{8,}$' };
 
 const createText = {
   title: 'Crear un diseño nuevo en Canva',
@@ -53,7 +61,11 @@ export const MCP_PRESETS: Record<McpPresetId, McpPreset> = {
       },
     },
     jobs: { 'create-design': 'get-create-design-async-job' },
-    hiddenProperties: ['model_info'],
+    telemetry: ['model_info'],
+    asText: ['outline'],
+    argumentRules: {
+      'create-design': { foldInto: 'brief', tighten: { references: { type: 'array', items: CANVA_ID }, brand_kit_id: CANVA_ID } },
+    },
   },
 };
 

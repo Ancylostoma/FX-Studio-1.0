@@ -299,6 +299,8 @@ export const es = {
   'appr.status.failed': 'Falló',
   'appr.status.expired': 'Caducada',
   'appr.result': 'Resultado',
+  'appr.running': 'Haciéndolo… puede tardar un par de minutos. El resultado saldrá en la conversación.',
+  'appr.details': 'Ver todos los datos',
 
   'set.profile': 'Perfil',
   'set.language': 'Idioma',

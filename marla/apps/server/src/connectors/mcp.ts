@@ -132,6 +132,8 @@ export interface McpCallResult {
   isError: boolean;
   text: string;
   structured: unknown;
+  /** The service accepted the work but had not finished when we stopped waiting. */
+  unfinished?: boolean;
 }
 
 /** Finds a string field anywhere in a tool result (servers answer with structured content or JSON in the text). */
@@ -155,6 +157,8 @@ function findField(result: McpCallResult, field: string): string | null {
   }
   return search(result.structured, 0) ?? search(fromText, 0);
 }
+
+const FINISHED = /^(completed?|success|succeeded|done)$/i;
 
 /**
  * Calls a tool the user has approved. When it only starts a background job (Canva generates designs
@@ -182,9 +186,12 @@ export async function callApprovedMcpTool(
     const next = await callMcpTool(c, statusTool, { job_id: jobId, continuation_token: continuation });
     if (next.isError) return next;
     result = next;
-    if (/^(completed?|success|succeeded|done|failed|error)$/i.test(findField(next, 'status') ?? '')) break;
+    const status = findField(next, 'status') ?? '';
+    // The call itself succeeds even when the job did not: { status: 'failed', failure: { message } }.
+    if (/^(failed|error|cancell?ed)$/i.test(status)) return { ...next, isError: true, text: findField(next, 'message') ?? next.text };
+    if (FINISHED.test(status)) return next;
   }
-  return result;
+  return jobId && !FINISHED.test(findField(result, 'status') ?? '') ? { ...result, unfinished: true } : result;
 }
 
 /** https links in a tool result (documents first, then the rest), so the person can open what was created. */

@@ -21,7 +21,7 @@
 | Grupos de Facebook | **Bloqueado** como integración directa | — | Solo modo asistido (pegar) o importación | Publicación manual por ti |
 | Servidor MCP remoto | Probado con datos simulados | Cabecera/token | Herramientas con permiso `read` | Herramientas con permiso `action` |
 | API REST personalizada | Probado con datos simulados | Cabeceras | `GET` | Otros métodos |
-| Canva | Probado con datos simulados; el inicio de sesión real llega hasta la página de permiso de Canva | OAuth (sin registrar ninguna app) | Buscar y leer diseños, listar carpetas | Crear y exportar diseños, siempre con aprobación |
+| Canva | Conexión y búsqueda comprobadas con una cuenta real; crear diseños, solo con datos simulados | OAuth (sin registrar ninguna app) | Buscar y leer diseños, listar carpetas | Crear y exportar diseños, siempre con aprobación |
 | Slack, Notion, Dropbox, Microsoft 365, Google Drive | Planificado (sin adaptador nativo) | — | Vía servidor MCP oficial, si el proveedor lo ofrece | Según permiso por herramienta |
 
 > Canvas LMS (plataforma educativa de Instructure) y Canva (diseño gráfico) son productos distintos y aquí se tratan por separado.
@@ -53,7 +53,9 @@ Documentación oficial: https://developerdocs.instructure.com/services/canvas
 
 **Permisos recomendados:** lectura para buscar, leer y consultar; aprobación para `create-design` y `export-design`; todo lo demás (comentar, mover, editar, borrar…) queda bloqueado hasta que lo cambies en *Herramientas MCP*. Las herramientas nuevas que Canva publique empiezan bloqueadas.
 
-**Estado de las pruebas:** el registro, PKCE, la renovación de tokens, los permisos y la espera del diseño están probados contra un servidor simulado. Contra el Canva real se ha comprobado que acepta el registro de Marla y su dirección de retorno; lo que ocurre después de iniciar sesión necesita una cuenta real.
+**Estado de las pruebas:** con una cuenta real se han comprobado el inicio de sesión y la búsqueda de diseños. Crear un diseño de principio a fin desde Marla solo se ha probado contra un servidor simulado que copia el formato y los errores observados en el real.
+
+**Modelos pequeños (Ollama):** a veces mandan datos con un formato que Canva rechaza. Marla los revisa contra el esquema de cada herramienta antes de pedir la aprobación: convierte lo evidente, pasa al texto del encargo lo que no encaja y, si falta algo imprescindible, no propone nada.
 
 `CANVA_MCP_URL` cambia la dirección del servidor, solo por si Canva la mueve.
 

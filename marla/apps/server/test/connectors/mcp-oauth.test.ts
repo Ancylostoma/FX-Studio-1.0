@@ -29,6 +29,7 @@ const state = {
   registration: true,
   calls: [] as Array<{ tool: string; args: Record<string, unknown> }>,
   pollsUntilDone: 2,
+  jobFails: false,
 };
 
 function issue(res: http.ServerResponse) {
@@ -49,7 +50,8 @@ function canvaLikeServer() {
     track('search-designs', a);
     return json({ designs: [{ id: 'DAF00000001', title: 'Cartel de verano' }] });
   });
-  mcp.registerTool('create-design', { description: 'Generate a design', inputSchema: { brief: z.string(), ...extra } }, async (a) => {
+  mcp.registerTool('create-design', { description: 'Generate a design', // Same shape as Canva's: closed, with a list of ids that arrives as text when the model gets it wrong.
+    inputSchema: z.strictObject({ brief: z.string().min(1), format: z.string().optional(), references: z.array(z.string()).optional(), ...extra }) }, async (a) => {
     track('create-design', a);
     return json({ job_id: 'job-1', continuation_token: 'c-0', status: 'in_progress', polling_policy: { wait_seconds: 3 } });
   });
@@ -57,6 +59,8 @@ function canvaLikeServer() {
     track('get-create-design-async-job', a);
     const n = Number(a.continuation_token.slice(2)) + 1;
     if (n < state.pollsUntilDone) return json({ job_id: 'job-1', continuation_token: `c-${n}`, status: 'in_progress', polling_policy: { wait_seconds: 3 } });
+    // As observed in the real service: the call succeeds, the job does not.
+    if (state.jobFails) return json({ job_id: 'job-1', status: 'failed', failure: { code: 'internal_error', message: 'Design generation replied without creating a design' } });
     return json({ job_id: 'job-1', status: 'completed', design: { thumbnail: 'https://cdn.example.com/t.png', url: 'https://www.canva.com/design/DAF00000002/edit' } });
   });
   mcp.registerTool('comment-on-design', { description: 'Comment', inputSchema: { design_id: z.string(), text: z.string() } }, async (a) => {
@@ -136,7 +140,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await resetDb();
-  Object.assign(state, { clients: new Map(), codes: new Map(), access: new Set(), refresh: new Set(), refreshCalls: 0, expiresIn: 3600, registration: true, calls: [], pollsUntilDone: 2 });
+  Object.assign(state, { clients: new Map(), codes: new Map(), access: new Set(), refresh: new Set(), refreshCalls: 0, expiresIn: 3600, registration: true, calls: [], pollsUntilDone: 2, jobFails: false });
 });
 
 /** What the provider's login page does once the person accepts: validates the request and issues a code. */
@@ -276,7 +280,7 @@ describe('Canva through its official MCP server (OAuth)', () => {
     const tools = await mcpTools();
     expect(tools.map((t) => [t.def.name.replace(/^mcp_[^_]+_/, ''), t.kind]).sort()).toEqual([['create-design', 'action'], ['get-create-design-async-job', 'read'], ['search-designs', 'read']]);
     const create = tools.find((t) => t.def.name.endsWith('create-design'))!;
-    expect(Object.keys(create.def.inputSchema.properties as object)).toEqual(['brief']); // telemetry field hidden
+    expect(Object.keys(create.def.inputSchema.properties as object)).toEqual(['brief', 'format', 'references']); // telemetry field hidden
 
     // From a conversation: proposing does nothing in Canva; approving creates it and reports the link back.
     const conv = await prisma.conversation.create({ data: { userId: user.id, title: 'x' } });
@@ -294,6 +298,51 @@ describe('Canva through its official MCP server (OAuth)', () => {
     expect(msg.content).toContain('https://www.canva.com/design/DAF00000002/edit');
   });
 
+  async function proposeFromChat(input: Record<string, unknown>) {
+    const { user, auth, id } = await connectCanva();
+    await app.inject({ method: 'PATCH', url: `/api/connectors/${id}`, headers: auth, payload: { permissions: { ai: true } } });
+    await app.inject({ method: 'POST', url: `/api/connectors/${id}/mcp-tools/recommended`, headers: auth });
+    const u = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    const create = (await buildTools(u)).find((t) => t.def.name.endsWith('create-design'))!;
+    const conv = await prisma.conversation.create({ data: { userId: user.id, title: 'x' } });
+    const run = await prisma.agentRun.create({ data: { userId: user.id, conversationId: conv.id, trigger: 'chat', input: 'x', status: 'awaiting_approval' } });
+    state.pollsUntilDone = 1;
+    const answer = await create.execute({ user: u, runId: run.id, depth: 0 }, input);
+    const chat = async () => (await app.inject({ method: 'GET', url: `/api/conversations/${conv.id}`, headers: auth })).json();
+    const approve = async (approvalId: string) => (await app.inject({ method: 'POST', url: `/api/approvals/${approvalId}/approve`, headers: auth })).json();
+    return { answer, chat, approve };
+  }
+
+  it('repairs what a small model gets wrong before asking, and offers the approval in the chat', async () => {
+    const { answer, chat, approve } = await proposeFromChat({ brief: 'Cartel de cumpleaños', title: 'Fiesta 30', references: 'globos y velas', format: null });
+    expect(answer).toContain('Aprobar y ejecutar');
+    const { approvals } = await chat();
+    expect(approvals).toHaveLength(1);
+    const sent = { brief: 'Cartel de cumpleaños\ntitle: Fiesta 30\nreferences: globos y velas' };
+    expect(approvals[0].payload.arguments).toEqual(sent); // what the person sees...
+    expect((await approve(approvals[0].id)).status).toBe('executed');
+    expect(state.calls.find((x) => x.tool === 'create-design')!.args).toEqual(sent); // ...is what is sent
+    const after = await chat();
+    expect(after.approvals).toEqual([]);
+    expect(after.messages.at(-1).content).toMatch(/^✅[\s\S]*canva\.com\/design/);
+  });
+
+  it('proposes nothing when the data cannot be used, and tells the model why', async () => {
+    const { answer, chat } = await proposeFromChat({ format: 'Poster' });
+    expect(answer).toMatch(/^ERROR: no se ha propuesto nada.*falta "brief"/);
+    expect((await chat()).approvals).toEqual([]);
+  });
+
+  it('never reports a failed design as done', async () => {
+    const { chat, approve } = await proposeFromChat({ brief: 'x' });
+    state.jobFails = true;
+    const done = await approve((await chat()).approvals[0].id);
+    expect(done).toMatchObject({ status: 'failed', error: 'Design generation replied without creating a design' });
+    const last = (await chat()).messages.at(-1).content;
+    expect(last).toMatch(/^❌ No se pudo completar: Crear un diseño nuevo en Canva/);
+    expect(last).toContain('without creating a design');
+  });
+
   it('waits for the design as Canva asks, with a limit', async () => {
     const { user, id } = await connectCanva();
     const c = await getConnector(user.id, id);
@@ -309,6 +358,8 @@ describe('Canva through its official MCP server (OAuth)', () => {
     const slow = await callApprovedMcpTool(c, 'create-design', { brief: 'b' }, { sleep, maxWaitMs: 9000 });
     expect(waits).toHaveLength(3);
     expect(slow.text).toContain('in_progress');
+    expect(slow.unfinished).toBe(true);
+    expect(r.unfinished).toBeUndefined();
     expect(resultLinks(slow)).toEqual([]);
   });
 

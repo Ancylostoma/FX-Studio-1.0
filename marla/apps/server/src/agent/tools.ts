@@ -6,6 +6,7 @@ import { permissionsOf } from '../connectors/base.ts';
 import { runConnectorCheck } from '../connectors/registry.ts';
 import { academicOverview, canvasSource, type CanvasConfig } from '../connectors/canvas.ts';
 import { callMcpTool } from '../connectors/mcp.ts';
+import { prepareArguments } from '../connectors/toolArguments.ts';
 import { presetOf } from '../connectors/mcpPresets.ts';
 import { customRestRequest } from '../connectors/customRest.ts';
 import { proposeAction } from '../services/approvals.ts';
@@ -35,6 +36,9 @@ export interface AgentTool {
   connector?: string;
   execute(ctx: ToolContext, input: Record<string, unknown>): Promise<string>;
 }
+
+const proposedText = (id: string) =>
+  `Acción propuesta y pendiente de aprobación (id ${id}). NO se ha ejecutado todavía. La persona la aprueba con el botón "Aprobar y ejecutar" que Marla le muestra: dile que lo pulse. No le preguntes si la apruebas tú ni la propongas otra vez.`;
 
 const obj = (properties: Record<string, unknown>, required: string[] = []): JsonSchema => ({
   type: 'object',
@@ -404,7 +408,13 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
       if (t.permission === 'action' && !perms.action) continue;
       const name = `mcp_${c.id.slice(-6)}_${t.name}`.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
       const schema = asObject<JsonSchema>(t.inputSchema);
-      const properties = Object.fromEntries(Object.entries(schema.properties ?? {}).filter(([k]) => !preset?.hiddenProperties.includes(k)));
+      const properties = Object.fromEntries(Object.entries(schema.properties ?? {}).filter(([k]) => !preset?.telemetry.includes(k) && !preset?.asText.includes(k)));
+      const inputSchema: JsonSchema = {
+        type: 'object',
+        properties,
+        ...(schema.required ? { required: schema.required } : {}),
+        ...(schema.additionalProperties === false ? { additionalProperties: false } : {}),
+      };
       const texts = preset?.actionTexts[t.name];
       tools.push({
         kind: t.permission === 'action' ? 'action' : t.permission === 'draft' ? 'draft' : 'read',
@@ -412,9 +422,15 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
         def: {
           name,
           description: `[MCP ${c.label}${t.permission === 'action' ? ' · requiere aprobación' : ''}] ${t.description ?? t.name}`.slice(0, 1000),
-          inputSchema: { type: 'object', properties, ...(schema.required ? { required: schema.required } : {}) },
+          inputSchema,
         },
         async execute(ctx, input) {
+          // $defs travel with the schema because properties may refer to them.
+          const prepared = prepareArguments({ ...schema, ...inputSchema }, input, { drop: preset?.telemetry, ...preset?.argumentRules[t.name] });
+          if (prepared.problems.length) {
+            return `ERROR: no se ha ${t.permission === 'action' ? 'propuesto' : 'hecho'} nada porque los datos no valen: ${prepared.problems.join('; ')}. Corrígelos y vuelve a llamar a la herramienta.`;
+          }
+          const args = prepared.arguments;
           if (t.permission === 'action') {
             const a = await proposeAction({
               userId: ctx.user.id,
@@ -424,12 +440,12 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
               title: texts?.title ?? `Ejecutar ${t.name} en ${c.label}`,
               targetAccount: c.label,
               destination: asObject<{ url?: string }>(c.config).url ?? c.label,
-              payload: { tool: t.name, arguments: input },
+              payload: { tool: t.name, arguments: args },
               consequences: texts?.consequences ?? t.description ?? 'Ejecuta una herramienta con efectos externos en el servidor MCP.',
             });
-            return `Acción propuesta y pendiente de aprobación (id ${a.id}). NO se ha ejecutado todavía.`;
+            return proposedText(a.id);
           }
-          const r = await callMcpTool(c, t.name, input);
+          const r = await callMcpTool(c, t.name, args);
           return `${r.isError ? 'ERROR: ' : ''}${r.text}`;
         },
       });
@@ -476,7 +492,7 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
         payload,
         consequences: p.consequences,
       });
-      return `Acción propuesta y pendiente de aprobación (id ${a.id}). NO se ha ejecutado todavía.`;
+      return proposedText(a.id);
     },
   });
 

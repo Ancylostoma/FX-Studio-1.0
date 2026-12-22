@@ -6,6 +6,7 @@ import type { AiProvider, NeutralMessage, ToolCall } from '../ai/types.ts';
 import { errorMessage } from '../lib/errors.ts';
 import { redactString } from '../lib/redact.ts';
 import { recordActivity } from '../services/audit.ts';
+import { conversationApprovals } from '../services/approvals.ts';
 import { publishEvent } from '../services/events.ts';
 import { BASE_SYSTEM, SPECIALISTS, contextBlock } from './prompts.ts';
 import { buildTools, type AgentTool, type ToolContext } from './tools.ts';
@@ -120,10 +121,11 @@ export async function runAgent(input: RunAgentInput, providerOverride?: AiProvid
   // ---- Build context ----
   const specialist = input.specialist ? SPECIALISTS[input.specialist] : undefined;
   const memories = await prisma.memory.findMany({ where: { userId: user.id }, orderBy: [{ pinned: 'desc' }, { updatedAt: 'desc' }], take: 25 });
+  const waiting = run.conversationId ? await conversationApprovals(user.id, run.conversationId, ['pending']) : [];
   const system =
     BASE_SYSTEM +
     (specialist ? `\n\nRol especializado: ${specialist.prompt}` : '') +
-    contextBlock({ now: new Date(), timezone: user.timezone, userName: user.name, memories: memories.map((m) => m.content), locale: user.locale });
+    contextBlock({ now: new Date(), timezone: user.timezone, userName: user.name, memories: memories.map((m) => m.content), locale: user.locale, pendingApprovals: waiting.map((a) => a.title) });
 
   const allTools = await buildTools(user, specialist ? { only: specialist.tools } : {});
   const tools = depth > 0 ? allTools.filter((t) => t.def.name !== 'delegate_to_specialist') : allTools;

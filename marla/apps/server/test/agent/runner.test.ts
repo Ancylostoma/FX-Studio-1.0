@@ -4,7 +4,7 @@ import { prisma } from '../../src/db.ts';
 import { runAgent } from '../../src/agent/runner.ts';
 import { setProviderOverride } from '../../src/ai/index.ts';
 import type { AiProvider, ChatRequest, ChatResponse, ToolCall } from '../../src/ai/types.ts';
-import { approveAndExecute } from '../../src/services/approvals.ts';
+import { approveAndExecute, proposeAction } from '../../src/services/approvals.ts';
 import { emergencyStop } from '../../src/services/automation.ts';
 import { encryptJson } from '../../src/lib/crypto.ts';
 import { createUser, makeApp, mockServer, resetDb, sendJson } from '../helpers.ts';
@@ -116,6 +116,20 @@ describe('agent loop', () => {
     } finally {
       await srv.close();
     }
+  });
+
+  it('tells the model which actions of the conversation still wait for the button', async () => {
+    const { user } = await createUser();
+    const conv = await prisma.conversation.create({ data: { userId: user.id, title: 't' } });
+    const other = await prisma.conversation.create({ data: { userId: user.id, title: 'o' } });
+    const first = await prisma.agentRun.create({ data: { userId: user.id, conversationId: conv.id, trigger: 'chat', input: 'x', status: 'awaiting_approval' } });
+    await proposeAction({ userId: user.id, runId: first.id, action: 'mcp.call', title: 'Crear un cartel', targetAccount: 'Canva', destination: 'd', payload: {}, consequences: 'c' });
+    const p = new ScriptedProvider([reply('Pulsa el botón'), reply('Hola')]);
+    await runAgent({ userId: user.id, input: 'sí, apruébala', trigger: 'chat', conversationId: conv.id }, p);
+    await runAgent({ userId: user.id, input: 'hola', trigger: 'chat', conversationId: other.id }, p);
+    expect(p.requests[0]!.system).toMatch(/esperan el botón "Aprobar y ejecutar"[\s\S]*- Crear un cartel/);
+    expect(p.requests[1]!.system).not.toContain('Crear un cartel');
+    expect((await prisma.approval.findFirstOrThrow({ where: { userId: user.id } })).status).toBe('pending'); // writing "yes" approves nothing
   });
 
   it('refuses to propose actions on connectors without the action permission', async () => {

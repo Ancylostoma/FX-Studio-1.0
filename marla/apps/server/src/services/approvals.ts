@@ -8,7 +8,7 @@ import { publishEvent } from './events.ts';
 import { notify } from './notifications.ts';
 import { graphClient } from '../connectors/facebook.ts';
 import { githubClient } from '../connectors/github.ts';
-import { callApprovedMcpTool, resultLinks } from '../connectors/mcp.ts';
+import { callApprovedMcpTool, resultLinks, type McpCallResult } from '../connectors/mcp.ts';
 import { customRestRequest } from '../connectors/customRest.ts';
 
 /* =====================================================================
@@ -127,6 +127,16 @@ export async function proposeAction(input: ProposeInput): Promise<Approval> {
   return approval;
 }
 
+/** Approvals requested from a conversation, oldest first, so the chat can offer the button where the person is looking. */
+export async function conversationApprovals(userId: string, conversationId: string, statuses: Array<Approval['status']>) {
+  const runs = await prisma.agentRun.findMany({ where: { userId, conversationId }, select: { id: true } });
+  if (!runs.length) return [];
+  return prisma.approval.findMany({
+    where: { userId, runId: { in: runs.map((r) => r.id) }, status: { in: statuses }, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+    orderBy: { createdAt: 'asc' },
+  });
+}
+
 export async function rejectApproval(userId: string, id: string, ip?: string) {
   const res = await prisma.approval.updateMany({
     where: { id, userId, status: 'pending' },
@@ -175,7 +185,7 @@ export async function approveAndExecute(userId: string, id: string, ip?: string)
     await audit({ userId, actor: 'system', action: `action.${approval.action}`, approvalId: id, connector: connector?.type, result: 'success', details: { destination: approval.destination } });
     await recordActivity({ userId, runId: approval.runId, type: 'action.executed', summary: `Ejecutado: ${approval.title}`, connector: connector?.type, details: { approvalId: id } });
     await syncDraftWithApproval(id, 'published');
-    if (approval.action === 'mcp.call') await reportToConversation(approval, result as { text: string; links: string[] });
+    if (approval.action === 'mcp.call') await reportToConversation(approval, successText(approval, result as McpCallResult & { links: string[] }));
     await publishEvent(userId, { type: 'approval', approvalId: id, status: 'executed' });
     await refreshRunStatus(id);
     return done;
@@ -184,6 +194,7 @@ export async function approveAndExecute(userId: string, id: string, ip?: string)
     const failed = await prisma.approval.update({ where: { id }, data: { status: 'failed', error: msg } });
     await audit({ userId, actor: 'system', action: `action.${approval.action}`, approvalId: id, connector: connector?.type, result: 'failure', details: { error: msg } });
     await recordActivity({ userId, runId: approval.runId, type: 'action.failed', summary: `Falló: ${approval.title} — ${msg}`, connector: connector?.type });
+    if (approval.action === 'mcp.call') await reportToConversation(approval, `❌ No se pudo completar: ${approval.title}\n\n${connector?.label ?? 'El servicio'} respondió: ${msg}\n\nPídemelo otra vez si quieres que lo prepare de nuevo.`);
     await notify({ userId, kind: 'error', title: 'Una acción aprobada falló', body: `${approval.title}: ${msg}`, important: true });
     await publishEvent(userId, { type: 'approval', approvalId: id, status: 'failed' });
     await refreshRunStatus(id);
@@ -191,13 +202,18 @@ export async function approveAndExecute(userId: string, id: string, ip?: string)
   }
 }
 
+function successText(approval: Approval, r: McpCallResult & { links: string[] }): string {
+  if (r.unfinished) return `⏳ Aprobado y en marcha: ${approval.title}\n\n${approval.targetAccount} todavía está trabajando en ello. Míralo allí dentro de unos minutos.`;
+  const detail = r.links.length ? r.links.join('\n') : `Respuesta del servicio:\n${r.text.slice(0, 800) || '(sin texto)'}`;
+  return `✅ Aprobado y ejecutado: ${approval.title}\n\n${detail}`;
+}
+
 /** Tells the conversation that asked for it what came out, so the person (and the assistant's next turn) have the result at hand. */
-async function reportToConversation(approval: Approval, result: { text: string; links: string[] }) {
+async function reportToConversation(approval: Approval, content: string) {
   const run = approval.runId ? await prisma.agentRun.findUnique({ where: { id: approval.runId }, select: { conversationId: true } }) : null;
   if (!run?.conversationId) return;
-  const detail = result.links.length ? result.links.join('\n') : `Respuesta del servicio:\n${result.text.slice(0, 800) || '(sin texto)'}`;
   const row = await prisma.message.create({
-    data: { conversationId: run.conversationId, runId: approval.runId, role: 'assistant', content: `✅ Aprobado y ejecutado: ${approval.title}\n\n${detail}` },
+    data: { conversationId: run.conversationId, runId: approval.runId, role: 'assistant', content },
   });
   await prisma.conversation.update({ where: { id: run.conversationId }, data: { updatedAt: new Date() } });
   await publishEvent(approval.userId, { type: 'message', conversationId: run.conversationId, messageId: row.id });

@@ -1,36 +1,18 @@
 import { Link, useParams } from 'react-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Check, ExternalLink, Info, X } from 'lucide-react';
-import { api, errMsg } from '../lib/api.ts';
+import { useQuery } from '@tanstack/react-query';
+import { AlertTriangle, ExternalLink, Info } from 'lucide-react';
+import { api } from '../lib/api.ts';
 import { resultLinks } from '../lib/links.ts';
 import { useI18n } from '../i18n/index.tsx';
 import type { Approval } from '../lib/types.ts';
-import { Button, Card, ErrorState, Notice, PageHeader, Spinner } from '../components/ui.tsx';
+import { Card, ErrorState, Notice, PageHeader, Spinner } from '../components/ui.tsx';
 import { ApprovalStatusBadge, KV, When } from '../components/common.tsx';
-
-/** Extracts human-readable text fields from the exact payload, so the person sees precisely what will be sent. */
-function textFields(payload: unknown): [string, string][] {
-  if (!payload || typeof payload !== 'object') return [];
-  // MCP calls nest what will be sent under "arguments".
-  const { arguments: args, ...own } = payload as Record<string, unknown>;
-  return Object.entries({ ...own, ...(args && typeof args === 'object' ? args : {}) }).filter(
-    (e): e is [string, string] => typeof e[1] === 'string' && ['message', 'body', 'content', 'text', 'comment', 'title', 'brief'].includes(e[0]),
-  );
-}
+import { ApprovalButtons, textFields } from '../components/approval.tsx';
 
 export default function ApprovalPage() {
   const { t } = useI18n();
   const { id } = useParams();
-  const qc = useQueryClient();
   const q = useQuery({ queryKey: ['approval', id], queryFn: () => api<Approval>(`/api/approvals/${id}`), refetchInterval: (s) => (s.state.data?.status === 'executing' ? 2000 : false) });
-  const invalidate = () => {
-    void qc.invalidateQueries({ queryKey: ['approval', id] });
-    void qc.invalidateQueries({ queryKey: ['approvals'] });
-    void qc.invalidateQueries({ queryKey: ['dashboard'] });
-    void qc.invalidateQueries({ queryKey: ['drafts'] });
-  };
-  const approve = useMutation({ mutationFn: () => api(`/api/approvals/${id}/approve`, { method: 'POST' }), onSettled: invalidate });
-  const reject = useMutation({ mutationFn: () => api(`/api/approvals/${id}/reject`, { method: 'POST' }), onSettled: invalidate });
 
   if (q.isLoading) return <Spinner />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -82,17 +64,11 @@ export default function ApprovalPage() {
                 {t('appr.once')}
               </Notice>
             </div>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Button variant="success" loading={approve.isPending} disabled={reject.isPending} onClick={() => approve.mutate()} icon={<Check className="h-4 w-4" />}>
-                {t('appr.approve')}
-              </Button>
-              <Button variant="danger" loading={reject.isPending} disabled={approve.isPending} onClick={() => reject.mutate()} icon={<X className="h-4 w-4" />}>
-                {t('appr.reject')}
-              </Button>
+            <div className="mt-4">
+              <ApprovalButtons id={a.id} />
             </div>
           </>
         )}
-        {(approve.isError || reject.isError) && <p role="alert" className="mt-3 text-sm text-red-600">{errMsg(approve.error ?? reject.error)}</p>}
         {a.error && (
           <div className="mt-4">
             <Notice tone="red">{a.error}</Notice>

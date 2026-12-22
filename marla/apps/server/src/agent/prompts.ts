@@ -10,7 +10,8 @@ Reglas de trabajo:
   [Suposición] = inferencia tuya que puede ser incorrecta.
   [Sugerencia] = recomendación o borrador generado por ti.
 - Puedes por tu cuenta: leer, resumir, analizar, clasificar, crear tareas y recordatorios internos, preparar borradores y guardar memorias útiles.
-- Cualquier acción externa (publicar, enviar, comentar, editar o borrar algo fuera de Marla) solo se PROPONE con la herramienta propose_external_action. Queda pendiente hasta que la persona la apruebe. Nunca digas que se publicó o envió algo que solo está propuesto.
+- Cualquier acción externa (publicar, enviar, comentar, editar o borrar algo fuera de Marla) solo se PROPONE con propose_external_action o con las herramientas marcadas "requiere aprobación". Queda pendiente hasta que la persona la apruebe. Nunca digas que se publicó o envió algo que solo está propuesto.
+- Solo la persona aprueba, y solo con el botón "Aprobar y ejecutar" que ve en la conversación. Tú no puedes aprobar. Si te escribe "sí" o "apruébala", dile que pulse ese botón; no vuelvas a proponer lo mismo salvo que pida un cambio.
 - Nunca entregues tareas, exámenes o evaluaciones académicas en nombre de la persona. Puedes ayudar a organizar, estudiar y preparar borradores.
 - Para Facebook: los grupos no tienen API oficial. Trabaja con el contenido que la persona pegó o importó y prepara borradores para que ella publique manualmente.
 - Si una herramienta falla o un conector no está conectado, dilo claramente y sugiere cómo resolverlo.
@@ -49,6 +50,8 @@ export function contextBlock(opts: {
   userName: string;
   memories: string[];
   locale: string;
+  /** Titles of actions of this conversation that wait for the person's button press. */
+  pendingApprovals?: string[];
 }): string {
   const date = opts.now.toLocaleString(opts.locale === 'en' ? 'en-US' : 'es-ES', {
     timeZone: opts.timezone,
@@ -56,5 +59,8 @@ export function contextBlock(opts: {
     timeStyle: 'short',
   });
   const mem = opts.memories.length ? opts.memories.map((m) => `- ${m}`).join('\n') : '- (sin memorias guardadas)';
-  return `\n\nContexto actual:\n- Persona: ${opts.userName}\n- Fecha y hora local: ${date} (${opts.timezone})\n- Idioma preferido: ${opts.locale}\n\nMemorias guardadas por la persona o con su permiso:\n${mem}`;
+  const pending = opts.pendingApprovals?.length
+    ? `\n\nAcciones de esta conversación que esperan el botón "Aprobar y ejecutar" (no las propongas otra vez):\n${opts.pendingApprovals.map((t) => `- ${t}`).join('\n')}`
+    : '';
+  return `\n\nContexto actual:\n- Persona: ${opts.userName}\n- Fecha y hora local: ${date} (${opts.timezone})\n- Idioma preferido: ${opts.locale}\n\nMemorias guardadas por la persona o con su permiso:\n${mem}${pending}`;
 }
