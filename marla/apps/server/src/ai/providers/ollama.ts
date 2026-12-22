@@ -39,6 +39,9 @@ export function stripThinking(content: string): string {
   return (open === -1 ? closed : closed.slice(0, open)).trim();
 }
 
+/** How long to wait for a computer that may be off before using something else. */
+export const OLLAMA_PING_MS = 2000;
+
 /** A stream that stays silent this long is dead: slow PCs still send a token every few seconds. */
 const SILENCE_MS = 300_000;
 
@@ -116,7 +119,7 @@ export class OllamaProvider implements AiProvider {
   async chat(req: ChatRequest): Promise<ChatResponse> {
     const body: Record<string, unknown> = {
       model: this.model,
-      messages: toOllamaMessages(req.system, req.messages),
+      messages: toOllamaMessages(req.system + (req.context ?? ''), req.messages),
       stream: !req.tools?.length,
       ...(req.json ? { format: req.json } : {}),
       ...(req.think === undefined ? {} : { think: req.think }),
@@ -162,6 +165,13 @@ export class OllamaProvider implements AiProvider {
       usage: { inputTokens: data.prompt_eval_count ?? 0, outputTokens: data.eval_count ?? 0 },
       model: data.model ?? this.model,
     };
+  }
+
+  async ping(timeoutMs: number): Promise<boolean> {
+    return this.listModels(timeoutMs).then(
+      () => true,
+      () => false,
+    );
   }
 
   async listModels(timeoutMs?: number): Promise<string[]> {

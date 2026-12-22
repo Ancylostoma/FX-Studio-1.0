@@ -181,7 +181,7 @@ function ProviderModal({ provider, onClose, onSaved }: { provider: Provider | nu
   const [baseUrl, setBaseUrlState] = useState(provider?.baseUrl ?? '');
   const [apiKey, setApiKey] = useState('');
   const [effort, setEffort] = useState(provider?.settings.effort ?? '');
-  const [fallbacks, setFallbacks] = useState(provider?.settings.fallbacks ?? true);
+  const [price, setPrice] = useState({ input: String(provider?.settings.price?.input ?? ''), output: String(provider?.settings.price?.output ?? '') });
   const models = useQuery({ queryKey: ['provider-models', provider?.id], queryFn: () => api<{ models: string[]; error?: string }>(`/api/providers/${provider!.id}/models`), enabled: Boolean(provider) });
 
   useEffect(() => {
@@ -199,7 +199,12 @@ function ProviderModal({ provider, onClose, onSaved }: { provider: Provider | nu
         label,
         model,
         baseUrl: baseUrl || '',
-        settings: kind === 'anthropic' ? { ...(effort ? { effort } : {}), fallbacks } : {},
+        settings:
+          kind === 'anthropic' && effort
+            ? { effort }
+            : kind === 'openai_compatible' && price.input !== '' && price.output !== ''
+              ? { price: { input: Number(price.input), output: Number(price.output) } }
+              : {},
       };
       if (apiKey) body.apiKey = apiKey;
       return provider ? api(`/api/providers/${provider.id}`, { method: 'PUT', body }) : api('/api/providers', { body });
@@ -230,7 +235,7 @@ function ProviderModal({ provider, onClose, onSaved }: { provider: Provider | nu
           )}
         </Field>
         <Field label={t('conn.label')}>{(id) => <input id={id} required value={label} onChange={(e) => setLabel(e.target.value)} />}</Field>
-        <Field label={t('set.model')}>
+        <Field label={t('set.model')} hint={kind === 'anthropic' ? t('set.modelHint') : undefined}>
           {(id) => (
             <>
               <input id={id} required list={`${id}-models`} value={model} onChange={(e) => setModel(e.target.value)} spellCheck={false} />
@@ -251,21 +256,27 @@ function ProviderModal({ provider, onClose, onSaved }: { provider: Provider | nu
           {(id) => <input id={id} type="password" autoComplete="off" required={kind === 'anthropic' && !provider?.hasApiKey} value={apiKey} onChange={(e) => setApiKey(e.target.value)} />}
         </Field>
         {kind === 'anthropic' && (
-          <>
-            <Field label={t('set.effort')}>
-              {(id) => (
-                <select id={id} value={effort} onChange={(e) => setEffort(e.target.value)}>
-                  <option value="">— (default)</option>
-                  {['low', 'medium', 'high', 'xhigh', 'max'].map((e) => (
-                    <option key={e} value={e}>
-                      {e}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-            <Toggle checked={fallbacks} onChange={setFallbacks} label={t('set.fallbacks')} />
-          </>
+          <Field label={t('set.effort')}>
+            {(id) => (
+              <select id={id} value={effort} onChange={(e) => setEffort(e.target.value)}>
+                <option value="">— (default)</option>
+                {['low', 'medium', 'high', 'xhigh', 'max'].map((e) => (
+                  <option key={e} value={e}>
+                    {e}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        )}
+        {kind === 'openai_compatible' && (
+          <div className="grid grid-cols-2 gap-3">
+            {(['input', 'output'] as const).map((k) => (
+              <Field key={k} label={t(k === 'input' ? 'set.priceIn' : 'set.priceOut')} hint={k === 'input' ? t('set.priceHint') : undefined}>
+                {(id) => <input id={id} type="number" min={0} max={1000} step="any" value={price[k]} onChange={(e) => setPrice({ ...price, [k]: e.target.value })} />}
+              </Field>
+            ))}
+          </div>
         )}
         {save.isError && <p role="alert" className="text-sm text-red-600">{errMsg(save.error)}</p>}
         <div className="flex justify-end gap-2">

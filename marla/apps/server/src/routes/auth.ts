@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { config } from '../config.ts';
 import { prisma } from '../db.ts';
-import { hashPassword, verifyPassword } from '../lib/crypto.ts';
+import { hashPassword, safeEqual, verifyPassword } from '../lib/crypto.ts';
 import { AppError } from '../lib/errors.ts';
 import { audit } from '../services/audit.ts';
 import { isValidTimezone } from '../services/scheduleMath.ts';
@@ -17,7 +17,7 @@ export async function authRoutes(app: FastifyInstance) {
 
   app.get('/api/auth/status', async () => {
     const users = await prisma.user.count();
-    return { hasUsers: users > 0, registrationOpen: users === 0 || config.ALLOW_REGISTRATION };
+    return { hasUsers: users > 0, registrationOpen: users === 0 || config.ALLOW_REGISTRATION, needsSetupCode: users === 0 && Boolean(config.SETUP_CODE) };
   });
 
   app.post('/api/auth/register', strict, async (req, reply) => {
@@ -29,12 +29,16 @@ export async function authRoutes(app: FastifyInstance) {
         timezone: z.string().optional(),
         locale: z.enum(['es', 'en']).optional(),
         client: z.enum(['web', 'mobile']).default('web'),
+        setupCode: z.string().max(200).optional(),
       }),
       req.body,
     );
     const count = await prisma.user.count();
     if (count > 0 && !config.ALLOW_REGISTRATION) {
       throw new AppError(403, 'registration_closed', 'El registro está cerrado en este servidor');
+    }
+    if (count === 0 && config.SETUP_CODE && !safeEqual(body.setupCode?.trim() ?? '', config.SETUP_CODE)) {
+      throw new AppError(403, 'setup_code_required', 'El código de instalación no es correcto');
     }
     const email = body.email.toLowerCase().trim();
     if (await prisma.user.findUnique({ where: { email } })) {

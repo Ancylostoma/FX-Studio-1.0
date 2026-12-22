@@ -1,31 +1,25 @@
 import Anthropic from '@anthropic-ai/sdk';
-import type { AiProvider, ChatRequest, ChatResponse, NeutralMessage, StopReason } from '../types.ts';
+import type { AiProvider, ChatRequest, ChatResponse, Effort, JsonSchema, NeutralMessage, StopReason } from '../types.ts';
 import { ProviderError } from '../types.ts';
+import { wasSent } from '../../lib/http.ts';
 
-export const ANTHROPIC_DEFAULT_MODEL = 'claude-opus-5-5';
-export const ANTHROPIC_SUGGESTED_MODELS = [
-  'claude-opus-5-5',
-  'claude-sonnet-5-5',
-  'claude-haiku-5-5',
-  'claude-fable-5-2',
-];
-
-/** Models that accept the server-side refusal fallback parameter. */
-const FALLBACK_MODELS = new Set(['claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5']);
-const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
+export const ANTHROPIC_DEFAULT_MODEL = 'claude-sonnet-5-6';
+export const ANTHROPIC_SUGGESTED_MODELS = ['claude-sonnet-5-6', 'claude-haiku-5-5', 'claude-opus-5-6', 'claude-fable-5-2'];
+export const DEFAULT_MAX_TOKENS = 16000;
 
 export interface AnthropicSettings {
-  effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
-  /** Server-side refusal fallbacks (on by default for models that support them). */
-  fallbacks?: boolean;
+  effort?: Effort;
 }
 
 type Block = Record<string, unknown> & { type: string };
 
 /**
  * Converts neutral messages to Anthropic Messages API params.
- * Assistant turns produced by Anthropic are replayed with their original content blocks
- * (thinking blocks must be passed back unchanged).
+ *
+ * Assistant turns produced by Anthropic are replayed with their original content blocks. Thinking
+ * blocks are only valid while everything before them is unchanged, and Marla's instructions carry the
+ * date and memories: so they go back unchanged within the current turn (its tool calls need them) and
+ * are left out of earlier turns, which the API would otherwise reject.
  */
 export function toAnthropicMessages(messages: NeutralMessage[]): Anthropic.MessageParam[] {
   const out: Anthropic.MessageParam[] = [];
@@ -39,7 +33,8 @@ export function toAnthropicMessages(messages: NeutralMessage[]): Anthropic.Messa
     }
   };
 
-  for (const m of messages) {
+  const currentTurn = messages.findLastIndex((m) => m.role === 'user');
+  for (const [i, m] of messages.entries()) {
     if (m.role === 'tool') {
       pendingResults.push({
         type: 'tool_result',
@@ -54,7 +49,9 @@ export function toAnthropicMessages(messages: NeutralMessage[]): Anthropic.Messa
       out.push({ role: 'user', content: m.content });
     } else {
       if (m.providerKind === 'anthropic' && Array.isArray(m.providerPayload)) {
-        out.push({ role: 'assistant', content: m.providerPayload as Anthropic.ContentBlockParam[] });
+        const blocks = m.providerPayload as Anthropic.ContentBlockParam[];
+        const kept = i > currentTurn ? blocks : blocks.filter((b) => b.type !== 'thinking' && b.type !== 'redacted_thinking');
+        out.push({ role: 'assistant', content: kept.length ? kept : [{ type: 'text', text: '(sin contenido)' }] });
       } else {
         const blocks: Anthropic.ContentBlockParam[] = [];
         if (m.content) blocks.push({ type: 'text', text: m.content });
@@ -85,6 +82,16 @@ function mapStop(reason: string | null | undefined): StopReason {
   }
 }
 
+/** The API wants every object of a schema closed and with all its fields required. */
+function strictSchema(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(strictSchema);
+  if (!node || typeof node !== 'object') return node;
+  const out = Object.fromEntries(Object.entries(node).map(([k, v]) => [k, strictSchema(v)]));
+  return out.type === 'object' ? { ...out, additionalProperties: false } : out;
+}
+
+const cached = { cache_control: { type: 'ephemeral' as const } };
+
 export class AnthropicProvider implements AiProvider {
   kind = 'anthropic';
   external = true;
@@ -95,8 +102,12 @@ export class AnthropicProvider implements AiProvider {
     public model: string = ANTHROPIC_DEFAULT_MODEL,
     private settings: AnthropicSettings = {},
     baseURL?: string,
+    /** Waits between tries when the service is busy. Those tries are not charged. */
+    private retryMs = [1500, 5000],
   ) {
-    this.client = new Anthropic({ apiKey, ...(baseURL ? { baseURL } : {}), maxRetries: 2 });
+    // Only the person's own key: never a credential that happens to be in this machine's environment.
+    // The SDK would also repeat requests whose connection broke, and those may be charged twice.
+    this.client = new Anthropic({ apiKey, authToken: null, ...(baseURL ? { baseURL } : {}), maxRetries: 0 });
   }
 
   async chat(req: ChatRequest): Promise<ChatResponse> {
@@ -105,36 +116,26 @@ export class AnthropicProvider implements AiProvider {
       description: t.description,
       input_schema: t.inputSchema as Anthropic.Tool.InputSchema,
     }));
-    const params: Record<string, unknown> = {
-      model: this.model,
-      max_tokens: req.maxTokens ?? 16000,
-      system: req.system,
-      messages: toAnthropicMessages(req.messages),
-      ...(tools.length ? { tools } : {}),
-      ...(this.settings.effort ? { output_config: { effort: this.settings.effort } } : {}),
-    };
-
-    const useFallbacks = this.settings.fallbacks !== false && FALLBACK_MODELS.has(this.model);
-    let response: Anthropic.Message;
-    try {
-      if (useFallbacks) {
-        response = (await this.client.beta.messages.create({
-          ...(params as object),
-          betas: [FALLBACK_BETA],
-          fallbacks: 'default',
-        } as never)) as unknown as Anthropic.Message;
-      } else {
-        response = (await this.client.messages.create(params as never)) as Anthropic.Message;
-      }
-    } catch (err) {
-      if (err instanceof Anthropic.AuthenticationError) throw new ProviderError('Clave de Anthropic inválida', 401);
-      if (err instanceof Anthropic.PermissionDeniedError) throw new ProviderError('La clave no tiene permisos para este modelo', 403);
-      if (err instanceof Anthropic.NotFoundError) throw new ProviderError(`Modelo no encontrado: ${this.model}`, 404);
-      if (err instanceof Anthropic.RateLimitError) throw new ProviderError('Límite de uso de Anthropic alcanzado; inténtalo más tarde', 429);
-      if (err instanceof Anthropic.APIError && typeof err.status === 'number') throw new ProviderError(`Anthropic ${err.status}: ${err.message}`, err.status);
-      if (err instanceof Anthropic.APIConnectionError) throw new ProviderError('No se pudo conectar con Anthropic');
-      throw err;
+    const effort = this.settings.effort ?? req.effort;
+    const system: Anthropic.TextBlockParam[] = [{ type: 'text', text: req.system, ...(tools.length ? cached : {}) }];
+    if (req.context) system.push({ type: 'text', text: req.context });
+    const messages = toAnthropicMessages(req.messages);
+    // In a tool loop the next request repeats everything so far, so it pays to cache up to here.
+    if (req.messages.at(-1)?.role === 'tool') {
+      const last = messages.at(-1)!;
+      last.content = (last.content as Anthropic.ToolResultBlockParam[]).map((b, i, all) => (i === all.length - 1 ? { ...b, ...cached } : b));
     }
+
+    const response = await this.send({
+      model: this.model,
+      max_tokens: req.maxTokens ?? DEFAULT_MAX_TOKENS,
+      system,
+      messages,
+      ...(tools.length ? { tools } : {}),
+      ...(effort || req.json
+        ? { output_config: { ...(effort ? { effort } : {}), ...(req.json ? { format: { type: 'json_schema' as const, schema: strictSchema(req.json) as Record<string, unknown> } } : {}) } }
+        : {}),
+    });
 
     const content = response.content as unknown as Block[];
     const text = content
@@ -145,17 +146,48 @@ export class AnthropicProvider implements AiProvider {
     const toolCalls = content
       .filter((b) => b.type === 'tool_use')
       .map((b) => ({ id: String(b.id), name: String(b.name), input: (b.input ?? {}) as Record<string, unknown> }));
-    const stopDetails = (response as unknown as { stop_details?: { category?: string | null } | null }).stop_details;
 
     return {
       text,
       toolCalls,
       stopReason: mapStop(response.stop_reason),
-      usage: { inputTokens: response.usage?.input_tokens ?? 0, outputTokens: response.usage?.output_tokens ?? 0 },
+      usage: {
+        inputTokens: response.usage?.input_tokens ?? 0,
+        outputTokens: response.usage?.output_tokens ?? 0,
+        cacheReadTokens: response.usage?.cache_read_input_tokens ?? 0,
+        cacheWriteTokens: response.usage?.cache_creation_input_tokens ?? 0,
+      },
       model: response.model,
       providerPayload: content,
-      refusalCategory: response.stop_reason === 'refusal' ? (stopDetails?.category ?? null) : undefined,
+      refusalCategory: response.stop_reason === 'refusal' ? (response.stop_details?.category ?? null) : undefined,
     };
+  }
+
+  private async send(params: Anthropic.MessageCreateParamsNonStreaming): Promise<Anthropic.Message> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.client.messages.create(params);
+      } catch (err) {
+        if (err instanceof Anthropic.APIConnectionError) {
+          throw new ProviderError('No se pudo conectar con Anthropic', undefined, wasSent(err) ? 'uncertain' : undefined);
+        }
+        if (!(err instanceof Anthropic.APIError) || typeof err.status !== 'number') throw err;
+        if (noCredit(err)) throw new ProviderError('La cuenta de Anthropic no tiene saldo o llegó a su límite de gasto.', err.status, 'no_credit');
+        const wait = this.retryMs[attempt];
+        if ((err.status === 429 || err.status >= 500) && wait !== undefined) {
+          const asked = Number(err.headers?.get('retry-after')) * 1000;
+          if (!(asked > 20_000)) {
+            await new Promise((r) => setTimeout(r, asked || wait));
+            continue;
+          }
+        }
+        if (err.status === 401) throw new ProviderError('Clave de Anthropic inválida', 401);
+        if (err.status === 403) throw new ProviderError('La clave no tiene permisos para este modelo', 403);
+        if (err.status === 404) throw new ProviderError(`Modelo no encontrado: ${params.model}`, 404);
+        if (err.status === 429) throw new ProviderError('Anthropic pide esperar un poco; inténtalo más tarde', 429);
+        throw new ProviderError(`Anthropic ${err.status}: ${err.message}`, err.status);
+      }
+    }
   }
 
   async listModels(): Promise<string[]> {
@@ -163,4 +195,9 @@ export class AnthropicProvider implements AiProvider {
     for await (const m of this.client.models.list()) ids.push(m.id);
     return ids;
   }
+}
+
+/** Out of prepaid credit, a payment problem, or the monthly spending limit set in the console. */
+function noCredit(err: InstanceType<typeof Anthropic.APIError>): boolean {
+  return err.status === 402 || err.type === 'billing_error' || err instanceof Anthropic.EnforcedSpendLimitReachedError || /credit balance|spend(ing)? limit|usage limits?/i.test(err.message);
 }

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
+import { config } from '../../src/config.ts';
 import { prisma } from '../../src/db.ts';
 import { cookieJar, makeApp, resetDb } from '../helpers.ts';
 
@@ -18,7 +19,23 @@ describe('authentication', () => {
 
   it('reports that the first account can be created', async () => {
     const res = await app.inject({ method: 'GET', url: '/api/auth/status' });
-    expect(res.json()).toEqual({ hasUsers: false, registrationOpen: true });
+    expect(res.json()).toEqual({ hasUsers: false, registrationOpen: true, needsSetupCode: false });
+  });
+
+  it('asks for the installation code when the server has one, so nobody else becomes the owner', async () => {
+    config.SETUP_CODE = 'abc123';
+    try {
+      expect((await app.inject({ url: '/api/auth/status' })).json()).toMatchObject({ needsSetupCode: true });
+      const register = (setupCode?: string) => app.inject({ method: 'POST', url: '/api/auth/register', payload: { email: 'x@y.co', name: 'X', password: 'una-clave-larga', setupCode } });
+      expect((await register()).json()).toMatchObject({ error: 'setup_code_required' });
+      expect((await register('abc124')).statusCode).toBe(403);
+      expect(await prisma.user.count()).toBe(0);
+      expect((await register(' abc123 ')).statusCode).toBe(200);
+      expect((await app.inject({ url: '/api/auth/status' })).json()).toMatchObject({ needsSetupCode: false });
+    } finally {
+      config.SETUP_CODE = undefined;
+      await prisma.user.deleteMany();
+    }
   });
 
   it('rejects weak passwords', async () => {

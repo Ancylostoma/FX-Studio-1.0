@@ -1,16 +1,16 @@
 import type { JsonSchema } from './types.ts';
-import { resolveProvider } from './index.ts';
+import { resolveProvider } from './router.ts';
 import { recordActivity } from '../services/audit.ts';
 
-/** Single-shot generation (drafting, rewriting, summarizing) with the user's configured provider. */
+/** Single-shot generation (drafting, rewriting, summarizing): short jobs for the cheapest model. */
 export async function aiComplete(userId: string, system: string, prompt: string, opts: { maxTokens?: number; purpose?: string; json?: JsonSchema; think?: boolean } = {}) {
-  const { provider, config } = await resolveProvider(userId);
+  const { provider } = await resolveProvider({ userId, purpose: opts.purpose ?? 'generación' }, 'light');
   const res = await provider.chat({ system, messages: [{ role: 'user', content: prompt }], maxTokens: opts.maxTokens ?? 4000, json: opts.json, think: opts.think });
   if (res.stopReason === 'refusal') throw new Error('El modelo rechazó la solicitud.');
   await recordActivity({
     userId,
     type: 'ai.generate',
-    summary: `IA (${config.label}): ${opts.purpose ?? 'generación'}`,
+    summary: `IA (${res.model}): ${opts.purpose ?? 'generación'}`,
     details: { model: res.model, inputTokens: res.usage.inputTokens, outputTokens: res.usage.outputTokens },
   });
   return res.text;

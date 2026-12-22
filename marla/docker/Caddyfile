@@ -1,0 +1,9 @@
+{$MARLA_DOMAIN} {
+	# Live events are a stream that must reach the browser at once, without waiting to be compressed.
+	@compress not path /api/events
+	encode @compress zstd gzip
+	request_body {
+		max_size 25MB
+	}
+	reverse_proxy api:8787
+}

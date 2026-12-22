@@ -7,6 +7,7 @@ import {
   Bot,
   CalendarClock,
   FileText,
+  Gauge,
   GraduationCap,
   Home,
   ListChecks,
@@ -39,6 +40,7 @@ const NAV: { to: string; key: MessageKey; icon: ReactNode }[] = [
   { to: '/documents', key: 'nav.documents', icon: <FileText className="h-4 w-4" /> },
   { to: '/notifications', key: 'nav.notifications', icon: <Bell className="h-4 w-4" /> },
   { to: '/activity', key: 'nav.activity', icon: <Activity className="h-4 w-4" /> },
+  { to: '/ai', key: 'nav.ai', icon: <Gauge className="h-4 w-4" /> },
   { to: '/settings', key: 'nav.settings', icon: <Settings className="h-4 w-4" /> },
 ];
 

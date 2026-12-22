@@ -1,7 +1,8 @@
 import type { AgentRun, Message } from '../generated/prisma/client.ts';
 import { config } from '../config.ts';
 import { prisma, Prisma } from '../db.ts';
-import { resolveProvider } from '../ai/index.ts';
+import { resolveProvider } from '../ai/router.ts';
+import { BudgetError } from '../services/budget.ts';
 import type { AiProvider, NeutralMessage, ToolCall } from '../ai/types.ts';
 import { errorMessage } from '../lib/errors.ts';
 import { redactString } from '../lib/redact.ts';
@@ -26,7 +27,11 @@ export interface RunAgentInput {
 export interface RunAgentResult {
   run: AgentRun;
   output: string;
+  /** It stopped because the month's AI budget has no room left. */
+  outOfBudget?: boolean;
 }
+
+const PURPOSE = { chat: 'conversación', schedule: 'revisión programada', manual: 'tarea', delegation: 'especialista' } as const;
 
 const HISTORY_LIMIT = 40;
 
@@ -104,7 +109,7 @@ export async function runAgent(input: RunAgentInput, providerOverride?: AiProvid
   try {
     if (providerOverride) provider = providerOverride;
     else {
-      const resolved = await resolveProvider(user.id);
+      const resolved = await resolveProvider({ userId: user.id, purpose: PURPOSE[input.trigger], runId: run.id, scheduleId: input.scheduleId }, 'standard');
       provider = resolved.provider;
       providerConfigId = resolved.config.id;
     }
@@ -122,10 +127,8 @@ export async function runAgent(input: RunAgentInput, providerOverride?: AiProvid
   const specialist = input.specialist ? SPECIALISTS[input.specialist] : undefined;
   const memories = await prisma.memory.findMany({ where: { userId: user.id }, orderBy: [{ pinned: 'desc' }, { updatedAt: 'desc' }], take: 25 });
   const waiting = run.conversationId ? await conversationApprovals(user.id, run.conversationId, ['pending']) : [];
-  const system =
-    BASE_SYSTEM +
-    (specialist ? `\n\nRol especializado: ${specialist.prompt}` : '') +
-    contextBlock({ now: new Date(), timezone: user.timezone, userName: user.name, memories: memories.map((m) => m.content), locale: user.locale, pendingApprovals: waiting.map((a) => a.title) });
+  const system = BASE_SYSTEM + (specialist ? `\n\nRol especializado: ${specialist.prompt}` : '');
+  const context = contextBlock({ now: new Date(), timezone: user.timezone, userName: user.name, memories: memories.map((m) => m.content), locale: user.locale, pendingApprovals: waiting.map((a) => a.title) });
 
   const allTools = await buildTools(user, specialist ? { only: specialist.tools } : {});
   const tools = depth > 0 ? allTools.filter((t) => t.def.name !== 'delegate_to_specialist') : allTools;
@@ -166,8 +169,8 @@ export async function runAgent(input: RunAgentInput, providerOverride?: AiProvid
         return { run, output: finalText };
       }
       iterations++;
-      const res = await provider.chat({ system, messages, tools: tools.map((t) => t.def) });
-      inputTokens += res.usage.inputTokens;
+      const res = await provider.chat({ system, context, messages, tools: tools.map((t) => t.def) });
+      inputTokens += res.usage.inputTokens + (res.usage.cacheReadTokens ?? 0) + (res.usage.cacheWriteTokens ?? 0);
       outputTokens += res.usage.outputTokens;
 
       const assistant: NeutralMessage = {
@@ -187,7 +190,13 @@ export async function runAgent(input: RunAgentInput, providerOverride?: AiProvid
         await recordActivity({ userId: user.id, runId: run.id, type: 'agent.refusal', summary: `El modelo rechazó la solicitud${res.refusalCategory ? ` (${res.refusalCategory})` : ''}` });
         break;
       }
-      if (!res.toolCalls.length) break;
+      if (!res.toolCalls.length) {
+        if (!res.text) {
+          finalText = res.stopReason === 'max_tokens' ? 'La respuesta era demasiado larga y se cortó. Pídeme una parte más pequeña.' : 'El modelo no devolvió ninguna respuesta. Vuelve a intentarlo.';
+          if (run.conversationId) await persistMessage(run.conversationId, run.id, { role: 'assistant', content: finalText });
+        }
+        break;
+      }
 
       // Execute tool calls; results are returned together in the next request.
       for (const call of res.toolCalls) {
@@ -227,7 +236,7 @@ export async function runAgent(input: RunAgentInput, providerOverride?: AiProvid
     await setStatus('failed', { error: msg, iterations, inputTokens, outputTokens, finishedAt: new Date() });
     await recordActivity({ userId: user.id, runId: run.id, type: 'error', summary: `Error del agente: ${msg.slice(0, 200)}` });
     if (run.conversationId) await persistMessage(run.conversationId, run.id, { role: 'assistant', content: `⚠️ No pude completar la tarea: ${msg}` });
-    return { run, output: msg };
+    return { run, output: msg, outOfBudget: err instanceof BudgetError };
   }
 }
 

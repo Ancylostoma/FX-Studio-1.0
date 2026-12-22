@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { SCHEDULE_KINDS } from '@marla/shared';
 import { prisma, isUniqueViolation } from '../db.ts';
 import { badRequest, notFound } from '../lib/errors.ts';
-import { schedulesQueue } from '../queue.ts';
+import { enqueueSchedule } from '../queue.ts';
 import { describeSchedule, isValidTimezone, validateCron } from '../services/scheduleMath.ts';
 import { initialNextRun } from '../services/scheduler.ts';
 import { audit } from '../services/audit.ts';
@@ -131,7 +131,7 @@ export async function scheduleRoutes(app: FastifyInstance) {
       const jr = await prisma.jobRun.create({
         data: { scheduleId: s.id, userId: s.userId, kind: s.kind, idempotencyKey: `${s.id}:manual:${planned.toISOString()}`, scheduledFor: planned },
       });
-      await schedulesQueue().add('run-schedule', { jobRunId: jr.id }, { jobId: jr.id });
+      await enqueueSchedule(jr.id);
       return { jobRunId: jr.id };
     } catch (err) {
       if (isUniqueViolation(err)) throw badRequest('Ya se lanzó esta revisión hace un momento');

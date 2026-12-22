@@ -23,6 +23,9 @@ export function isPrivateEndpoint(url: string | null | undefined): boolean {
       /^10\./.test(host) ||
       /^192\.168\./.test(host) ||
       /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+      // Tailscale: the person's own computers, joined in a private network.
+      /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host) ||
+      host.endsWith('.ts.net') ||
       host === '::1'
     );
   } catch {
@@ -59,36 +62,3 @@ export function buildProvider(cfg: AiProviderConfig): AiProvider {
   }
 }
 
-export interface ResolvedProvider {
-  provider: AiProvider;
-  config: AiProviderConfig;
-}
-
-/**
- * Returns the user's default provider, enforcing the privacy rule:
- * external providers require explicit consent from the user.
- */
-export async function resolveProvider(userId: string, providerId?: string | null): Promise<ResolvedProvider> {
-  const cfg = providerId
-    ? await prisma.aiProviderConfig.findFirst({ where: { id: providerId, userId } })
-    : ((await prisma.aiProviderConfig.findFirst({ where: { userId, isDefault: true } })) ??
-      (await prisma.aiProviderConfig.findFirst({ where: { userId }, orderBy: { createdAt: 'asc' } })));
-  if (!cfg) {
-    throw new AppError(
-      409,
-      'no_provider',
-      'No hay ningún proveedor de IA configurado. Añade uno en Ajustes → Proveedores de IA (Anthropic, compatible con OpenAI u Ollama local).',
-    );
-  }
-  if (cfg.external) {
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user?.aiConsent) {
-      throw new AppError(
-        403,
-        'ai_consent_required',
-        'Este proveedor procesa datos fuera de tu servidor. Autoriza el procesamiento en Ajustes → Privacidad antes de usarlo.',
-      );
-    }
-  }
-  return { provider: buildProvider(cfg), config: cfg };
-}

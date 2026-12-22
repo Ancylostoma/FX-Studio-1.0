@@ -33,8 +33,20 @@ export interface ToolDef {
   inputSchema: JsonSchema;
 }
 
+export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+
+export interface TokenUsage {
+  /** Prompt tokens at full price: those read from or written to the provider's cache are apart. */
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens?: number;
+  cacheWriteTokens?: number;
+}
+
 export interface ChatRequest {
   system: string;
+  /** Part of the instructions that changes every time (date, memories). Kept apart so the rest can be cached. */
+  context?: string;
   messages: NeutralMessage[];
   tools?: ToolDef[];
   maxTokens?: number;
@@ -42,6 +54,8 @@ export interface ChatRequest {
   json?: JsonSchema;
   /** Whether a local "thinking" model may reason first. Reasoning can use up the whole answer on small PCs. */
   think?: boolean;
+  /** How hard the model should work, for providers that let you choose. */
+  effort?: Effort;
 }
 
 export type StopReason = 'end' | 'tool_use' | 'max_tokens' | 'refusal' | 'other';
@@ -50,7 +64,7 @@ export interface ChatResponse {
   text: string;
   toolCalls: ToolCall[];
   stopReason: StopReason;
-  usage: { inputTokens: number; outputTokens: number };
+  usage: TokenUsage;
   model: string;
   providerPayload?: unknown;
   refusalCategory?: string | null;
@@ -69,6 +83,8 @@ export class ProviderError extends Error {
   constructor(
     message: string,
     public status?: number,
+    /** no_credit: the account cannot pay. uncertain: the connection broke and it may have been charged. */
+    public reason?: 'no_credit' | 'uncertain',
   ) {
     super(message);
   }

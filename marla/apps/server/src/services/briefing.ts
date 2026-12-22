@@ -1,5 +1,5 @@
 import { prisma, Prisma } from '../db.ts';
-import { resolveProvider } from '../ai/index.ts';
+import { resolveProvider } from '../ai/router.ts';
 import { permissionsOf, markHealth } from '../connectors/base.ts';
 import { runConnectorCheck } from '../connectors/registry.ts';
 import { errorMessage } from '../lib/errors.ts';
@@ -142,7 +142,7 @@ export async function generateBriefing(userId: string, kind: 'daily' | 'weekly' 
   // ---- Optional AI priorities (only AI-allowed sections are sent) ----
   let aiSummary: string | null = null;
   try {
-    const { provider } = await resolveProvider(userId);
+    const { provider } = await resolveProvider({ userId, purpose: 'resumen diario' }, 'light');
     const res = await provider.chat({
       system:
         'Eres Marla. A partir del resumen, escribe en español como máximo 5 viñetas con las prioridades de hoy, de mayor a menor importancia. Marca cada viñeta con [Verificado] si sale del resumen o [Sugerencia] si es una recomendación tuya. No inventes datos.',

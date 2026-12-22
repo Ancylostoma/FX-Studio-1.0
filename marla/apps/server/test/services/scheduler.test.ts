@@ -1,10 +1,10 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../../src/db.ts';
 import { schedulerTick, recoverJobRuns } from '../../src/services/scheduler.ts';
 import { executeJobRun } from '../../src/services/jobs.ts';
 import { emergencyStop } from '../../src/services/automation.ts';
-import { closeQueues } from '../../src/queue.ts';
-import { closeRedis } from '../../src/redis.ts';
+import { closeQueues, enqueueSchedule, pendingSchedules, workSchedules } from '../../src/queue.ts';
 import { createUser, resetDb } from '../helpers.ts';
 
 beforeEach(async () => {
@@ -12,7 +12,6 @@ beforeEach(async () => {
 });
 afterAll(async () => {
   await closeQueues();
-  await closeRedis();
 });
 
 async function schedule(userId: string, data: Partial<Parameters<typeof prisma.schedule.create>[0]['data']> = {}) {
@@ -142,8 +141,6 @@ describe('job execution', () => {
   });
 
   it('recovers after a restart: requeues orphans and fails stuck runs', async () => {
-    const { schedulesQueue } = await import('../../src/queue.ts');
-    await schedulesQueue().obliterate({ force: true }); // isolate from jobs queued by other test files
     const { user } = await createUser();
     const s = await schedule(user.id);
     const old = new Date(Date.now() - 2 * 3600_000);
@@ -152,10 +149,21 @@ describe('job execution', () => {
     const r = await recoverJobRuns();
     expect(r).toMatchObject({ requeued: 1, stuckFailed: 1 });
     expect((await prisma.jobRun.findUniqueOrThrow({ where: { id: stuck.id } })).status).toBe('failed');
-    // Re-running recovery does not duplicate queue entries (BullMQ jobId = JobRun id).
+    // Re-running recovery does not duplicate queue entries.
     await recoverJobRuns();
-    const job = await schedulesQueue().getJob(orphan.id);
-    expect(job?.data).toEqual({ jobRunId: orphan.id });
-    expect(await schedulesQueue().getJobCountByTypes('waiting', 'delayed', 'prioritized')).toBe(1);
+    expect((await pendingSchedules()).filter((id) => id === orphan.id)).toHaveLength(1);
+  });
+
+  it('runs a queued job at once, only once, and retries it when it fails', async () => {
+    const [once, fails] = [randomUUID(), randomUUID()]; // the queue outlives test runs
+    const seen: string[] = [];
+    await workSchedules(async (id, attempt) => {
+      seen.push(`${id}#${attempt}`);
+      if (id === fails) throw new Error('boom');
+    });
+    await Promise.all([enqueueSchedule(once), enqueueSchedule(once), enqueueSchedule(fails)]);
+    await vi.waitFor(() => expect(seen).toEqual(expect.arrayContaining([`${once}#1`, `${fails}#1`])), { timeout: 8000 });
+    expect(seen.filter((s) => s.startsWith(once))).toHaveLength(1);
+    await vi.waitFor(async () => expect(await pendingSchedules()).toContain(fails)); // waits for its second try
   });
 });

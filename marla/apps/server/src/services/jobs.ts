@@ -7,6 +7,7 @@ import { runAgent } from '../agent/runner.ts';
 import { generateBriefing } from './briefing.ts';
 import { notify } from './notifications.ts';
 import { recordActivity } from './audit.ts';
+import { BudgetError } from './budget.ts';
 import { describeSchedule } from './scheduleMath.ts';
 
 export class RetryableJobError extends Error {}
@@ -39,6 +40,13 @@ export async function executeJobRun(jobRunId: string, attempt = 1, maxAttempts =
     return { skipped: false, output };
   } catch (err) {
     const msg = redactString(errorMessage(err)).slice(0, 500);
+    if (err instanceof BudgetError) {
+      // Not a failure: it waits for money. Only the latest one of each schedule is worth doing later.
+      await prisma.jobRun.updateMany({ where: { scheduleId: s.id, status: 'waiting_budget' }, data: { status: 'skipped', error: 'La sustituye una más reciente', finishedAt: new Date() } });
+      await prisma.jobRun.update({ where: { id: jr.id }, data: { status: 'waiting_budget', error: msg } });
+      await prisma.schedule.update({ where: { id: s.id }, data: { lastRunAt: new Date(), lastStatus: 'waiting_budget', lastError: msg } });
+      return { skipped: true, reason: 'waiting_budget' };
+    }
     const final = attempt >= maxAttempts;
     await prisma.jobRun.update({ where: { id: jr.id }, data: { status: final ? 'failed' : 'queued', error: msg, finishedAt: final ? new Date() : null } });
     if (final) {
@@ -124,7 +132,8 @@ async function runKind(
     case 'agent_prompt': {
       const prompt = String(cfg.prompt ?? '').trim();
       if (!prompt) throw new Error('La revisión no tiene instrucciones para el agente');
-      const { run, output } = await runAgent({ userId, input: prompt, trigger: 'schedule', scheduleId: s.id });
+      const { run, output, outOfBudget } = await runAgent({ userId, input: prompt, trigger: 'schedule', scheduleId: s.id });
+      if (outOfBudget) throw new BudgetError(output);
       if (run.status === 'failed') throw new Error(run.error ?? 'El agente falló');
       await notify({ userId, kind: 'info', title: `Resultado: ${s.name}`, body: output.slice(0, 1500) || 'Sin resultado de texto', link: `/activity?run=${run.id}`, dedupeKey: `agent-run:${run.id}` });
       return { runId: run.id, status: run.status };

@@ -10,6 +10,18 @@ export class HttpError extends Error {
   }
 }
 
+/** No usable answer arrived: no route, connection cut, or too slow. */
+export class NetworkError extends Error {}
+
+/** Codes of requests that never left this machine: no name, no route, or nobody listening. */
+const NOT_SENT = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ENETUNREACH', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT']);
+
+/** Whether a failed request may have reached the other side (and be charged by it). */
+export function wasSent(err: unknown): boolean {
+  for (let e = err as { code?: string; cause?: unknown } | undefined; e; e = e.cause as typeof e) if (e.code && NOT_SENT.has(e.code)) return false;
+  return true;
+}
+
 export interface FetchRetryOptions extends RequestInit {
   /** Total attempts including the first one. */
   attempts?: number;
@@ -54,7 +66,7 @@ export async function fetchWithRetry(url: string, opts: FetchRetryOptions = {}):
       clearTimeout(timer);
     }
   }
-  throw new Error(`Network error calling ${redactString(url)}: ${String((lastErr as Error)?.message ?? lastErr)}`);
+  throw new NetworkError(`Network error calling ${redactString(url)}: ${String((lastErr as Error)?.message ?? lastErr)}`, { cause: lastErr });
 }
 
 export async function fetchJson<T>(url: string, opts: FetchRetryOptions = {}): Promise<{ data: T; res: Response }> {

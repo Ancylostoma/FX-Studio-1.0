@@ -4,7 +4,7 @@ import { config } from '../config.ts';
 import { prisma } from '../db.ts';
 import { AppError, notFound } from '../lib/errors.ts';
 import { createPendingRun, runAgent } from '../agent/runner.ts';
-import { agentRunsQueue } from '../queue.ts';
+import { enqueueChat } from '../queue.ts';
 import { conversationApprovals } from '../services/approvals.ts';
 import { requireAuth } from '../http/auth.ts';
 import { parseWith } from '../http/validate.ts';
@@ -68,7 +68,7 @@ export async function chatRoutes(app: FastifyInstance) {
         req.log.error({ err }, 'inline agent run failed'),
       );
     } else {
-      await agentRunsQueue().add('chat', { runId: run.id, userId, input: b.content, conversationId: conv.id }, { jobId: run.id });
+      await enqueueChat({ runId: run.id, userId, input: b.content, conversationId: conv.id });
     }
     return { runId: run.id };
   });

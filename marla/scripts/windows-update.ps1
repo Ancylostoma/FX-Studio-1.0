@@ -59,7 +59,7 @@ function Update-Marla {
     # 5. Construir y arrancar
     Write-Host 'Construyendo. Puede tardar entre 3 y 15 minutos; no cierres esta ventana...'
     Push-Location -LiteralPath $root
-    try { docker compose up -d --build; $code = $LASTEXITCODE } finally { Pop-Location }
+    try { docker compose up -d --build --remove-orphans; $code = $LASTEXITCODE } finally { Pop-Location }
     if ($code -ne 0) {
       throw "La construccion ha fallado. Tu cuenta y tus datos siguen a salvo. Si arriba pone '403 Forbidden', enciende Windscribe y repite el mismo comando. Si no, copia el error y enviamelo."
     }

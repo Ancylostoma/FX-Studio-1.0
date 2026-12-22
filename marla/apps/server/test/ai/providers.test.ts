@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AnthropicProvider, toAnthropicMessages } from '../../src/ai/providers/anthropic.ts';
 import { OpenAiCompatibleProvider } from '../../src/ai/providers/openai.ts';
 import { OLLAMA_DEFAULT_NUM_CTX, OllamaProvider, stripThinking } from '../../src/ai/providers/ollama.ts';
@@ -41,7 +41,13 @@ describe('Anthropic adapter (official SDK against a local mock of the Messages A
     expect(results[1]!.is_error).toBe(true);
   });
 
-  it('sends server-side refusal fallbacks for supported models and parses tool calls', async () => {
+  it('leaves the thinking of earlier turns out: its context (date, memories) has changed', () => {
+    const msgs = toAnthropicMessages([...history, { role: 'assistant', content: 'Listo', providerKind: 'anthropic', providerPayload: [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'text', text: 'Listo' }] }, { role: 'user', content: 'Otra cosa' }]);
+    expect(JSON.stringify(msgs)).not.toContain('"thinking"');
+    expect(JSON.stringify(msgs)).toContain('tu_2');
+  });
+
+  it('caches the fixed instructions, keeps the changing context apart and parses tool calls', async () => {
     const srv = await mockServer((req, res) =>
       sendJson(res, 200, {
         id: 'msg_1',
@@ -55,29 +61,32 @@ describe('Anthropic adapter (official SDK against a local mock of the Messages A
         ],
         stop_reason: 'tool_use',
         stop_sequence: null,
-        usage: { input_tokens: 120, output_tokens: 30 },
+        usage: { input_tokens: 120, output_tokens: 30, cache_read_input_tokens: 900, cache_creation_input_tokens: 40 },
       }),
     );
     close = srv.close;
-    const p = new AnthropicProvider('test-key-not-real', 'claude-opus-5-5', { effort: 'medium' }, srv.url);
-    const r = await p.chat({ system: 'Eres Marla', messages: history, tools });
+    const p = new AnthropicProvider('test-key-not-real', 'claude-opus-5-5', {}, srv.url);
+    const r = await p.chat({ system: 'Eres Marla', context: 'Hoy es martes', messages: history, tools, effort: 'medium' });
     const req = srv.requests[0]!;
     expect(req.method).toBe('POST');
     expect(req.url).toMatch(/^\/v1\/messages/);
     expect(req.headers.authorization ?? req.headers['x-api-key']).toMatch(/test-key-not-real/);
-    expect(String(req.headers['anthropic-beta'])).toContain('server-side-fallback-2026-07-01');
     const body = req.json();
-    expect(body).toMatchObject({ model: 'claude-opus-5-5', system: 'Eres Marla', fallbacks: 'default', output_config: { effort: 'medium' } });
+    const cache_control = { type: 'ephemeral' };
+    expect(body).toMatchObject({ model: 'claude-opus-5-5', output_config: { effort: 'medium' } });
+    expect(body.system).toEqual([{ type: 'text', text: 'Eres Marla', cache_control }, { type: 'text', text: 'Hoy es martes' }]);
+    // The next request of a tool loop repeats everything up to here.
+    expect(body.messages.at(-1).content.map((c: { cache_control?: unknown }) => c.cache_control)).toEqual([undefined, cache_control]);
     expect(body.thinking).toBeUndefined();
     expect(body.tools[0]).toEqual({ name: 'list_tasks', description: 'Lista tareas', input_schema: tools[0]!.inputSchema });
     expect(r.stopReason).toBe('tool_use');
     expect(r.text).toBe('Reviso tus tareas.');
     expect(r.toolCalls).toEqual([{ id: 'tu_9', name: 'list_tasks', input: { limit: 5 } }]);
-    expect(r.usage).toEqual({ inputTokens: 120, outputTokens: 30 });
+    expect(r.usage).toEqual({ inputTokens: 120, outputTokens: 30, cacheReadTokens: 900, cacheWriteTokens: 40 });
     expect(Array.isArray(r.providerPayload)).toBe(true);
   });
 
-  it('omits fallbacks for models without them and reports refusals with their category', async () => {
+  it('reports refusals with their category', async () => {
     const srv = await mockServer((req, res) =>
       sendJson(res, 200, {
         id: 'msg_2', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', content: [],
@@ -88,8 +97,6 @@ describe('Anthropic adapter (official SDK against a local mock of the Messages A
     close = srv.close;
     const p = new AnthropicProvider('k', 'claude-haiku-5-5', {}, srv.url);
     const r = await p.chat({ system: 's', messages: [{ role: 'user', content: 'x' }] });
-    expect(srv.requests[0]!.headers['anthropic-beta']).toBeUndefined();
-    expect(srv.requests[0]!.json().fallbacks).toBeUndefined();
     expect(r.stopReason).toBe('refusal');
     expect(r.refusalCategory).toBe('cyber');
   });
@@ -97,11 +104,47 @@ describe('Anthropic adapter (official SDK against a local mock of the Messages A
   it('maps authentication errors without leaking the key', async () => {
     const srv = await mockServer((req, res) => sendJson(res, 401, { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }));
     close = srv.close;
-    const p = new AnthropicProvider('sk-ant-secret-value-123456', 'claude-opus-5-5', { fallbacks: false }, srv.url);
+    const p = new AnthropicProvider('sk-ant-secret-value-123456', 'claude-opus-5-5', {}, srv.url);
     const err = await p.chat({ system: 's', messages: [{ role: 'user', content: 'x' }] }).catch((e) => e);
     expect(err).toBeInstanceOf(ProviderError);
     expect(err.status).toBe(401);
     expect(String(err.message)).not.toContain('sk-ant-secret');
+  });
+
+  it('asks for JSON with closed objects', async () => {
+    const srv = await mockServer((req, res) => sendJson(res, 200, { id: 'm', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', content: [{ type: 'text', text: '{}' }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } }));
+    close = srv.close;
+    const item = { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] };
+    await new AnthropicProvider('k', 'claude-haiku-5-5', {}, srv.url).chat({ system: 's', messages: [{ role: 'user', content: 'x' }], json: { type: 'object', properties: { list: { type: 'array', items: item } }, required: ['list'] } });
+    const { format } = srv.requests[0]!.json().output_config;
+    expect(format.schema).toMatchObject({ additionalProperties: false, properties: { list: { items: { additionalProperties: false } } } });
+  });
+
+  it('uses only the key of the person, whatever the machine has in its environment', async () => {
+    const srv = await mockServer((req, res) => sendJson(res, 200, { id: 'm', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } }));
+    close = srv.close;
+    vi.stubEnv('ANTHROPIC_API_KEY', 'clave-de-otro');
+    vi.stubEnv('ANTHROPIC_AUTH_TOKEN', 'sesion-de-otro');
+    await new AnthropicProvider('la-mia', 'claude-haiku-5-5', {}, srv.url).chat({ system: 's', messages: [{ role: 'user', content: 'x' }] });
+    vi.unstubAllEnvs();
+    const sent = JSON.stringify(srv.requests[0]!.headers);
+    expect(sent).toContain('la-mia');
+    expect(sent).not.toContain('de-otro');
+  });
+
+  it('waits and tries again when the service is busy, but never when there is no credit', async () => {
+    const answers = [529, 200];
+    const srv = await mockServer((req, res) => {
+      const status = answers.shift() ?? 400;
+      if (status === 200) return sendJson(res, 200, { id: 'm', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } });
+      sendJson(res, status, { type: 'error', error: { type: status === 529 ? 'overloaded_error' : 'invalid_request_error', message: status === 529 ? 'Overloaded' : 'Your credit balance is too low to access the Anthropic API.' } });
+    });
+    close = srv.close;
+    const p = new AnthropicProvider('k', 'claude-haiku-5-5', {}, srv.url, [5, 5]);
+    expect((await p.chat({ system: 's', messages: [{ role: 'user', content: 'x' }] })).text).toBe('ok');
+    expect(srv.requests).toHaveLength(2);
+    await expect(p.chat({ system: 's', messages: [{ role: 'user', content: 'x' }] })).rejects.toMatchObject({ reason: 'no_credit' });
+    expect(srv.requests).toHaveLength(3);
   });
 });
 

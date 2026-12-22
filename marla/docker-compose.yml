@@ -2,22 +2,21 @@
 #   cp .env.example .env   # fill in POSTGRES_PASSWORD and MARLA_ENCRYPTION_KEY at least
 #   docker compose up -d --build
 #   docker compose --profile ollama up -d   # optional local model server
+# On a public server add docker-compose.cloud.yml (scripts/server-setup.sh does everything).
 name: marla
 
 x-app: &app
   build: .
   image: marla-assistant:local
   env_file: .env
-  environment:
+  environment: &app-env
     DATABASE_URL: postgresql://marla:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/marla
-    REDIS_URL: redis://redis:6379/0
   restart: unless-stopped
   # Lets the app reach services on this computer (e.g. Ollama) at host.docker.internal.
   # Docker Desktop provides it already; this line adds it on Linux too.
   extra_hosts: ["host.docker.internal:host-gateway"]
   depends_on:
     postgres: { condition: service_healthy }
-    redis: { condition: service_healthy }
 
 services:
   postgres:
@@ -34,22 +33,10 @@ services:
       retries: 20
     restart: unless-stopped
 
-  redis:
-    image: redis:7-alpine
-    command: ["redis-server", "--appendonly", "yes"]
-    volumes: [redisdata:/data]
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-    restart: unless-stopped
-
   api:
     <<: *app
     environment:
-      DATABASE_URL: postgresql://marla:${POSTGRES_PASSWORD}@postgres:5432/marla
-      REDIS_URL: redis://redis:6379/0
+      <<: *app-env
       RUN_MIGRATIONS: "true"
     ports: ["${MARLA_PORT:-8787}:8787"]
 
@@ -68,5 +55,4 @@ services:
 
 volumes:
   pgdata:
-  redisdata:
   ollama:

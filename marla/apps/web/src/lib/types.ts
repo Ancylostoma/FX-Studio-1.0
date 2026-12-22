@@ -171,7 +171,7 @@ export interface Provider {
   isDefault: boolean;
   hasApiKey: boolean;
   external: boolean;
-  settings: { effort?: string; fallbacks?: boolean };
+  settings: { effort?: string; price?: { input: number; output: number } };
   lastTestAt: string | null;
   lastTestOk: boolean | null;
   lastTestError: string | null;

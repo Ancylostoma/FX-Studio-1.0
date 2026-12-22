@@ -32,14 +32,8 @@ jobs:
         ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U marla" --health-interval 5s --health-timeout 3s --health-retries 20
-      redis:
-        image: redis:7-alpine
-        ports: ['6379:6379']
-        options: >-
-          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
     env:
       TEST_DATABASE_URL: postgresql://marla:marla_ci_pw@localhost:5432/marla_test
-      TEST_REDIS_URL: redis://localhost:6379/1
       # prisma generate only needs a syntactically valid URL.
       DATABASE_URL: postgresql://marla:marla_ci_pw@localhost:5432/marla_test
     steps:
@@ -62,7 +56,6 @@ jobs:
       - name: E2E smoke (Playwright, mock OpenAI-compatible model)
         env:
           E2E_PG_ADMIN_URL: postgresql://marla:marla_ci_pw@localhost:5432/postgres
-          E2E_REDIS_URL: redis://localhost:6379/2
         run: |
           npm install --no-save --no-audit --no-fund playwright
           npx playwright install --with-deps chromium
@@ -75,13 +68,13 @@ jobs:
           path: marla/e2e/output/
           if-no-files-found: ignore
 
-  docker:
-    name: Docker image builds
-    runs-on: ubuntu-latest
+  server:
+    name: Install on a clean Ubuntu, back up and restore
+    runs-on: ubuntu-24.04
     needs: test
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t marla-assistant:ci .
+      - run: bash e2e/server.sh
 
   android:
     name: Android debug APK

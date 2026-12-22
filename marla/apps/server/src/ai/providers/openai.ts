@@ -44,6 +44,8 @@ function mapStop(reason: string | null | undefined): StopReason {
   }
 }
 
+export const OPENAI_MAX_TOKENS = 4096;
+
 /** Any server implementing the OpenAI Chat Completions API (OpenAI, Groq, OpenRouter, LM Studio, vLLM...). */
 export class OpenAiCompatibleProvider implements AiProvider {
   kind = 'openai_compatible';
@@ -64,8 +66,8 @@ export class OpenAiCompatibleProvider implements AiProvider {
   async chat(req: ChatRequest): Promise<ChatResponse> {
     const body: Record<string, unknown> = {
       model: this.model,
-      messages: toOpenAiMessages(req.system, req.messages),
-      max_tokens: req.maxTokens ?? 4096,
+      messages: toOpenAiMessages(req.system + (req.context ?? ''), req.messages),
+      max_tokens: req.maxTokens ?? OPENAI_MAX_TOKENS,
     };
     if (req.tools?.length) {
       body.tools = req.tools.map((t) => ({
@@ -78,6 +80,8 @@ export class OpenAiCompatibleProvider implements AiProvider {
       headers: this.headers(),
       body: JSON.stringify(body),
       timeoutMs: 120000,
+      // A paid request whose connection broke may already be charged: repeating it would pay twice.
+      attempts: this.external ? 1 : 3,
     });
     const text = await res.text();
     if (!res.ok) throw new ProviderError(`Proveedor ${res.status}: ${text.slice(0, 300)}`, res.status);

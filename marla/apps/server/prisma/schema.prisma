@@ -53,6 +53,8 @@ model User {
   drafts        Draft[]
   ads           Ad[]
   documents     Document[]
+  aiBudget      AiBudget?
+  aiUsage       AiUsage[]
 }
 
 model Session {
@@ -89,6 +91,49 @@ model AiProviderConfig {
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+/// Monthly AI spending limit and model routing of one person. Money is in millionths of a US dollar.
+model AiBudget {
+  userId         String    @id
+  monthlyMicros  Int       @default(10000000)
+  warnMicros     Int       @default(7000000)
+  criticalMicros Int       @default(9000000)
+  /// Paid requests are refused before the month's spending can pass this point.
+  stopMicros     Int       @default(9500000)
+  strategy       String    @default("balanced") // balanced | economy | local_first | fixed
+  /// Set when the provider itself refuses to go on for lack of credit; paid requests wait.
+  blockedReason  String?
+  blockedAt      DateTime?
+  updatedAt      DateTime  @default(now()) @updatedAt
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Ledger: one row per AI request. Paid requests reserve their maximum cost before they are sent.
+model AiUsage {
+  id               String    @id @default(cuid())
+  userId           String
+  month            String // UTC calendar month, 2026-12
+  provider         String
+  model            String
+  purpose          String
+  connector        String?
+  runId            String?
+  scheduleId       String?
+  status           String    @default("reserved") // reserved | settled | uncertain (counted at its maximum)
+  reservedMicros   Int       @default(0)
+  costMicros       Int       @default(0)
+  inputTokens      Int       @default(0)
+  outputTokens     Int       @default(0)
+  cacheReadTokens  Int       @default(0)
+  cacheWriteTokens Int       @default(0)
+  priceVersion     String?
+  createdAt        DateTime  @default(now())
+  settledAt        DateTime?
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, month])
+  @@index([status, createdAt])
 }
 
 model Project {
@@ -301,7 +346,7 @@ model JobRun {
   /// scheduleId + planned fire time; prevents duplicate executions.
   idempotencyKey String    @unique
   scheduledFor   DateTime
-  status         String    @default("queued") // queued | running | completed | failed | skipped
+  status         String    @default("queued") // queued | running | completed | failed | skipped | waiting_budget
   attempts       Int       @default(0)
   startedAt      DateTime?
   finishedAt     DateTime?
@@ -424,6 +469,8 @@ model FacebookGroup {
   url         String
   /// official | assisted | import | unsupported
   mode        String   @default("assisted")
+  /// to_join | requested | member. Told by the person: Marla cannot see it.
+  membership  String   @default("member")
   notes       String?
   monitor     Boolean  @default(true)
   lastReviewAt DateTime?
@@ -514,4 +561,24 @@ model Document {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+}
+
+/// Samples of the server's health (kept for a week).
+model SystemMetric {
+  id            Int      @id @default(autoincrement())
+  at            DateTime @default(now())
+  cpuPercent    Int
+  memoryUsedMb  Int
+  memoryTotalMb Int
+  diskPercent   Int
+  dbConnections Int
+
+  @@index([at])
+}
+
+/// Last news of each background piece: worker, backup, restore_test.
+model SystemStatus {
+  key       String   @id
+  value     Json     @default("{}")
+  updatedAt DateTime @default(now())
 }

@@ -1,5 +1,5 @@
 /**
- * End-to-end smoke test: real production build of the API + web app, real PostgreSQL/Redis,
+ * End-to-end smoke test: real production build of the API + web app, real PostgreSQL,
  * a mock OpenAI-compatible model (mock-llm.cjs) and Chromium. Run via `bash e2e/run.sh`.
  * Fails on any uncaught page error or CSP violation.
  */
@@ -96,6 +96,15 @@ const step = async (name, fn) => {
       await page.screenshot({ path: path.join(OUT, '03-facebook.png') });
     });
 
+    await step('facebook: a group to join is a list of steps for the person, and not a place to publish yet', async () => {
+      await page.getByLabel('Nombre').fill('Ventas de la zona');
+      await page.getByLabel(/Enlace del grupo/).fill('https://www.facebook.com/groups/ventas-prueba');
+      await page.getByLabel('¿Eres miembro?').selectOption('to_join');
+      await page.getByRole('button', { name: 'Registrar grupo' }).click();
+      await page.getByRole('heading', { name: 'Entrar en este grupo' }).waitFor();
+      await page.screenshot({ path: path.join(OUT, '03a-facebook-join.png'), fullPage: true });
+    });
+
     await step('ads: written from the given facts, published only by the person', async () => {
       await go('/ads', 'Anuncios');
       await page.getByLabel('¿Qué vendes u ofreces?').fill('Bicicleta de montaña, rueda 26, frenos nuevos, un rayón en el cuadro, con casco');
@@ -104,6 +113,7 @@ const step = async (name, fn) => {
       await page.getByRole('region', { name: 'Revolico' }).waitFor();
       if ((await page.getByLabel('Descripción').inputValue()).split('\n').length !== 3) throw new Error('the description lost its lines');
       await page.getByRole('link', { name: 'Vecinos del barrio' }).waitFor();
+      if (await page.getByRole('link', { name: 'Ventas de la zona' }).count()) throw new Error('offers a group they are not in');
       await page.getByLabel('Ya lo publiqué en Revolico').click();
       await page.waitForFunction(() => document.querySelector('section[aria-label="Revolico"] input[type=checkbox]')?.checked);
       await page.screenshot({ path: path.join(OUT, '03b-ads.png'), fullPage: true });
@@ -142,6 +152,32 @@ const step = async (name, fn) => {
       await page.screenshot({ path: path.join(OUT, '05-stopped.png') });
       await page.getByRole('button', { name: 'Reanudar automatizaciones' }).first().click();
       await page.getByRole('button', { name: 'PARAR TODO' }).waitFor();
+    });
+
+    await step('claude: needs permission, talks with Sonnet, tests with Haiku and counts every cent', async () => {
+      await go('/settings', 'Ajustes y seguridad');
+      await page.getByRole('button', { name: 'Añadir proveedor' }).click();
+      const dlg = page.getByRole('dialog');
+      await dlg.getByLabel('Clave de API').fill('sk-ant-e2e-not-real');
+      await dlg.getByRole('button', { name: 'Guardar' }).click();
+      await page.getByText('Externo (los datos salen de tu servidor)').waitFor();
+      await page.getByLabel(/Autorizo enviar mi información/).click();
+      await page.getByRole('button', { name: 'Probar' }).last().click();
+      await page.getByText(/Conexión correcta \(claude-haiku-5-5\)/).waitFor();
+      // Two turns: the second one carries the first, whose context has changed.
+      await page.goto(`${BASE}/#/assistant`);
+      await page.getByRole('button', { name: 'Nueva conversación' }).first().click();
+      for (const text of ['Apunta la tarea del dentista', 'Y otra tarea igual']) {
+        await page.getByLabel(/Escribe a Marla/).fill(text);
+        await page.getByRole('button', { name: 'Enviar' }).click();
+        await page.getByText('Apunté la tarea del dentista.', { exact: false }).nth(text.startsWith('Y') ? 1 : 0).waitFor({ timeout: 30_000 });
+      }
+      await go('/ai', 'Centro de IA');
+      // Haiku once and Sonnet four times: 0.00151 + 4 × 0.0301 = 0.12191.
+      await page.getByText('0,12 USD', { exact: true }).first().waitFor();
+      await page.getByRole('cell', { name: 'claude-sonnet-5-6' }).waitFor();
+      await page.getByRole('cell', { name: 'conversación' }).waitFor();
+      await page.screenshot({ path: path.join(OUT, '07-ai.png'), fullPage: true });
     });
 
     await step('activity timeline and audit log contain the session events', async () => {

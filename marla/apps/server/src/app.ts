@@ -9,7 +9,6 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { config, corsOrigins, isProd } from './config.ts';
 import { prisma } from './db.ts';
-import { redis } from './redis.ts';
 import { AppError } from './lib/errors.ts';
 import { PINO_REDACT_PATHS, redactString } from './lib/redact.ts';
 import { authRoutes } from './routes/auth.ts';
@@ -23,6 +22,7 @@ import { connectorRoutes } from './routes/connectors.ts';
 import { facebookRoutes } from './routes/facebook.ts';
 import { contentRoutes } from './routes/content.ts';
 import { adRoutes } from './routes/ads.ts';
+import { aiRoutes } from './routes/ai.ts';
 import { dashboardRoutes } from './routes/dashboard.ts';
 
 export async function buildApp(opts: { logger?: boolean } = {}): Promise<FastifyInstance> {
@@ -62,7 +62,6 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
     global: true,
     max: 300,
     timeWindow: '1 minute',
-    ...(config.NODE_ENV === 'test' ? {} : { redis: redis() }),
     allowList: (req) => req.url === '/api/health',
   });
   await app.register(multipart, { limits: { fileSize: config.UPLOAD_MAX_MB * 1024 * 1024, files: 1 } });
@@ -87,11 +86,6 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
     } catch {
       checks.database = 'error';
     }
-    try {
-      checks.redis = (await redis().ping()) === 'PONG' ? 'ok' : 'error';
-    } catch {
-      checks.redis = 'error';
-    }
     const ok = Object.values(checks).every((v) => v === 'ok');
     return { ok, version: '0.1.0', checks };
   });
@@ -107,6 +101,7 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
   await app.register(facebookRoutes);
   await app.register(contentRoutes);
   await app.register(adRoutes);
+  await app.register(aiRoutes);
   await app.register(dashboardRoutes);
 
   // Optional: serve the built web app from the API (single-container deployment).

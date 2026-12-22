@@ -1,44 +1,70 @@
-import { Queue } from 'bullmq';
-import { createRedis } from './redis.ts';
+import { PgBoss, type JobWithMetadata } from 'pg-boss';
+import { config } from './config.ts';
 
-export const SCHEDULE_QUEUE = 'marla-schedules';
-export const AGENT_QUEUE = 'marla-agent';
+/**
+ * Background jobs, kept in PostgreSQL (schema "pgboss") next to the rest of the data: they survive
+ * restarts and need no other service. Workers wake up at once through LISTEN/NOTIFY.
+ */
+const SCHEDULES = 'marla-schedules';
+const CHATS = 'marla-agent';
+/** Tries of a scheduled check, the first one included. */
+export const SCHEDULE_ATTEMPTS = 3;
 
-let scheduleQueue: Queue | null = null;
-let agentQueue: Queue | null = null;
-
-export function schedulesQueue(): Queue {
-  if (!scheduleQueue) {
-    scheduleQueue = new Queue(SCHEDULE_QUEUE, {
-      connection: createRedis(),
-      defaultJobOptions: {
-        attempts: 3,
-        backoff: { type: 'exponential', delay: 30_000 },
-        removeOnComplete: { age: 7 * 86400, count: 1000 },
-        removeOnFail: { age: 30 * 86400 },
-      },
-    });
-  }
-  return scheduleQueue;
+export interface ChatJob {
+  runId: string;
+  userId: string;
+  input: string;
+  conversationId: string;
 }
 
-export function agentRunsQueue(): Queue {
-  if (!agentQueue) {
-    agentQueue = new Queue(AGENT_QUEUE, {
-      connection: createRedis(),
-      defaultJobOptions: {
-        // Agent runs are not retried automatically: a retry could repeat side effects inside Marla.
-        attempts: 1,
-        removeOnComplete: { age: 7 * 86400, count: 1000 },
-        removeOnFail: { age: 30 * 86400 },
-      },
-    });
-  }
-  return agentQueue;
+let boss: Promise<PgBoss> | null = null;
+
+function queue(): Promise<PgBoss> {
+  boss ??= start().catch((err) => {
+    boss = null; // the next caller tries again
+    throw err;
+  });
+  return boss;
 }
 
-export async function closeQueues() {
-  await Promise.all([scheduleQueue?.close(), agentQueue?.close()]);
-  scheduleQueue = null;
-  agentQueue = null;
+async function start(): Promise<PgBoss> {
+  const b = new PgBoss({ connectionString: config.DATABASE_URL, application_name: 'marla-queue', max: 4, useListenNotify: true });
+  b.on('error', (err) => console.error(JSON.stringify({ t: new Date().toISOString(), msg: 'queue error', err: err.message })));
+  await b.start();
+  // A worker that dies stops its heartbeat, and its job goes to another one a minute later.
+  const common = { notify: true, heartbeatSeconds: 60, deleteAfterSeconds: 7 * 86400 };
+  // exclusive + singletonKey: the same check is never waiting or running twice.
+  await b.createQueue(SCHEDULES, { ...common, policy: 'exclusive', retryLimit: SCHEDULE_ATTEMPTS - 1, retryDelay: 30, retryBackoff: true, expireInSeconds: 1800 });
+  // Conversations are not repeated by themselves: a second run could repeat what the first one did.
+  await b.createQueue(CHATS, { ...common, retryLimit: 0, expireInSeconds: 3600 });
+  return b;
+}
+
+export async function enqueueSchedule(jobRunId: string): Promise<void> {
+  await (await queue()).send(SCHEDULES, { jobRunId }, { singletonKey: jobRunId });
+}
+
+export async function enqueueChat(job: ChatJob): Promise<void> {
+  await (await queue()).send(CHATS, job, { singletonKey: job.runId });
+}
+
+export async function workSchedules(handler: (jobRunId: string, attempt: number) => Promise<unknown>): Promise<void> {
+  await (await queue()).work(SCHEDULES, { includeMetadata: true, localConcurrency: 3 }, async ([job]: JobWithMetadata<{ jobRunId: string }>[]) => handler(job!.data.jobRunId, job!.retryCount + 1));
+}
+
+export async function workChats(handler: (job: ChatJob) => Promise<unknown>): Promise<void> {
+  await (await queue()).work<ChatJob>(CHATS, { localConcurrency: 3 }, async ([job]) => handler(job!.data));
+}
+
+/** Scheduled checks that wait or run now, by JobRun id. */
+export async function pendingSchedules(): Promise<string[]> {
+  const jobs = await (await queue()).findJobs<{ jobRunId: string }>(SCHEDULES, { queued: true });
+  return jobs.map((j) => j.data.jobRunId);
+}
+
+/** Stops taking jobs and lets the ones under way finish. */
+export async function closeQueues(): Promise<void> {
+  const b = await boss?.catch(() => null);
+  boss = null;
+  await b?.stop({ graceful: true, timeout: 20_000 });
 }

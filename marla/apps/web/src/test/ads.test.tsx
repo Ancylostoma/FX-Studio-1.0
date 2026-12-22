@@ -36,7 +36,10 @@ describe('ads page', () => {
         ads = [ad({ revolicoAt: '2026-12-22', updatedAt: '2026-12-23' })];
         return ads[0];
       },
-      '/api/facebook/groups': [{ id: 'g1', name: 'Ventas Playa', url: 'https://www.facebook.com/groups/ventas' }],
+      '/api/facebook/groups': [
+        { id: 'g1', name: 'Ventas Playa', url: 'https://www.facebook.com/groups/ventas', membership: 'member' },
+        { id: 'g2', name: 'Aún no entré', url: 'https://www.facebook.com/groups/otro', membership: 'requested' },
+      ],
       '/api/connectors': [],
     });
     const user = userEvent.setup();
@@ -54,6 +57,7 @@ describe('ads page', () => {
     await user.click(within(revolico).getByRole('button', { name: 'Copiar descripción' }));
     expect(await navigator.clipboard.readText()).toBe('Frenos nuevos');
     expect(within(revolico).getByRole('link', { name: /Abrir Revolico/ }).getAttribute('href')).toBe('https://www.revolico.com/');
+    expect(screen.queryByText('Aún no entré')).toBeNull();
     expect((await screen.findByRole('link', { name: /Ventas Playa/ })).getAttribute('href')).toBe('https://www.facebook.com/groups/ventas');
 
     await user.click(screen.getByLabelText('Ya lo publiqué en Revolico'));

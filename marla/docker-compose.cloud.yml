@@ -1,0 +1,68 @@
+# What a public server with 2 GB of memory adds to docker-compose.yml: HTTPS, limits and backups.
+# scripts/server-setup.sh writes COMPOSE_FILE in .env, so plain "docker compose ..." uses both files.
+x-logs: &logs
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" }
+
+services:
+  # The only service open to the internet. Gets and renews the certificate by itself.
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      MARLA_DOMAIN: ${MARLA_DOMAIN:?set MARLA_DOMAIN in .env}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+    mem_limit: 128m
+    logging: *logs
+
+  postgres:
+    # Sized for a small server. Marla uses about 20 connections.
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "effective_cache_size=512MB", "-c", "max_connections=60"]
+    mem_limit: 512m
+    logging: *logs
+
+  api:
+    # Only this machine can reach it directly: Docker opens ports past the firewall.
+    ports: !override ["127.0.0.1:8787:8787"]
+    environment: &node
+      NODE_OPTIONS: --max-old-space-size=384
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    logging: *logs
+
+  worker:
+    environment: *node
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    logging: *logs
+
+  backup:
+    build: ./docker/backup
+    image: marla-backup:local
+    environment:
+      DATABASE_URL: postgresql://marla:${POSTGRES_PASSWORD}@postgres:5432/marla
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?set BACKUP_PASSPHRASE in .env}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-7}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-auto}
+      BACKUP_S3_KEY_ID: ${BACKUP_S3_KEY_ID:-}
+      BACKUP_S3_SECRET: ${BACKUP_S3_SECRET:-}
+    volumes: [backups:/backups]
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 192m
+    logging: *logs
+
+volumes:
+  caddy_data:
+  caddy_config:
+  backups:

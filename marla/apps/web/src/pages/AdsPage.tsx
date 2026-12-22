@@ -86,7 +86,8 @@ function CreateAd({ onDone }: { onDone: () => void }) {
 function MyAds({ message }: { message: string }) {
   const { t } = useI18n();
   const ads = useQuery({ queryKey: ['ads'], queryFn: () => api<Ad[]>('/api/ads'), refetchInterval: (q) => (q.state.data?.some((a) => a.status === 'writing') ? 3000 : false) });
-  const groups = useQuery({ queryKey: ['fb-groups'], queryFn: () => api<{ id: string; name: string; url: string }[]>('/api/facebook/groups') });
+  const groups = useQuery({ queryKey: ['fb-groups'], queryFn: () => api<{ id: string; name: string; url: string; membership: string }[]>('/api/facebook/groups') });
+  const mine = groups.data?.filter((g) => g.membership === 'member') ?? []; // nobody can post in a group before being accepted
   const connectors = useQuery({ queryKey: ['connectors'], queryFn: () => api<Connector[]>('/api/connectors') });
   if (ads.isLoading) return <Spinner />;
   if (ads.isError) return <ErrorState error={ads.error} onRetry={() => void ads.refetch()} />;
@@ -96,7 +97,7 @@ function MyAds({ message }: { message: string }) {
     <div className="flex flex-col gap-4">
       {ads.data.map((ad) =>
         ad.status === 'ready' ? (
-          <AdCard key={`${ad.id}-${ad.updatedAt}`} ad={ad} groups={groups.data ?? []} canva={canva} message={message} />
+          <AdCard key={`${ad.id}-${ad.updatedAt}`} ad={ad} groups={mine} canva={canva} message={message} />
         ) : (
           <UnfinishedAd key={ad.id} ad={ad} />
         ),

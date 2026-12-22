@@ -7,6 +7,8 @@ import { encryptSecret } from '../lib/crypto.ts';
 import { errorMessage, notFound } from '../lib/errors.ts';
 import { redactString } from '../lib/redact.ts';
 import { buildProvider, computeExternal } from '../ai/index.ts';
+import { costsMoney, MODELS, testProvider } from '../ai/router.ts';
+import { getBudget, unblockPaid } from '../services/budget.ts';
 import { ANTHROPIC_DEFAULT_MODEL, ANTHROPIC_SUGGESTED_MODELS } from '../ai/providers/anthropic.ts';
 import { OllamaProvider } from '../ai/providers/ollama.ts';
 import { audit } from '../services/audit.ts';
@@ -60,7 +62,11 @@ export async function providerRoutes(app: FastifyInstance) {
     apiKey: z.string().max(500).optional(),
     isDefault: z.boolean().optional(),
     settings: z
-      .object({ effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).optional(), fallbacks: z.boolean().optional() })
+      .object({
+        effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).optional(),
+        /** US dollars per million tokens, for paid services that are not Anthropic. */
+        price: z.object({ input: z.number().min(0).max(1000), output: z.number().min(0).max(1000) }).optional(),
+      })
       .optional(),
   });
 
@@ -124,12 +130,10 @@ export async function providerRoutes(app: FastifyInstance) {
       return { ok: false, error: 'Autoriza el procesamiento con proveedores externos en Ajustes → Privacidad antes de probarlo.' };
     }
     try {
-      const provider = buildProvider(p);
-      const res = await provider.chat({
-        system: 'Responde solo con la palabra: listo',
-        messages: [{ role: 'user', content: 'Prueba de conexión' }],
-        maxTokens: 400,
-      });
+      // With automatic routing Claude works with Haiku and Sonnet, whatever model is written here.
+      const { strategy } = await getBudget(p.userId);
+      const res = await testProvider(p, p.kind === 'anthropic' && strategy !== 'fixed' ? MODELS.light : p.model);
+      if (costsMoney(p)) await unblockPaid(p.userId);
       await prisma.aiProviderConfig.update({ where: { id: p.id }, data: { lastTestAt: new Date(), lastTestOk: true, lastTestError: null } });
       return { ok: true, model: res.model, reply: res.text.slice(0, 200) };
     } catch (err) {

@@ -12,6 +12,8 @@ interface Capability {
   status: 'available' | 'not_supported';
   reason: string;
 }
+const MEMBERSHIPS = ['member', 'requested', 'to_join'] as const;
+type Membership = (typeof MEMBERSHIPS)[number];
 interface Group {
   id: string;
   name: string;
@@ -19,6 +21,7 @@ interface Group {
   mode: string;
   notes: string | null;
   monitor: boolean;
+  membership: Membership;
   lastReviewAt: string | null;
   stats: { total: number; openQuestions: number; urgent: number };
   capabilities: { official: Capability; assisted: Capability; import: Capability };
@@ -63,8 +66,9 @@ export default function FacebookPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
+  const [membership, setMembership] = useState<Membership>('member');
   const add = useMutation({
-    mutationFn: () => api<Group>('/api/facebook/groups', { body: { name, url } }),
+    mutationFn: () => api<Group>('/api/facebook/groups', { body: { name, url, membership } }),
     onSuccess: (g) => {
       setName('');
       setUrl('');
@@ -91,6 +95,7 @@ export default function FacebookPage() {
       </div>
       <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
         <div className="flex flex-col gap-4">
+          <FindGroups />
           <Card title={t('fb.groups')}>
             {groups.isLoading && <Spinner />}
             {groups.isError && <ErrorState error={groups.error} onRetry={() => void groups.refetch()} />}
@@ -104,7 +109,7 @@ export default function FacebookPage() {
                   >
                     <div className="font-medium">{g.name}</div>
                     <div className="mt-1 flex flex-wrap gap-1">
-                      <Badge tone="blue">{t('fb.capAssisted')}</Badge>
+                      {g.membership === 'member' ? <Badge tone="blue">{t('fb.capAssisted')}</Badge> : <Badge>{t(`fb.member.${g.membership}`)}</Badge>}
                       {g.stats.openQuestions > 0 && <Badge tone="amber">{g.stats.openQuestions} ?</Badge>}
                       {g.stats.urgent > 0 && <Badge tone="red">{g.stats.urgent} !</Badge>}
                     </div>
@@ -121,6 +126,7 @@ export default function FacebookPage() {
             >
               <Field label={t('common.name')}>{(id) => <input id={id} required value={name} onChange={(e) => setName(e.target.value)} />}</Field>
               <Field label={t('fb.groupUrl')}>{(id) => <input id={id} type="url" required placeholder="https://facebook.com/groups/…" value={url} onChange={(e) => setUrl(e.target.value)} />}</Field>
+              <MembershipSelect value={membership} onChange={setMembership} />
               {add.isError && <p className="text-xs text-red-600">{errMsg(add.error)}</p>}
               <Button type="submit" loading={add.isPending} icon={<Plus className="h-4 w-4" />}>
                 {t('fb.addGroup')}
@@ -138,6 +144,119 @@ export default function FacebookPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Facebook has no official group search either: this opens its own, with the person's account. */
+function FindGroups() {
+  const { t } = useI18n();
+  const [topic, setTopic] = useState('');
+  return (
+    <Card title={t('fb.find')}>
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          window.open(`https://www.facebook.com/search/groups/?q=${encodeURIComponent(topic.trim())}`, '_blank', 'noopener,noreferrer');
+        }}
+      >
+        <Field label={t('fb.findTopic')} hint={t('fb.findHint')}>
+          {(id) => <input id={id} required value={topic} onChange={(e) => setTopic(e.target.value)} />}
+        </Field>
+        <Button type="submit" icon={<ExternalLink className="h-4 w-4" />}>
+          {t('fb.findOpen')}
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
+function MembershipSelect({ value, onChange }: { value: Membership; onChange: (m: Membership) => void }) {
+  const { t } = useI18n();
+  return (
+    <Field label={t('fb.membership')}>
+      {(id) => (
+        <select id={id} value={value} onChange={(e) => onChange(e.target.value as Membership)}>
+          {MEMBERSHIPS.map((m) => (
+            <option key={m} value={m}>
+              {t(`fb.member.${m}`)}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
+  );
+}
+
+/** The way into a group: the person asks to join and Marla writes the answers it needs. */
+function JoinCard({ group }: { group: Group }) {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const [questions, setQuestions] = useState('');
+  const [about, setAbout] = useState('');
+  const [copied, setCopied] = useState<number | null>(null);
+  const save = useMutation({ mutationFn: (membership: Membership) => api(`/api/facebook/groups/${group.id}`, { method: 'PATCH', body: { membership } }), onSuccess: () => void qc.invalidateQueries({ queryKey: ['fb-groups'] }) });
+  const write = useMutation({ mutationFn: () => api<{ answers: { question: string; answer: string }[] }>(`/api/facebook/groups/${group.id}/join-answers`, { body: { questions, about } }) });
+  return (
+    <Card title={t('fb.join')}>
+      <ol className="flex list-decimal flex-col gap-4 pl-5 text-sm">
+        <li>
+          <p>{t('fb.join1')}</p>
+          <a href={group.url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-brand-600 hover:underline">
+            <ExternalLink className="h-4 w-4" /> {t('fb.openGroup')}
+          </a>
+        </li>
+        <li>
+          <p>{t('fb.join2')}</p>
+          <form
+            className="mt-2 flex flex-col gap-3"
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              write.mutate();
+            }}
+          >
+            <Field label={t('fb.questions')}>{(id) => <textarea id={id} rows={3} required minLength={3} value={questions} onChange={(e) => setQuestions(e.target.value)} />}</Field>
+            <Field label={t('fb.about')} hint={t('fb.aboutHint')}>
+              {(id) => <textarea id={id} rows={2} value={about} onChange={(e) => setAbout(e.target.value)} />}
+            </Field>
+            <div>
+              <Button type="submit" loading={write.isPending} icon={<Sparkles className="h-4 w-4" />}>
+                {t('fb.writeAnswers')}
+              </Button>
+            </div>
+          </form>
+          {write.isError && <p className="mt-2 text-red-600">{errMsg(write.error)}</p>}
+          {write.data && (
+            <div className="mt-3 flex flex-col gap-3">
+              <p className="text-xs text-slate-500">{t('fb.answersCheck')}</p>
+              {write.data.answers.map((a, i) => (
+                <div key={i} className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                  {a.question && <p className="font-medium">{a.question}</p>}
+                  <p className="mt-1 whitespace-pre-wrap">{a.answer}</p>
+                  <Button size="sm" className="mt-2" icon={<ClipboardCopy className="h-3.5 w-3.5" />} onClick={() => void navigator.clipboard.writeText(a.answer).then(() => setCopied(i))}>
+                    {copied === i ? t('common.copied') : t('fb.copyAnswer')}
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </li>
+        <li>
+          <p>{t('fb.join3')}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {group.membership === 'to_join' && (
+              <Button size="sm" loading={save.isPending && save.variables === 'requested'} onClick={() => save.mutate('requested')}>
+                {t('fb.member.requested')}
+              </Button>
+            )}
+            <Button size="sm" variant="primary" loading={save.isPending && save.variables === 'member'} onClick={() => save.mutate('member')}>
+              {t('fb.member.member')}
+            </Button>
+          </div>
+          {save.isError && <p className="mt-2 text-red-600">{errMsg(save.error)}</p>}
+        </li>
+      </ol>
+    </Card>
   );
 }
 
@@ -189,6 +308,7 @@ function GroupView({ group, onDelete }: { group: Group; onDelete: () => void }) 
           </span>
         </div>
       </Card>
+      {group.membership !== 'member' && <JoinCard key={group.id} group={group} />}
       <Tabs
         value={tab}
         onChange={setTab}

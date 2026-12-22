@@ -73,6 +73,31 @@ describe('Facebook Community Manager (honest modes)', () => {
     expect(await prisma.auditLog.count({ where: { action: 'facebook.import' } })).toBe(1);
   });
 
+  it('prepares the answers to join a group from what the person said, and never says it joined', async () => {
+    const { user, auth } = await createUser({ aiConsent: true });
+    await prisma.aiProviderConfig.create({ data: { userId: user.id, kind: 'ollama', label: 'Local', model: 's', external: false, isDefault: true } });
+    let prompt = '';
+    setProviderOverride(() => ({
+      kind: 'scripted', model: 's', external: false,
+      async chat(req) {
+        prompt = JSON.stringify([req.system, req.messages]);
+        return { text: '{"answers":[{"question":"¿Dónde vives?","answer":"Vivo en Playa."},{"question":"¿Quién te invitó?","answer":"[completar]"}]}', toolCalls: [], stopReason: 'end', usage: { inputTokens: 1, outputTokens: 1 }, model: 's' };
+      },
+    }));
+    const url = '/api/facebook/groups';
+    const g = (await app.inject({ method: 'POST', url, headers: auth, payload: { name: 'Ventas', url: 'https://www.facebook.com/groups/ventas', membership: 'to_join' } })).json();
+    expect(g.membership).toBe('to_join');
+    const r = await app.inject({ method: 'POST', url: `${url}/${g.id}/join-answers`, headers: auth, payload: { questions: '¿Dónde vives? ¿Quién te invitó?', about: 'Vivo en Playa' } });
+    setProviderOverride(null);
+    expect(r.json().answers).toEqual([{ question: '¿Dónde vives?', answer: 'Vivo en Playa.' }, { question: '¿Quién te invitó?', answer: '[completar]' }]);
+    expect(prompt).toContain('Vivo en Playa');
+    expect(prompt).toContain('no lo inventes');
+    // Only the person knows whether they were accepted.
+    expect((await prisma.facebookGroup.findUniqueOrThrow({ where: { id: g.id } })).membership).toBe('to_join');
+    await app.inject({ method: 'PATCH', url: `${url}/${g.id}`, headers: auth, payload: { membership: 'member' } });
+    expect((await prisma.facebookGroup.findUniqueOrThrow({ where: { id: g.id } })).membership).toBe('member');
+  });
+
   it('AI reply drafts are saved for manual publishing; marking published answers the item', async () => {
     const { auth } = await createUser();
     await app.inject({ method: 'POST', url: '/api/providers', headers: auth, payload: { kind: 'ollama', label: 'Local', model: 'qwen3' } });
@@ -167,9 +192,9 @@ describe('tasks, schedules, documents, dashboard and briefing', () => {
     expect(JSON.stringify(list)).not.toContain('Privada');
   });
 
-  it('health endpoint checks database and redis', async () => {
+  it('health endpoint checks the database', async () => {
     const h = (await app.inject({ method: 'GET', url: '/api/health' })).json();
-    expect(h).toMatchObject({ ok: true, checks: { database: 'ok', redis: 'ok' } });
+    expect(h).toMatchObject({ ok: true, checks: { database: 'ok' } });
   });
 });
 

@@ -10,7 +10,7 @@ export async function emergencyStop(userId: string, ip?: string) {
     data: { status: 'paused', error: 'Parada de emergencia', finishedAt: new Date() },
   });
   const jobs = await prisma.jobRun.updateMany({
-    where: { userId, status: 'queued' },
+    where: { userId, status: { in: ['queued', 'waiting_budget'] } },
     data: { status: 'skipped', error: 'Parada de emergencia', finishedAt: new Date() },
   });
   await audit({ userId, actor: 'user', action: 'automation.emergency_stop', result: 'success', details: { runsPaused: runs.count, jobsSkipped: jobs.count }, ip });
@@ -46,5 +46,7 @@ export async function applyRetention(now = new Date()) {
   }
   await prisma.oAuthState.deleteMany({ where: { expiresAt: { lt: now } } });
   await prisma.session.deleteMany({ where: { expiresAt: { lt: now } } });
+  // The spending history outlives the rest: a year of months to compare.
+  await prisma.aiUsage.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - 400 * 86400_000) } } });
   return deleted;
 }

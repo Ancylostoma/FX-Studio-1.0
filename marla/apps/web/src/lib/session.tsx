@@ -5,6 +5,14 @@ import { isNative } from './platform.ts';
 import type { User } from './types.ts';
 import { useI18n } from '../i18n/index.tsx';
 
+export interface Registration {
+  email: string;
+  password: string;
+  name: string;
+  /** Printed by the installer of a public server. */
+  setupCode?: string;
+}
+
 interface SessionValue {
   user: User | null;
   loading: boolean;
@@ -12,7 +20,7 @@ interface SessionValue {
   error: string | null;
   refresh(): Promise<void>;
   signIn(email: string, password: string): Promise<void>;
-  register(data: { email: string; password: string; name: string }): Promise<void>;
+  register(data: Registration): Promise<void>;
   signOut(): Promise<void>;
   setUser(u: User): void;
 }
@@ -67,7 +75,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const register = useCallback(
-    async (data: { email: string; password: string; name: string }) => {
+    async (data: Registration) => {
       const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const res = await api<{ user: User; token?: string }>('/api/auth/register', {
         body: { ...data, timezone, locale, client: isNative ? 'mobile' : 'web' },

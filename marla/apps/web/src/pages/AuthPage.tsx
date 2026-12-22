@@ -13,7 +13,7 @@ export function AuthPage() {
   const [serverSet, setServerSet] = useState(!isNative || Boolean(apiBase()));
   const status = useQuery({
     queryKey: ['auth-status', serverSet, apiBase()],
-    queryFn: () => api<{ hasUsers: boolean; registrationOpen: boolean }>('/api/auth/status'),
+    queryFn: () => api<{ hasUsers: boolean; registrationOpen: boolean; needsSetupCode?: boolean }>('/api/auth/status'),
     enabled: serverSet,
     retry: false,
   });
@@ -21,6 +21,7 @@ export function AuthPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [setupCode, setSetupCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,7 +35,7 @@ export function AuthPage() {
     setError(null);
     try {
       if (mode === 'login') await signIn(email, password);
-      else await register({ email, password, name });
+      else await register({ email, password, name, ...(setupCode ? { setupCode } : {}) });
     } catch (err) {
       setError(errMsg(err));
     } finally {
@@ -123,6 +124,11 @@ export function AuthPage() {
                     />
                   )}
                 </Field>
+                {mode === 'register' && status.data.needsSetupCode && (
+                  <Field label={t('auth.setupCode')} hint={t('auth.setupCodeHint')}>
+                    {(id) => <input id={id} required autoComplete="off" autoCapitalize="none" spellCheck={false} value={setupCode} onChange={(e) => setSetupCode(e.target.value)} />}
+                  </Field>
+                )}
                 {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
                 <Button type="submit" variant="primary" loading={busy}>
                   {mode === 'login' ? t('auth.login') : t('auth.register')}

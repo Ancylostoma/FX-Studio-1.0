@@ -144,8 +144,8 @@ describe('agent loop', () => {
     const p = new ScriptedProvider([reply('Pulsa el botón'), reply('Hola')]);
     await runAgent({ userId: user.id, input: 'sí, apruébala', trigger: 'chat', conversationId: conv.id }, p);
     await runAgent({ userId: user.id, input: 'hola', trigger: 'chat', conversationId: other.id }, p);
-    expect(p.requests[0]!.system).toMatch(/esperan el botón "Aprobar y ejecutar"[\s\S]*- Crear un cartel/);
-    expect(p.requests[1]!.system).not.toContain('Crear un cartel');
+    expect(p.requests[0]!.context).toMatch(/esperan el botón "Aprobar y ejecutar"[\s\S]*- Crear un cartel/);
+    expect(p.requests[1]!.context).not.toContain('Crear un cartel');
     expect((await prisma.approval.findFirstOrThrow({ where: { userId: user.id } })).status).toBe('pending'); // writing "yes" approves nothing
   });
 

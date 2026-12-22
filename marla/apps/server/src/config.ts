@@ -19,13 +19,14 @@ const schema = z.object({
     .string()
     .default('http://localhost:5173,http://localhost:4173,https://localhost,capacitor://localhost'),
   DATABASE_URL: z.string().min(1),
-  REDIS_URL: z.string().default('redis://localhost:6379/0'),
   /** 32-byte key, base64. Encrypts integration credentials at rest. */
   MARLA_ENCRYPTION_KEY: z.string().min(1),
   /** Previous key, kept only during rotation so old secrets can still be decrypted. */
   MARLA_ENCRYPTION_KEY_PREVIOUS: z.string().optional(),
   /** Allow new account registration after the first (owner) account exists. */
   ALLOW_REGISTRATION: bool,
+  /** On a public server: needed to create the first (owner) account, so nobody else can take it. */
+  SETUP_CODE: z.string().optional(),
   SESSION_TTL_DAYS: z.coerce.number().int().default(30),
   /** inline: agent runs execute inside the API process. queue: they run in the worker. */
   AGENT_EXECUTION: z.enum(['inline', 'queue']).default('queue'),
@@ -34,6 +35,8 @@ const schema = z.object({
   SERVE_WEB_DIST: z.string().optional(),
   /** Context window requested from Ollama models (tokens). Lower it on machines with little memory. */
   OLLAMA_NUM_CTX: z.coerce.number().int().min(2048).default(16384),
+  /** JSON file that replaces the built-in price list of paid models (see src/ai/pricing.ts). */
+  AI_PRICES_FILE: z.string().optional(),
   UPLOAD_MAX_MB: z.coerce.number().default(15),
   LOG_LEVEL: z.string().default('info'),
 

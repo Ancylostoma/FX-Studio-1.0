@@ -88,12 +88,13 @@ export async function facebookRoutes(app: FastifyInstance) {
       .refine((u) => /^https:\/\/(www\.|m\.|web\.)?facebook\.com\/groups\//.test(u), 'Debe ser un enlace https://facebook.com/groups/…'),
     notes: z.string().max(2000).optional(),
     monitor: z.boolean().optional(),
+    membership: z.enum(['to_join', 'requested', 'member']).optional(),
   });
 
   app.post('/api/facebook/groups', async (req) => {
     const b = parseWith(groupBody, req.body);
     // Groups can never be "official": Meta removed the Groups API in 2024.
-    return prisma.facebookGroup.create({ data: { userId: req.user!.id, name: b.name, url: b.url, notes: b.notes ?? null, monitor: b.monitor ?? true, mode: 'assisted' } });
+    return prisma.facebookGroup.create({ data: { userId: req.user!.id, name: b.name, url: b.url, notes: b.notes ?? null, monitor: b.monitor ?? true, membership: b.membership ?? 'member', mode: 'assisted' } });
   });
 
   app.patch<{ Params: { id: string } }>('/api/facebook/groups/:id', async (req) => {
@@ -233,6 +234,22 @@ export async function facebookRoutes(app: FastifyInstance) {
       );
     }
     return saved;
+  });
+
+  /** Drafts the answers to the questions a group asks before letting someone in. The person sends them. */
+  app.post<{ Params: { id: string } }>('/api/facebook/groups/:id/join-answers', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
+    const b = parseWith(z.object({ questions: z.string().min(3).max(3000), about: z.string().max(2000).default('') }), req.body);
+    const g = await prisma.facebookGroup.findFirst({ where: { id: req.params.id, userId: req.user!.id } });
+    if (!g) throw notFound('Grupo');
+    const text = await aiComplete(
+      req.user!.id,
+      'Preparas las respuestas a las preguntas que un grupo de Facebook hace antes de aceptar a alguien. Escribe en primera persona, en el idioma de las preguntas, con naturalidad y en una o dos frases por respuesta. Usa SOLO lo que la persona contó de sí misma: donde falte un dato escribe [completar] y no lo inventes. Si piden aceptar normas, responde que las leyó y las acepta solo si la persona lo dice; si no, [completar]. Devuelve SOLO JSON: {"answers":[{"question":"...","answer":"..."}]}',
+      `Grupo: ${g.name}\nPreguntas:\n"""${b.questions}"""\n\nLo que la persona cuenta de sí misma:\n"""${b.about || '(nada)'}"""`,
+      { purpose: 'respuestas para entrar en un grupo' },
+    );
+    const parsed = extractJson<{ answers?: { question?: unknown; answer?: unknown }[] }>(text);
+    const answers = (parsed?.answers ?? []).filter((a) => a.answer).map((a) => ({ question: String(a.question ?? ''), answer: String(a.answer) }));
+    return { answers: answers.length ? answers : [{ question: '', answer: text }] };
   });
 
   /** Activity summary for a group: deterministic stats + optional AI narrative. */

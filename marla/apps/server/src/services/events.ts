@@ -1,21 +1,24 @@
 import { EventEmitter } from 'node:events';
-import type { Redis } from 'ioredis';
+import { Client } from 'pg';
 import type { MarlaEvent } from '@marla/shared';
-import { createRedis, redis } from '../redis.ts';
+import { config } from '../config.ts';
+import { prisma } from '../db.ts';
 
 /**
- * Real-time events. Workers and the API publish to Redis; each API instance subscribes once
- * and fans events out to the SSE connections of the matching user.
+ * Real-time events. Workers and the API publish with PostgreSQL's NOTIFY; each API instance listens
+ * once and fans events out to the open connections of the matching user.
  */
-const CHANNEL = 'marla:events';
+const CHANNEL = 'marla_events';
 const local = new EventEmitter();
 local.setMaxListeners(1000);
 
-let subscriber: Redis | null = null;
+let subscriber: Client | null = null;
+let listening = false;
+let retry: NodeJS.Timeout | undefined;
 
 export async function publishEvent(userId: string, event: MarlaEvent): Promise<void> {
   try {
-    await redis().publish(CHANNEL, JSON.stringify({ userId, event }));
+    await prisma.$executeRaw`SELECT pg_notify(${CHANNEL}, ${JSON.stringify({ userId, event })})`;
   } catch {
     // Realtime delivery is best effort; the data is already persisted.
     local.emit(userId, event);
@@ -23,24 +26,45 @@ export async function publishEvent(userId: string, event: MarlaEvent): Promise<v
 }
 
 export async function startEventSubscriber(): Promise<void> {
-  if (subscriber) return;
-  subscriber = createRedis();
-  await subscriber.subscribe(CHANNEL);
-  subscriber.on('message', (_channel, raw) => {
+  listening = true;
+  await connect();
+}
+
+async function connect(): Promise<void> {
+  if (!listening || subscriber) return;
+  const client = new Client({ connectionString: config.DATABASE_URL, application_name: 'marla-events', keepAlive: true });
+  subscriber = client;
+  const lost = () => {
+    if (subscriber !== client) return;
+    subscriber = null;
+    client.end().catch(() => undefined);
+    // The database restarted or the network failed: listen again as soon as it answers.
+    if (listening) retry = setTimeout(() => void connect(), 2000);
+  };
+  client.on('error', lost);
+  client.on('end', lost);
+  client.on('notification', ({ payload }) => {
     try {
-      const { userId, event } = JSON.parse(raw) as { userId: string; event: MarlaEvent };
+      const { userId, event } = JSON.parse(payload ?? '') as { userId: string; event: MarlaEvent };
       local.emit(userId, event);
     } catch {
       /* ignore malformed */
     }
   });
+  try {
+    await client.connect();
+    await client.query(`LISTEN ${CHANNEL}`);
+  } catch {
+    lost();
+  }
 }
 
 export async function stopEventSubscriber(): Promise<void> {
-  if (subscriber) {
-    await subscriber.quit().catch(() => undefined);
-    subscriber = null;
-  }
+  listening = false;
+  clearTimeout(retry);
+  const client = subscriber;
+  subscriber = null;
+  await client?.end().catch(() => undefined);
 }
 
 export function onUserEvent(userId: string, listener: (e: MarlaEvent) => void): () => void {
