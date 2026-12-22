@@ -2,6 +2,8 @@
 
 Con Marla en tu ordenador, las revisiones programadas se paran cuando lo apagas. En un servidor alquilado siguen, y el móvil entra sin Tailscale ni túneles.
 
+**No hace falta para usar Claude.** El apartado 1 funciona igual con Marla en tu ordenador. Prueba así primero y alquila el servidor solo si echas en falta que trabaje con el ordenador apagado.
+
 > **Qué está comprobado.** El instalador se ejecuta entero en cada cambio del código, en una máquina Ubuntu 24.04 limpia de GitHub: HTTPS, cuenta con código, trabajos en segundo plano, copia cifrada enviada fuera, borrado de los datos, recuperación y actualización (`e2e/server.sh`). **No se ha probado todavía** en un servidor alquilado ni con una clave de Anthropic real.
 
 ## Cuánto cuesta (cada cosa por separado)
@@ -11,7 +13,7 @@ Con Marla en tu ordenador, las revisiones programadas se paran cuando lo apagas.
 | Servidor de 1 CPU y 2 GB (referencia: DigitalOcean) | unos 12 USD | Sí, para que funcione con el ordenador apagado |
 | API de Claude | lo que gastes, 10 USD como máximo | No: puedes usar Ollama en tu ordenador |
 | Dominio propio | según el que elijas, se paga por años | No: el instalador usa una dirección gratuita `….sslip.io` |
-| Copias fuera del servidor | desde 0 USD en servicios con cuota gratuita; unos 2,40 USD si usas las copias semanales de DigitalOcean | Muy recomendable |
+| Copias fuera del servidor | 0 USD en [Cloudflare R2](https://developers.cloudflare.com/r2/pricing) hasta 10 GB, de sobra para Marla; unos 2,40 USD si usas las copias semanales de DigitalOcean | Muy recomendable |
 
 Los precios son de diciembre de 2026 y cambian: mira los de [DigitalOcean](https://www.digitalocean.com/pricing/droplets) y los de [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing) antes de pagar.
 
@@ -23,7 +25,7 @@ La suscripción de Claude y la API se pagan por separado. Algunos planes (Max, U
 
 En [platform.claude.com](https://platform.claude.com):
 
-1. Crea la cuenta y añade saldo en **Billing**. Deja **apagada** la recarga automática (*auto-reload*): así no se cobra nada más cuando se acabe.
+1. Crea la cuenta y añade saldo en **Billing**. Empieza con poco: [no se devuelve y caduca al año](https://support.claude.com/en/articles/8977456-api-credits). Deja **apagada** la recarga automática (*auto-reload*): así no se cobra nada más cuando se acabe.
 2. Crea un espacio de trabajo (**Workspaces → Create workspace**) solo para Marla. El que viene por defecto no admite tope propio.
 3. En los límites de gasto de ese espacio (**Spend limits → Workspace limits**), pon 10 USD al mes. Tiene que ser más bajo que el de la organización.
 4. Crea la clave (**API keys → Create key**) **dentro de ese espacio** y cópiala.
