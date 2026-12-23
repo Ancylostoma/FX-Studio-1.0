@@ -1,5 +1,5 @@
 /** Juanita's panel: the conversation about what is on the screen, and the way into missions, ideas and permissions. */
-import { call, Disconnected, HOME, pair, read, write } from './api.js';
+import { call, goOn, HOME, pair, read, tellStop, write } from './api.js';
 import { control, refresh, start, stop as stopListening } from './control.js';
 import { activePage, diagnose, FACEBOOK, placeName } from './front.js';
 import { attached, newPublication } from './posts.js';
@@ -199,19 +199,11 @@ $('pair').addEventListener('submit', async (e) => {
 /** First here, so that nothing else starts even without connection; then in Juanita. */
 $('stop').onclick = async () => {
   await write({ stopped: true, tellStop: true, stopChangedAt: Date.now() });
-  try {
-    await call('control/stop', { body: {} });
-    await write({ tellStop: false });
-  } catch (err) {
-    if (err instanceof Disconnected) await write({ tellStop: false });
-  }
+  await tellStop().catch(() => undefined); // the worker tries again
   await refresh();
 };
 $('go-on').onclick = async () => {
-  await call('control/go-on', { body: {} }).then(
-    () => write({ stopped: false, tellStop: false, stopChangedAt: Date.now() }),
-    (err) => ($('state').textContent = err.message),
-  );
+  await goOn().catch((err) => ($('state').textContent = err.message));
   await refresh();
   void chrome.runtime.sendMessage({ type: 'work' });
 };

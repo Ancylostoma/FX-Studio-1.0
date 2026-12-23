@@ -68,6 +68,23 @@ export async function call(path, options = {}) {
 }
 export const get = (path) => call(path, { method: 'GET' });
 
+/** STOP and "go on" reach Juanita in the order in which they were pressed, whoever sends them. */
+const inOrder = (f) => navigator.locks.request('stop', f);
+/** Tells Juanita that STOP was pressed, only once: without connection, the worker does it as soon as there is one. */
+export const tellStop = () =>
+  inOrder(async () => {
+    if (!(await read('tellStop')).tellStop) return;
+    await call('control/stop', { body: {} }).catch((err) => {
+      if (!(err instanceof Disconnected)) throw err;
+    });
+    await write({ tellStop: false });
+  });
+export const goOn = () =>
+  inOrder(async () => {
+    await call('control/go-on', { body: {} });
+    await write({ stopped: false, tellStop: false, stopChangedAt: Date.now() });
+  });
+
 /** Sends one photo, saying how much of it has gone. Only this old way of asking tells the progress. */
 export async function upload(file, onProgress, signal) {
   const server = (await read('server')).server ?? HOME;

@@ -7,8 +7,9 @@ cd "$(dirname "$0")/.."
 : "${E2E_PG_ADMIN_URL:=postgresql://marla:marla_dev_pw@localhost:5432/postgres}"
 DB="marla_e2e_$(date +%s)_$$"
 DB_URL="${E2E_PG_ADMIN_URL%/*}/$DB"
-PORT=8790
-export MOCK_LLM_PORT=8799
+PORT=${E2E_PORT:-8790}
+export MOCK_LLM_PORT=${MOCK_LLM_PORT:-8799}
+export E2E_LLM_URL="http://127.0.0.1:$MOCK_LLM_PORT/v1"
 
 psql "$E2E_PG_ADMIN_URL" -qc "CREATE DATABASE \"$DB\""
 cleanup() {

@@ -6,7 +6,7 @@
  * It wakes up every 30 seconds to say that the browser is there and to ask for work. While a mission is
  * using the browser it asks again right after each step, for ten minutes at most.
  */
-import { address, call, chromeAllows, Disconnected, handsOff, HOME, pair, read, siteOf, VERSION, write } from './api.js';
+import { address, call, chromeAllows, Disconnected, handsOff, HOME, pair, read, siteOf, tellStop, VERSION, write } from './api.js';
 import { FACEBOOK, helper } from './front.js';
 
 const REVOLICO = 'https://www.revolico.com/';
@@ -125,13 +125,6 @@ async function trouble(err) {
 async function currentSite() {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   return tab?.url ? siteOf(tab.url) : null;
-}
-
-/** STOP was pressed without connection: Juanita is told as soon as there is one. */
-async function tellStop() {
-  if (!(await read('tellStop')).tellStop) return;
-  await call('control/stop', { body: {} });
-  await write({ tellStop: false });
 }
 
 /* ------------------------------ Doing it ------------------------------ */

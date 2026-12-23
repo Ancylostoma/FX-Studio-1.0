@@ -283,11 +283,17 @@ run('Facebook composer test', async (dir, after) => {
   const stop = await make('Esta no debe salir');
   await publish(stop);
   await facebook.waitForFunction(() => log.opened === 1); // it already opened the box
+  // The order to stop takes its time, and "go on" is pressed meanwhile: it must not arrive before it.
+  await panel.route('**/control/stop', async (r) => {
+    await new Promise((ok) => setTimeout(ok, 1500));
+    await r.continue().catch(() => undefined);
+  });
   await panel.getByRole('button', { name: 'Parar todo' }).click();
   await panel.getByText('Todo está parado.', { exact: false }).waitFor();
   await says(stop, /Lo paraste antes de publicar/);
   assert.deepEqual(await done(), [], `nothing comes out after STOP; the card says: ${flat(await stop.innerText())}`);
   await panel.getByRole('button', { name: 'Reanudar' }).click();
+  await panel.getByText('Todo está parado.', { exact: false }).waitFor({ state: 'hidden' });
 
   /* From the phone: the photos in the chat, the approval there, and the computer publishes it. */
   step('From the phone');
@@ -314,7 +320,10 @@ run('Facebook composer test', async (dir, after) => {
   await phone.getByRole('textbox').fill('Publica en el grupo Ventas de prueba: Vendo mesa y silla');
   await phone.getByRole('button', { name: 'Enviar' }).click();
   const asking = phone.getByRole('region', { name: 'Publicación' });
-  await asking.getByText('Espera tu visto bueno').waitFor();
+  await asking.getByText('Espera tu visto bueno').waitFor().catch(async () => {
+    await phone.screenshot({ path: path.join(OUT, 'failed-phone.png') });
+    throw new Error(`The phone shows: ${flat(await phone.locator('main').innerText())}`);
+  });
   await asking.getByText(/Se publica en tu navegador/).waitFor();
   assert.equal(await asking.getByLabel('Editar publicación').inputValue(), 'Vendo mesa y silla (veo 2 fotos)');
   assert.deepEqual(await done(), [], 'nothing goes out before the approval');
