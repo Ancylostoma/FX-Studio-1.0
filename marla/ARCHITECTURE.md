@@ -31,7 +31,7 @@ La misma imagen Docker ejecuta la API (que también sirve la web compilada) y el
 
 ## Datos (PostgreSQL)
 
-Modelos principales: `User`, `Session`, `AiProviderConfig` (credencial cifrada), `AiBudget`, `AiUsage`, `SystemMetric`, `SystemStatus`, `Project`, `Task`, `Conversation`, `Message`, `AgentRun`, `Memory`, `ActivityEvent`, `Approval`, `AuditLog`, `Schedule`, `JobRun`, `Notification`, `PushDevice`, `ConnectorAccount` (credenciales cifradas), `McpTool` (permiso por herramienta), `ConnectorSnapshot`, `OAuthState`, `Briefing`, `FacebookGroup`, `FacebookItem`, `Draft` y `Document`. Para los encargos: `Mission`, `MissionStep`, `BrowserDevice`, `PairingCode`, `RequestNonce`, `BrowserJob`, `SitePermission`, `Authorization` y `Suggestion`.
+Modelos principales: `User`, `Session`, `AiProviderConfig` (credencial cifrada), `AiBudget`, `AiUsage`, `SystemMetric`, `SystemStatus`, `Project`, `Task`, `Conversation`, `Message`, `AgentRun`, `Memory`, `ActivityEvent`, `Approval`, `AuditLog`, `Schedule`, `JobRun`, `Notification`, `PushDevice`, `ConnectorAccount` (credenciales cifradas), `McpTool` (permiso por herramienta), `ConnectorSnapshot`, `OAuthState`, `Briefing`, `FacebookGroup`, `FacebookItem`, `Draft` y `Document`. Para los encargos: `Mission`, `MissionStep`, `BrowserDevice`, `PairingCode`, `RequestNonce`, `BrowserJob`, `SitePermission`, `Authorization` y `Suggestion`. Para publicar: `MediaAsset` y `MediaBlob` (fotos y sus copias), `Publication` y `PublicationMedia`.
 
 Las migraciones se aplican con `prisma migrate deploy`, que no es destructivo. El contenedor lo hace al arrancar si `RUN_MIGRATIONS=true`.
 
@@ -55,8 +55,8 @@ Tipos: `daily_briefing`, `weekly_report`, `connector_check` (detecta cambios: es
 ## Agente
 
 - Bucle de herramientas con como mucho `AGENT_MAX_ITERATIONS` vueltas, en el worker (`AGENT_EXECUTION=queue`) o dentro de la API (`inline`).
-- Herramientas internas: `list_tasks`, `create_task`, `update_task`, `search_memory`, `save_memory`, `create_reminder`, `list_documents`, `read_document`, `create_draft`, `list_connectors`, `check_connector`, `canvas_overview`, `facebook_overview`, `get_briefing`, `propose_external_action` y `delegate_to_specialist` (subagente con un prompt especializado y sin herramientas de acción). Se añaden las herramientas MCP con permiso `read`, `draft` o `action`.
-- **Ninguna herramienta ejecuta una acción externa directamente.** `propose_external_action` y las herramientas MCP `action` crean una `Approval`. Tras la aprobación, un ejecutor registrado (`facebook_page.publish`, `facebook_page.reply`, `github.comment`, `mcp.call`, `custom_rest.request`) la ejecuta **una vez** y guarda el resultado.
+- Herramientas internas: `list_tasks`, `create_task`, `update_task`, `search_memory`, `save_memory`, `create_reminder`, `list_documents`, `read_document`, `create_draft`, `list_connectors`, `check_connector`, `canvas_overview`, `facebook_overview`, `list_photos`, `prepare_publication`, `get_briefing`, `propose_external_action` y `delegate_to_specialist` (subagente con un prompt especializado y sin herramientas de acción). Se añaden las herramientas MCP con permiso `read`, `draft` o `action`.
+- **Ninguna herramienta ejecuta una acción externa directamente.** `propose_external_action` y las herramientas MCP `action` crean una `Approval`. Tras la aprobación, un ejecutor registrado (`facebook_page.publish`, `facebook_browser.publish`, `facebook_page.reply`, `github.comment`, `mcp.call`, `custom_rest.request`) la ejecuta **una vez** y guarda el resultado.
 - El prompt del sistema obliga a marcar la procedencia: `[Verificado]`, `[Dado por ti]`, `[Suposición]` y `[Sugerencia]`. La interfaz las muestra como insignias.
 - Antes de llamar a un proveedor externo se comprueba el consentimiento de IA del usuario y el permiso `ai` de cada conector cuyos datos entrarían en el contexto.
 - El STOP global pausa las ejecuciones y programaciones, y el bucle comprueba el estado entre iteraciones.
@@ -66,6 +66,12 @@ Tipos: `daily_briefing`, `weekly_report`, `connector_check` (detecta cambios: es
 `services/missions/` lleva los encargos de varios pasos: `plan.ts` (el modelo propone, el servidor recorta a una lista cerrada de pasos), `run.ts` (estados, turnos con arrendamiento, reintentos), `steps.ts` y `browse.ts` (un paso en una web, una acción por turno). Los adelanta el worker: al momento por la cola, y cada minuto los que esperan. La API nunca los ejecuta, así que **hace falta el worker** también en desarrollo.
 
 Las acciones en una web son filas de `BrowserJob` que la extensión recoge en `POST /api/extension/work` y cuyo resultado devuelve en `/jobs/:id/result`. Los controles (`/api/control/*` para la web y Android, `/api/extension/control/*` para el panel) son las mismas rutas. Diseño, recuperación ante fallos y límites: [docs/BROWSER_AGENT.md](docs/BROWSER_AGENT.md).
+
+## Publicaciones y fotos
+
+`services/media.ts` guarda las fotos en PostgreSQL (el original y sus copias) y firma los enlaces. `services/destinations.ts` tiene un adaptador por tipo de sitio, que dice qué se puede hacer ahí y por qué vía: `api`, `browser` o `by_hand`. `services/publications.ts` lleva los estados; cada cambio es una actualización condicionada al estado anterior, así que dos peticiones a la vez no publican dos veces.
+
+Por el navegador, la extensión recoge la publicación aprobada en `POST /api/extension/work`, `composer.js` la hace en la página y el resultado vuelve en `/api/extension/publications/:id/result`. Guía, estados y pruebas: [docs/PUBLICAR.md](docs/PUBLICAR.md).
 
 ## Proveedores de IA
 
@@ -85,11 +91,11 @@ Interfaz común `complete()` con herramientas:
 
 ## Tiempo real
 
-`GET /api/events` (SSE) emite eventos tipados (`notification`, `activity`, `run`, `message`, `approval`, `automation`, `mission`, `browser`, `suggestion`) publicados por la API y el worker con `LISTEN/NOTIFY` de PostgreSQL. El cliente invalida las consultas de TanStack Query al recibirlos.
+`GET /api/events` (SSE) emite eventos tipados (`notification`, `activity`, `run`, `message`, `approval`, `automation`, `mission`, `browser`, `suggestion`, `publication`) publicados por la API y el worker con `LISTEN/NOTIFY` de PostgreSQL. El cliente invalida las consultas de TanStack Query al recibirlos.
 
 ## Frontend
 
-14 secciones: Inicio/Briefing, Asistente, Centro de control, Tareas, Comunidades de Facebook, Anuncios, Académico (Canvas), Aplicaciones conectadas, Revisiones programadas, Documentos, Notificaciones, Historial de actividad, Centro de IA, y Ajustes y seguridad. Además están las pantallas de aprobación y de inicio de sesión. Incluye estados de carga, vacío y error, navegación por teclado, `aria-*`, modo oscuro según el sistema y diseño adaptable (cajón de navegación en el móvil). La PWA cachea solo los recursos estáticos (nunca `/api`).
+15 secciones: Inicio/Briefing, Asistente, Centro de control, Tareas, Comunidades de Facebook, Publicaciones, Anuncios, Académico (Canvas), Aplicaciones conectadas, Revisiones programadas, Documentos, Notificaciones, Historial de actividad, Centro de IA, y Ajustes y seguridad. Además están las pantallas de aprobación y de inicio de sesión. Incluye estados de carga, vacío y error, navegación por teclado, `aria-*`, modo oscuro según el sistema y diseño adaptable (cajón de navegación en el móvil). La PWA cachea solo los recursos estáticos (nunca `/api`).
 
 ## Despliegue
 

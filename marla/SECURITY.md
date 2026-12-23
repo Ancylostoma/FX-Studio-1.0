@@ -10,7 +10,8 @@ Este documento describe los controles que **existen en el código**, los riesgos
 | Sesiones | Robo de cookie, CSRF, fuerza bruta | Cookie httpOnly + SameSite=Lax + Secure en producción, token de doble envío CSRF, rate limit en auth |
 | Cuentas externas del usuario | Que la IA actúe sin permiso | Aprobación explícita por acción, de un solo uso y con caducidad; STOP global; permisos por herramienta |
 | Contenido privado | Envío a proveedores de IA sin consentimiento | Consentimiento explícito por usuario + permiso `ai` por conector; Ollama/endpoints privados no cuentan como externos |
-| Plataformas (Meta, Canvas) | Uso no autorizado | Solo APIs oficiales; sin scraping, sin endpoints ocultos, sin extracción de sesiones |
+| Plataformas (Meta, Canvas) | Uso no autorizado | APIs oficiales, sin scraping, endpoints ocultos ni extracción de sesiones. **Excepción:** publicar en grupos y en el perfil, que Meta no ofrece por API, se hace en el Chrome de la persona con su visto bueno cada vez (ver «Riesgos aceptados») |
+| Fotos de la persona | Que las vea otra, o que revelen dónde se hicieron | Dueño comprobado en cada petición, enlaces firmados que caducan, copias sin ubicación |
 
 ## Controles implementados
 
@@ -42,11 +43,20 @@ Este documento describe los controles que **existen en el código**, los riesgos
 - El agente solo ve herramientas internas acotadas y las herramientas MCP con permiso explícito (`read`/`draft`/`action`; las `action` pasan por aprobación). No hay ejecución de código ni acceso arbitrario.
 - Tope de gasto de IA aplicado antes de cada petición, con reserva atómica. Cambiarlo exige confirmación y queda en la auditoría. El cliente de Anthropic usa solo la clave que guardó la persona, nunca credenciales del entorno de la máquina.
 - STOP de emergencia: pausa programaciones, cancela ejecuciones en curso y bloquea nuevas acciones hasta que se reanude.
-- Juanita nunca entrega tareas, exámenes ni evaluaciones de Canvas, y nunca publica por su cuenta en Grupos de Facebook ni en Revolico: el botón lo pulsa la persona.
-- Extensión de Chrome, en Facebook y Revolico: lee la pantalla solo cuando la persona pulsa un botón, sin los chats privados, y no guarda lo leído. No hace clics.
+- Juanita nunca entrega tareas, exámenes ni evaluaciones de Canvas, y en Revolico el botón lo pulsa siempre la persona.
+- Publicar en un grupo o en el perfil de Facebook necesita el visto bueno de esa publicación concreta (texto, fotos y sitio). No se puede autorizar por adelantado: `services/risk.ts` lo trata como acción delicada. Si algo cambia después de aprobar, se pregunta otra vez.
+- La extensión recibe solo la publicación aprobada, una cada vez, y pulsa «Publicar» una sola vez. Si se corta en ese momento, queda como «no sé si salió» y no se repite. Se detiene ante captchas, inicios de sesión y límites.
+- Extensión de Chrome, en Facebook y Revolico: lee la pantalla solo cuando la persona pulsa un botón, sin los chats privados, y no guarda lo leído.
+- Los tokens de las Páginas no salen del servidor: ni la web, ni el APK, ni la extensión los reciben.
 - Extensión de Chrome, en las demás webs: trabaja solo en las que tienen el permiso de la persona **y** el de Chrome, pedidos de una en una. Cada botón necesita aprobación. No lee ni escribe contraseñas, tarjetas, códigos ni cookies, y se detiene ante captchas, inicios de sesión, pagos y bloqueos.
 - Llaves de la extensión: 15 minutos la de uso, y otra de renovación que cambia cada vez; si se presenta una gastada, el navegador queda desconectado. Abren solo `/api/extension/*`, con control de origen y sin aceptar dos veces la misma petición. Se anulan al desconectar o al cambiar la contraseña.
 - El texto de las webs llega al modelo como información, dentro de un bloque marcado. Si aun así una página lo engañara, solo podría elegir entre las acciones permitidas en esa web.
+
+**Fotos**
+- Solo entran por una petición con sesión. El tipo se decide por el contenido (JPEG, PNG, GIF, WebP), con límite de peso, de píxeles y de espacio por persona. Antivirus opcional (ClamAV): si está puesto y no responde, no se guardan.
+- Cada consulta filtra por dueño; una foto ajena responde «no existe». Los enlaces llevan una firma HMAC con caducidad, y valen para una sola copia de una sola foto.
+- Las copias que se ven, se mandan a la IA o se publican no llevan metadatos (ubicación, teléfono, fecha). El original, con ellos, solo lo descarga su dueño.
+- Se guardan en PostgreSQL. No van cifradas una a una: quien tenga acceso a la base de datos puede verlas. Las copias de seguridad sí van cifradas.
 
 **Servidor en internet** (`scripts/server-setup.sh`)
 - Solo Caddy recibe tráfico de fuera. La API escucha en `127.0.0.1` y PostgreSQL no publica puerto. Cortafuegos con límite de intentos en SSH, actualizaciones de seguridad automáticas, contenedores sin escalada de privilegios y la aplicación sin usuario root.
@@ -64,7 +74,8 @@ Este documento describe los controles que **existen en el código**, los riesgos
 4. **OAuth de MCP**: Juanita confía en los metadatos que publica el servidor MCP para saber dónde iniciar sesión (solo `https`). El token queda ligado a la URL autorizada y no se envía a otra. Conecta solo servidores en los que confíes.
 5. **Límite de peticiones por dirección:** 600 por minuto en la API. Detrás de Docker o Tailscale todos los aparatos comparten dirección, así que protege frente a abusos torpes, no a una persona de otra. Los ficheros de la web no cuentan.
 6. **Sin 2FA** todavía. Mitigación: registro cerrado, rate limit y contraseñas largas.
-7. El WebView de Android no recibe la cabecera CSP del servidor (la web va empaquetada en el APK). El riesgo es bajo porque el renderizado Markdown no admite HTML y solo enlaza `http(s)`.
+7. **Publicar en grupos y en el perfil de Facebook no es una vía oficial.** Meta [exige](https://developers.facebook.com/docs/development/terms-and-policies/automated-data-collection/) su API o un permiso escrito para el acceso automático y puede limitar o suspender la cuenta. Se incluye a petición de la persona, con visto bueno en cada publicación, de una en una, con tope diario (`BROWSER_POSTS_PER_DAY`) y sin ocultar que lo hace un programa. Para no usarlo: `BROWSER_POSTS_PER_DAY=0`.
+8. El WebView de Android no recibe la cabecera CSP del servidor (la web va empaquetada en el APK). El riesgo es bajo porque el renderizado Markdown no admite HTML y solo enlaza `http(s)`.
 
 ## Configuración segura recomendada
 

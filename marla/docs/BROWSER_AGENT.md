@@ -5,7 +5,7 @@ Este documento dice qué había antes, qué se cambió, cómo funciona ahora y q
 ## Lo primero: tres límites
 
 1. **«La nube» es el ordenador donde está instalada Juanita.** Si se instala en el PC de casa, con el PC apagado no trabaja nada. El servidor puede estar en otra máquina ([SERVIDOR.md](SERVIDOR.md)); entonces sí sigue con el PC apagado, menos los pasos que necesitan Chrome, que esperan.
-2. **En Facebook, Instagram, WhatsApp y Revolico Juanita no pulsa nada, ni con permiso.** Meta retiró la API de Grupos en abril de 2024 y sus normas no permiten que un programa lea, se una, comente o publique; las de Revolico prohíben publicar y renovar con programas. Ahí prepara, lee lo que hay en pantalla cuando se lo piden y escribe en el cuadro abierto. El botón final lo pulsa la persona. La lista está en el servidor y repetida en la extensión.
+2. **Los encargos no trabajan en Facebook, Instagram, WhatsApp ni Revolico, ni con permiso.** Meta retiró la API de Grupos en abril de 2024 y sus normas no permiten que un programa lea, se una o comente; las de Revolico prohíben publicar y renovar con programas. La lista está en el servidor y repetida en la extensión. **Única excepción, desde la versión 1.3.0:** publicar en un grupo o en el perfil, con el visto bueno de cada publicación. No es una vía oficial. Ver [PUBLICAR.md](PUBLICAR.md).
 3. **No salta comprobaciones para humanos, inicios de sesión, pagos ni bloqueos.** Se para, lo dice y ofrece hacerlo a mano.
 
 ## Auditoría de lo que había (versión 1.1.0 de la extensión)
@@ -101,7 +101,7 @@ Tareas vencidas, preguntas sin responder, conectores caídos, anuncios sin publi
 |---|---|---|
 | `apps/server/test/services/{missions,permissions,scheduler}.test.ts`, `test/api/extension.test.ts` | Servidor y PostgreSQL reales; modelo y navegador fingidos | Motor real, webs simuladas |
 | `e2e/agent.cjs` | Servidor, worker, extensión y Chromium reales; tienda local y modelo simulado | La pulsación en «Permitir» de Chrome está simulada: una prueba no puede hacerla |
-| `e2e/facebook.cjs`, `e2e/extension.cjs` | Extensión real sobre imitaciones de Facebook y Revolico | Webs simuladas |
+| `e2e/facebook.cjs`, `e2e/composer.cjs`, `e2e/extension.cjs` | Extensión real sobre imitaciones de Facebook y Revolico | Webs simuladas |
 
 `e2e/agent.cjs` cubre: conexión, plan, permiso por web, lectura en otra pestaña, formulario, edición antes de aprobar, una sola pulsación aunque muera el worker, pausa, STOP, cierre y vuelta de Chrome con una aprobación pendiente, y desconexión.
 
@@ -109,6 +109,6 @@ Tareas vencidas, preguntas sin responder, conectores caídos, anuncios sin publi
 
 ## Lo que se pidió y no se hizo así
 
-- **Unirse, comentar o publicar solo en grupos:** no existe una vía permitida. Se sustituye por el modo asistido.
+- **Unirse o comentar solo en grupos:** no existe una vía permitida. Se sustituye por el modo asistido. Publicar sí se hace desde la 1.3.0, una a una y con visto bueno: [PUBLICAR.md](PUBLICAR.md).
 - **Offscreen document y capturas de pantalla:** no hicieron falta. La página se lee por su texto y sus elementos accesibles, sin coordenadas; una captura mandaría a la IA más de lo necesario.
 - **Trabajo del navegador con Chrome cerrado:** imposible; espera y se dice.

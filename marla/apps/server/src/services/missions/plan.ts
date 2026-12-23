@@ -94,7 +94,7 @@ Tipos de paso, y no hay otros:
 
 Reglas:
 - Facebook, Instagram, WhatsApp y Revolico: nunca browse. Usa by_hand y pide lo que la persona vea allí.
-- Los grupos de Facebook no se pueden leer, comentar, publicar ni unirse solos. Las Páginas son otra cosa.
+- En los grupos de Facebook, leer, comentar y unirse lo hace la persona. Publicar en un grupo o en el perfil no es un paso de un encargo: ponlo en unsupported y en instead di que se hace en «Publicaciones», con sus fotos y su visto bueno. Las Páginas son otra cosa.
 - No inventes direcciones: usa solo webs que la persona nombre, sitios autorizados o servicios muy conocidos.
 - Si falta algo o no se puede hacer, dilo en unsupported con el motivo y qué se puede hacer en su lugar.
 - Antes de think o save tiene que haber un paso que traiga datos, salvo que el encargo ya los traiga.

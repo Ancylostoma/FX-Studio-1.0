@@ -13,7 +13,7 @@ Scheduler con idempotencia, catch-up colapsado, cola con reintentos y backoff, r
 Canvas LMS, GitHub, Gmail + Calendar, Páginas de Meta, MCP remoto con permisos por herramienta, REST personalizado y asistente de Grupos de Facebook (asistido e importación).
 
 ## Fase 5 — Frontend ✅
-13 secciones, PWA, i18n es/en, tiempo real por SSE, voz, accesibilidad, móvil y E2E con Playwright.
+15 secciones, PWA, i18n es/en, tiempo real por SSE, voz, accesibilidad, móvil y E2E con Playwright.
 
 ## Fase 6 — Distribución ✅ / ⏳
 - ✅ Proyecto Android (Capacitor 9), APK debug compilado y revisado.
@@ -35,6 +35,12 @@ Canvas LMS, GitHub, Gmail + Calendar, Páginas de Meta, MCP remoto con permisos 
 - ✅ Probado en un Chromium real con webs de imitación ([docs/BROWSER_AGENT.md](docs/BROWSER_AGENT.md)).
 - ⏳ Probar con Claude en webs reales y ajustar el plan y los límites a lo que se vea.
 - ⏳ Facebook y Revolico reales: no se pueden abrir desde el entorno de desarrollo.
+
+## Fase 9 — Publicar con fotos ✅ / ⏳
+- ✅ Fotos privadas, página *Publicaciones*, tarjeta en el chat, Páginas con varias fotos por la API oficial, y grupos y perfil desde el Chrome de la persona. Extensión 1.3.0 ([docs/PUBLICAR.md](docs/PUBLICAR.md)).
+- ✅ Las 18 pruebas pedidas, con Meta y Facebook de imitación.
+- ⏳ facebook.com real y una Página real de pruebas.
+- ⏳ Publicaciones programadas con fotos. Hoy un encargo programado publica solo texto en una Página.
 
 ## Próximo hito: v0.2 "Cuentas reales"
 1. Conectar al menos Canvas y un proveedor de IA con credenciales reales y pasar esos conectores a "Conectado a una cuenta real" (prueba manual documentada).

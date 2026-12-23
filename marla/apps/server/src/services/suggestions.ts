@@ -52,7 +52,7 @@ const RULES: Rule[] = [
   async (userId, now) => {
     const ads = await prisma.ad.findMany({ where: { userId, status: 'ready', revolicoAt: null, facebookAt: null, createdAt: { lt: new Date(now.getTime() - DAY) } }, orderBy: { createdAt: 'desc' } });
     if (!ads.length) return [];
-    return [{ type: 'ad_unpublished', key: ads.map((a) => a.id).join(','), title: `${some(ads.length, 'anuncio escrito', 'anuncios escritos')} y sin publicar`, reason: 'Hace más de un día que están listos y no los marcaste como publicados.', context: names(ads.map((a) => a.title)), permissions: ['Tú publicas en Revolico y en Facebook'], action: { kind: 'link', to: '/ads' } }];
+    return [{ type: 'ad_unpublished', key: ads.map((a) => a.id).join(','), title: `${some(ads.length, 'anuncio escrito', 'anuncios escritos')} y sin publicar`, reason: 'Hace más de un día que están listos y no los marcaste como publicados.', context: names(ads.map((a) => a.title)), permissions: ['En Revolico publicas tú; en Facebook, Juanita con tu visto bueno'], action: { kind: 'link', to: '/ads' } }];
   },
   async (userId, now) => {
     const groups = await prisma.facebookGroup.findMany({ where: { userId, membership: 'to_join', createdAt: { lt: new Date(now.getTime() - 2 * DAY) } } });

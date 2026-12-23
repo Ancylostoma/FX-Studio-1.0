@@ -17,8 +17,8 @@
 | Canvas LMS | Probado con datos simulados | Token personal u OAuth2 (Developer Key); modo demo | Cursos, tareas, entregas, anuncios, módulos, calendario | Ninguna. Nunca entrega tareas ni exámenes |
 | GitHub | Probado con datos simulados | Token fine-grained | Notificaciones, issues asignados, revisiones pendientes | Comentar en issue/PR |
 | Gmail + Google Calendar | Probado con datos simulados | OAuth2 + PKCE | Correos importantes sin leer, próximos eventos | Ninguna (enviar correo no implementado) |
-| Páginas de Facebook | Probado con datos simulados | OAuth de Meta | Publicaciones y comentarios de tus Páginas | Publicar en la Página, responder a comentarios |
-| Grupos de Facebook | **Bloqueado** como integración directa | — | Solo modo asistido (pegar) o importación | Publicación manual por ti |
+| Páginas de Facebook | Probado con datos simulados | OAuth de Meta | Publicaciones y comentarios de tus Páginas | Publicar textos y fotos, responder a comentarios |
+| Grupos de Facebook y perfil | **Bloqueado** como integración oficial. Publicar en tu Chrome: probado con una imitación de Facebook | Tu sesión de Chrome (Juanita no la ve) | Solo modo asistido (pegar) o importación | Publicar textos y fotos, con visto bueno cada vez |
 | Servidor MCP remoto | Probado con datos simulados | Cabecera/token | Herramientas con permiso `read` | Herramientas con permiso `action` |
 | API REST personalizada | Probado con datos simulados | Cabeceras | `GET` | Otros métodos |
 | Canva | Comprobado con una cuenta real: conectar, buscar y crear un diseño. Exportar, solo con datos simulados | OAuth (sin registrar ninguna app) | Buscar y leer diseños, listar carpetas | Crear y exportar diseños, siempre con aprobación |
@@ -63,11 +63,11 @@ Documentación oficial: https://developerdocs.instructure.com/services/canvas
 
 ## Facebook: Páginas y Grupos
 
-**La verdad incómoda:** Meta retiró la Groups API en abril de 2024 (permisos `publish_to_groups` y `groups_access_member_info`). **No existe forma oficial de que una app lea o publique en Grupos.** Juanita no lo intenta: nada de scraping, endpoints ocultos, robo de sesión, extracción de credenciales ni un navegador que trabaje solo.
+**La verdad incómoda:** Meta retiró la Groups API en abril de 2024 (permisos `publish_to_groups` y `groups_access_member_info`). **No existe forma oficial de que una app lea o publique en Grupos.** Juanita no usa scraping, endpoints ocultos, robo de sesión ni extracción de credenciales. Lo que sí hace, porque la persona lo pidió sabiendo el riesgo, es **publicar en un grupo o en el perfil desde su propio Chrome**, una publicación cada vez y con su visto bueno. Cómo funciona y qué riesgo tiene: [docs/PUBLICAR.md](docs/PUBLICAR.md).
 
 Modos por grupo, con indicador de capacidad visible:
-- **A — Oficial (solo Páginas):** Graph API con `pages_show_list`, `pages_read_engagement` y `pages_manage_posts`. Requiere una app de Meta con App Review aprobado (`META_APP_ID`, `META_APP_SECRET`, URI de redirección `${PUBLIC_API_URL}/api/oauth/callback`). Publicar en la Página pasa siempre por una aprobación.
-- **B — Asistido:** pegas publicaciones y comentarios del grupo, o abres el [panel de la extensión](#extensión-de-chrome-carpeta-extension) al lado de Facebook. Juanita detecta preguntas sin responder, urgentes y repetidas, clasifica, resume y redacta respuestas. Las previsualizas, apruebas o rechazas, y **tú** las publicas a mano (copiar y abrir el grupo).
+- **A — Oficial (solo Páginas):** Graph API con `pages_show_list`, `pages_read_engagement` y `pages_manage_posts`. Requiere una app de Meta con App Review aprobado (`META_APP_ID`, `META_APP_SECRET`, URI de redirección `${PUBLIC_API_URL}/api/oauth/callback`). Publica textos y fotos. Pasa por una aprobación, o por una autorización con límites que la persona haya dado.
+- **B — Asistido:** pegas publicaciones y comentarios del grupo, o abres el [panel de la extensión](#extensión-de-chrome-carpeta-extension) al lado de Facebook. Juanita detecta preguntas sin responder, urgentes y repetidas, clasifica, resume y redacta respuestas. Las previsualizas, apruebas o rechazas, y **tú** las respondes a mano (copiar y abrir el grupo).
 - **C — Importación autorizada:** subes un archivo (JSON/CSV/texto) que exportaste o te autorizaron a usar.
 
 **Entrar en grupos.** Tampoco hay forma oficial de que un programa se una a un grupo, y hacerlo manejando la sesión de la persona es lo que lleva a Facebook a bloquear cuentas. Juanita abre la búsqueda de Facebook, guarda en qué punto está cada grupo (*Quiero unirme*, *Solicitud enviada*, *Soy miembro*) y prepara las respuestas a las preguntas de entrada solo con lo que la persona contó de sí misma; lo que falta queda como `[completar]`. El botón «Unirte al grupo» lo pulsa la persona. Los anuncios solo proponen grupos donde ya es miembro.
@@ -76,9 +76,9 @@ Un grupo **nunca** aparece como "conectado" o "monitorizado". La interfaz muestr
 
 ## Anuncios: Revolico y grupos de Facebook
 
-**No es un conector.** Juanita no entra por su cuenta en ninguno de los dos sitios, ni para leer ni para publicar:
+**No es un conector.** Juanita no entra por su cuenta en ninguno de los dos sitios:
 - **Revolico:** sus [condiciones de uso](https://help.revolico.com/es/articles/7263759-condiciones-de-uso) prohíben usar herramientas para publicar o renovar anuncios de forma masiva o automática sin su consentimiento escrito, y no aceptan anuncios duplicados, muy parecidos o en la categoría equivocada. (Consultadas a través de un buscador en diciembre de 2026: la web no era accesible desde el entorno de desarrollo.)
-- **Facebook:** ver el apartado anterior.
+- **Facebook:** el texto del anuncio pasa a una publicación con «Preparar publicación» y se publica con el visto bueno de la persona. Ver el apartado anterior.
 
 Qué hace la sección **Anuncios** (y `create_ad` / `list_ads` en el chat):
 - Redacta título, descripción y texto para grupos usando solo lo que la persona escribió. Los números y las afirmaciones que no salen de sus datos (precio, teléfono, "original", "en buen estado", envíos…) se marcan para comprobarlos.
@@ -93,12 +93,12 @@ Qué hace la sección **Anuncios** (y `create_ad` / `list_ads` en el chat):
 
 **En Facebook.** El icono de Juanita abre un panel al lado de la página, en el Chrome de la persona y con su sesión de siempre. Juanita no conoce la contraseña ni las cookies.
 
-- **Lee** el texto que hay en pantalla en el momento en que la persona pulsa un botón, o solo lo que haya marcado con el ratón. El panel enseña exactamente qué ha leído. «Mejorar lo que escribo» envía solo el texto de la persona. No lee los chats privados, no baja por la página, no abre otras y no guarda lo que lee.
-- **Escribe** publicaciones, comentarios, respuestas y correcciones en el cuadro que la persona abrió («Escribe algo…», «Comentar», «Editar publicación»). Sustituye lo que hubiera en él.
-- **No pulsa nada.** Publicar, Comentar y Guardar son botones de Facebook y los pulsa la persona: ese clic es la aprobación.
-- **Riesgo que hay que conocer:** Meta [solo permite](https://developers.facebook.com/docs/development/terms-and-policies/automated-data-collection/) que un programa acceda a sus datos por su API o con permiso escrito, y ha demandado a empresas cuyas extensiones [recogían datos](https://about.fb.com/news/2021/01/combating-scraping-by-malicious-browser-extensions/). Leer una pantalla a petición de su dueño no es lo mismo, pero Meta no lo autoriza expresamente y podría limitar la cuenta.
+- **Lee** el texto que hay en pantalla en el momento en que la persona pulsa un botón, o solo lo que haya marcado con el ratón. El panel enseña exactamente qué ha leído. «Mejorar lo que escribo» envía solo el texto de la persona. No lee los chats privados, no baja por la página y no guarda lo que lee.
+- **Publica lo que apruebes.** Abre el cuadro, escribe el texto, pone las fotos y pulsa «Publicar» una vez, solo después de «Publicar ahora» en Juanita. «Preparar en Facebook» llega hasta el último paso y lo deja ahí. Ver [docs/PUBLICAR.md](docs/PUBLICAR.md).
+- **Comentarios, respuestas y correcciones:** los escribe en el cuadro que la persona abrió, y el botón lo pulsa ella.
+- **Riesgo que hay que conocer:** Meta [solo permite](https://developers.facebook.com/docs/development/terms-and-policies/automated-data-collection/) que un programa acceda a sus datos por su API o con permiso escrito, y ha demandado a empresas cuyas extensiones [recogían datos](https://about.fb.com/news/2021/01/combating-scraping-by-malicious-browser-extensions/). Leer una pantalla a petición de su dueño no es lo mismo, pero Meta no lo autoriza expresamente, y publicar con un programa en un grupo o en el perfil, tampoco. Podría limitar la cuenta.
 - **Conexión:** en *Centro de control* o en *Comunidades de Facebook* → «Conectar la extensión». Si Juanita está en otra dirección, «Conectar con un código». «Desconectar» está en la pestaña *Permisos* del panel y en *Centro de control*.
-- **Sin comprobar:** la página real de Facebook, que no es accesible desde el entorno de desarrollo. Está probada contra una imitación (`e2e/facebook.cjs`), también con Lexical, el editor de textos de Meta. Si Facebook no acepta el texto, el panel lo dice y queda el botón de copiar.
+- **Sin comprobar:** la página real de Facebook, que no es accesible desde el entorno de desarrollo. Está probada contra una imitación (`e2e/facebook.cjs`, `e2e/composer.cjs`), también con Lexical, el editor de textos de Meta. Si Facebook no acepta el texto, el panel lo dice y queda el botón de copiar.
 
 **En Revolico.** Abre el sitio y, cuando la persona lo pide, escribe título, descripción, precio, moneda y teléfono en el formulario que tiene delante. **Nunca pulsa Publicar, ni renueva, ni navega por el sitio.** Con el texto seleccionado en cualquier página, el menú del botón derecho lo lleva a Juanita para revisarlo o responderlo.
 

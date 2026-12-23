@@ -272,6 +272,7 @@ async function checking<T>(userId: string, id: string, opts: { version?: number;
       if (other) throw new AppError(409, 'duplicate', `Esto mismo ya ${other.status === 'published' ? 'se publicó' : 'está en marcha'} en ${p.destinationName ?? 'ese sitio'} hace poco. ¿Quieres publicarlo otra vez?`, { publicationId: other.id });
     }
     if (opts.mode === 'publish' && check.way === 'browser') {
+      if (!config.BROWSER_POSTS_PER_DAY) throw new AppError(403, 'browser_posts_off', 'En este servidor está apagado publicar desde el navegador. Puedes usar «Preparar en Facebook» y pulsar tú.');
       const today = await prisma.publication.count({ where: { userId, way: 'browser', mode: 'publish', attemptedAt: { gt: new Date(Date.now() - DAY) } } });
       if (today >= config.BROWSER_POSTS_PER_DAY) throw new AppError(429, 'enough_today', `Hoy ya publiqué ${today} veces desde tu navegador. Paro aquí para que Facebook no te limite la cuenta.`);
     }
