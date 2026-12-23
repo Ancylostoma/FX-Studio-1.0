@@ -15,7 +15,9 @@ describe('Facebook panel of the Chrome extension', () => {
   it('explains how to install it when it is missing', async () => {
     mockFetch(routes);
     renderWithProviders(<FacebookPage />);
-    expect(await screen.findByText('Cómo instalar la extensión')).toBeTruthy();
+    expect(await screen.findByText(/solo se detecta en http:\/\/localhost:8787/)).toBeTruthy(); // the test page has another address
+    expect(screen.getByRole('link', { name: 'Abrir Juanita en localhost:8787' }).getAttribute('href')).toBe('http://localhost:8787/#/control');
+    expect(screen.getByText(/pulsa «Cargar descomprimida»/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Conectar la extensión' })).toBeNull();
   });
 

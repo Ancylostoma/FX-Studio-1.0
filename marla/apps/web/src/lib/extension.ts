@@ -2,6 +2,8 @@
 
 /** The version installed in this browser, or null. */
 export const extensionVersion = () => document.documentElement.dataset.marlaExtension ?? null;
+/** The only address where the extension shows itself. From any other one it is connected with a code. */
+export const EXTENSION_HOME = 'http://localhost:8787';
 export const hasExtension = () => Boolean(extensionVersion());
 /** Before 1.2 it had a single key for everything: Juanita no longer gives those. */
 export const extensionIsOld = () => {
