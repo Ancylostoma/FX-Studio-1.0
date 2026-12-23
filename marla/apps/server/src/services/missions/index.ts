@@ -6,8 +6,10 @@ import { audit, recordActivity } from '../audit.ts';
 import { cancelJobs } from '../browserJobs.ts';
 import { groupsInText } from '../communities.ts';
 import { publishEvent } from '../events.ts';
+import { letGo } from '../publications.ts';
 import { initialNextRun } from '../scheduler.ts';
-import type { StepInput } from './plan.ts';
+import { FACEBOOK } from '../sites.ts';
+import { MY_GROUPS_URL, type StepInput } from './plan.ts';
 import { pause } from './run.ts';
 import type { Item, StepOutput } from './types.ts';
 import { wakeMission } from './wake.ts';
@@ -16,14 +18,26 @@ import { wakeMission } from './wake.ts';
 
 const MAX_ACTIVE = 10;
 
-export async function createMission(userId: string, input: { goal: string; origin: 'web' | 'extension' | 'chat' | 'suggestion'; key?: string }): Promise<Mission> {
+export interface NewMission {
+  goal: string;
+  origin: 'web' | 'extension' | 'chat' | 'suggestion';
+  key?: string;
+  /** What the person wrote themselves, when the goal was worded by the assistant. */
+  words?: string;
+  photos?: string[];
+  conversationId?: string | null;
+}
+
+export async function createMission(userId: string, input: NewMission): Promise<Mission> {
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
   if (user.automationStopped) throw new AppError(423, 'automation_stopped', 'La parada de emergencia está activa. Pulsa «Reanudar» para encargar algo.');
   const active = await prisma.mission.count({ where: { userId, status: { notIn: [...MISSION_OVER] } } });
   if (active >= MAX_ACTIVE) throw conflict(`Ya hay ${active} encargos abiertos. Termina o cancela alguno antes de pedir otro.`);
   const idempotencyKey = input.key ? `${userId}:${input.key}` : null;
+  // Only what the person wrote counts as an order. What Juanita suggests, or worded, does not.
+  const words = input.words ?? (input.origin === 'web' || input.origin === 'extension' ? input.goal : null);
   try {
-    const m = await prisma.mission.create({ data: { userId, goal: input.goal, title: input.goal.split('\n')[0]!.slice(0, 120), origin: input.origin, idempotencyKey, nextCheckAt: new Date() } });
+    const m = await prisma.mission.create({ data: { userId, goal: input.goal, title: input.goal.split('\n')[0]!.slice(0, 120), origin: input.origin, words, photos: input.photos ?? [], conversationId: input.conversationId ?? null, idempotencyKey, nextCheckAt: new Date() } });
     await recordActivity({ userId, missionId: m.id, type: 'mission.created', summary: `Nuevo encargo: ${m.title}` });
     await publishEvent(userId, { type: 'mission', missionId: m.id, status: 'created' });
     await wakeMission(m.id);
@@ -55,7 +69,7 @@ export async function startMission(userId: string, id: string, skip: string[] = 
 
 /** Asks for another plan with what the person adds or corrects. */
 export async function replanMission(userId: string, id: string, goal: string) {
-  const r = await prisma.mission.updateMany({ where: { id, userId, status: { in: ['waiting_approval', 'failed'] }, approvedAt: null }, data: { goal, status: 'planning', error: null, waitReason: null, waitDetail: null, finishedAt: null, attempts: { increment: 1 }, nextCheckAt: new Date() } });
+  const r = await prisma.mission.updateMany({ where: { id, userId, status: { in: ['waiting_approval', 'failed'] }, approvedAt: null }, data: { goal, words: goal, status: 'planning', error: null, waitReason: null, waitDetail: null, finishedAt: null, attempts: { increment: 1 }, nextCheckAt: new Date() } });
   if (!r.count) throw conflict('Este encargo ya empezó. Cancélalo y pide otro.');
   await publishEvent(userId, { type: 'mission', missionId: id, status: 'planning' });
   await wakeMission(id);
@@ -65,6 +79,8 @@ export async function pauseMission(userId: string, id: string) {
   await own(userId, id);
   if (!(await pause({ id, userId }, 'user', 'Lo pausaste tú'))) throw conflict('Este encargo ya no está en marcha.');
   await cancelJobs({ missionId: id }, 'Encargo en pausa');
+  // When they resume it, what had not come out is asked for again.
+  if (await letGo({ missionId: id }, 'Pausaste el encargo antes de publicar.')) await prisma.missionStep.updateMany({ where: { missionId: id, kind: 'publish_facebook', status: { notIn: ['completed', 'failed', 'skipped', 'cancelled'] } }, data: { state: {} } });
   await publishEvent(userId, { type: 'browser', change: 'job' });
 }
 
@@ -88,6 +104,7 @@ export async function cancelMission(userId: string, id: string, ip?: string) {
   if (!r.count) throw conflict('Este encargo ya terminó.');
   await prisma.missionStep.updateMany({ where: { missionId: id, status: { notIn: ['completed', 'failed', 'skipped'] } }, data: { status: 'cancelled', state: {} } });
   await cancelJobs({ missionId: id }, 'Encargo cancelado');
+  await letGo({ missionId: id }, 'Cancelaste el encargo antes de publicar.');
   await withdrawApprovals({ missionId: id }, 'Cancelaste el encargo');
   await audit({ userId, actor: 'user', action: 'mission.cancelled', result: 'success', details: { missionId: id }, ip });
   await recordActivity({ userId, missionId: id, type: 'mission.over', summary: 'Cancelaste un encargo' });
@@ -161,7 +178,7 @@ export async function repeatMission(userId: string, id: string, intervalMinutes:
   return s;
 }
 
-/** Starts another round of a repeated mission. Actions outside Juanita ask for approval every time. */
+/** Starts another round of a repeated mission. Actions outside Juanita ask for approval, unless an authorization covers them. */
 export async function repeatNow(userId: string, scheduleId: string, missionId: string, jobRunId: string) {
   const m = await prisma.mission.findFirst({ where: { id: missionId, userId }, include: { steps: { orderBy: { position: 'asc' } } } });
   if (!m) throw new Error('El encargo que se repetía ya no existe');
@@ -174,6 +191,8 @@ export async function repeatNow(userId: string, scheduleId: string, missionId: s
     create: {
       userId,
       goal: m.goal,
+      words: m.words,
+      photos: m.photos,
       title: m.title,
       understanding: m.understanding,
       unsupported: m.unsupported as Prisma.InputJsonValue,
@@ -189,6 +208,31 @@ export async function repeatNow(userId: string, scheduleId: string, missionId: s
   await publishEvent(userId, { type: 'mission', missionId: again.id, status: 'ready' });
   await wakeMission(again.id);
   return { missionId: again.id };
+}
+
+/* ------------------------------ The person's groups ------------------------------ */
+
+/** Opens the list of the person's groups in Facebook and notes them. They asked for it with a button. */
+export async function readMyGroups(userId: string) {
+  const open = await prisma.mission.findFirst({ where: { userId, status: { notIn: [...MISSION_OVER] }, steps: { some: { kind: 'my_groups' } } } });
+  if (open) return open;
+  const m = await prisma.mission.create({
+    data: {
+      userId,
+      goal: 'Mira en Facebook en qué grupos estoy y apúntalos',
+      title: 'Apuntar tus grupos de Facebook',
+      understanding: 'Abro la lista de tus grupos en Facebook y los apunto en Juanita, para saber dónde puedo publicar.',
+      origin: 'web',
+      status: 'ready',
+      approvedAt: new Date(),
+      nextCheckAt: new Date(),
+      steps: { create: [{ position: 0, kind: 'my_groups', title: 'Leer la lista de tus grupos', level: 'read', input: { site: FACEBOOK, url: MY_GROUPS_URL } }] },
+    },
+  });
+  await recordActivity({ userId, missionId: m.id, type: 'mission.created', summary: `Nuevo encargo: ${m.title}` });
+  await publishEvent(userId, { type: 'mission', missionId: m.id, status: 'ready' });
+  await wakeMission(m.id);
+  return m;
 }
 
 /* ------------------------------ Everything at once ------------------------------ */

@@ -3,7 +3,7 @@ import { similarity } from '../connectors/facebook.ts';
 import type { Item } from './missions/types.ts';
 
 /* Facebook communities: puts in order what the person found and compares it with what they already have.
- * Juanita does not search Facebook nor sees where the person is a member: both things come from them. */
+ * Joining is always done by the person. */
 
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -65,7 +65,25 @@ export async function compareGroups(userId: string, found: Item[], wanted: { top
   return out.sort((a, b) => order(b) - order(a));
 }
 
-/** Puts the new ones in the person's list "por unirse". Being a member is only noted when they say so. */
+/** Groups where the person is for sure: Facebook lists them as theirs, or a post of theirs was seen there. */
+export async function noteMember(userId: string, groups: Item[]) {
+  const saved = new Map((await prisma.facebookGroup.findMany({ where: { userId } })).map((g) => [groupUrl(g.url), g]));
+  let added = 0;
+  for (const g of groups) {
+    const url = g.url && groupUrl(g.url);
+    if (!url) continue;
+    const mine = saved.get(url);
+    if (mine) {
+      if (mine.membership !== 'member') await prisma.facebookGroup.update({ where: { id: mine.id }, data: { membership: 'member' } });
+      continue;
+    }
+    saved.set(url, await prisma.facebookGroup.create({ data: { userId, name: g.title.slice(0, 150), url, membership: 'member', mode: 'assisted' } }));
+    added++;
+  }
+  return added;
+}
+
+/** Puts the new ones in the person's list "por unirse". Being a member is noted by noteMember. */
 export async function saveGroupsToJoin(userId: string, groups: Item[]) {
   const saved = new Set((await prisma.facebookGroup.findMany({ where: { userId }, select: { url: true } })).map((g) => groupUrl(g.url)));
   const fresh = groups.flatMap((g) => {

@@ -33,7 +33,7 @@ export type MissionStatus = (typeof MISSION_STATUSES)[number];
 export const MISSION_OVER: readonly MissionStatus[] = ['completed', 'partially_completed', 'failed', 'cancelled'];
 
 /** What a plan can be made of. Nothing outside this list can be planned or run. */
-export const STEP_KINDS = ['gather', 'check', 'browse', 'by_hand', 'think', 'compare_groups', 'save', 'publish_page'] as const;
+export const STEP_KINDS = ['gather', 'check', 'browse', 'by_hand', 'think', 'compare_groups', 'my_groups', 'save', 'publish_page', 'publish_facebook'] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
 
 /** How far Juanita may go on a site: look, write without sending, or press buttons with approval. */
@@ -76,6 +76,10 @@ export const CAPABILITIES = [
 export type Capability = (typeof CAPABILITIES)[number];
 
 /** Chosen by the person or proposed by the AI. A bounded authorization can be limited to one of them. */
+/** Where «Facebook automático» may publish. */
+export const AUTO_PLACES = ['groups', 'profile', 'pages'] as const;
+export type AutoPlace = (typeof AUTO_PLACES)[number];
+
 export const CONTENT_CATEGORIES = ['promotion', 'news', 'event', 'question', 'greeting', 'other'] as const;
 export type ContentCategory = (typeof CONTENT_CATEGORIES)[number];
 

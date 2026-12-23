@@ -12,12 +12,19 @@ import { publishEvent } from './events.ts';
  * Two keys are needed on every site: the person's permission in Juanita (kept here, with a level) and
  * Chrome's own permission for the extension. Neither covers any other site. */
 
-/** Sites where Juanita never works by itself, whatever the person authorizes. */
-const NO_AUTOMATION: { sites: string[]; reason: string; byHand: string }[] = [
+/** Sites where Juanita never works by itself, whatever the person authorizes. With `upTo`, only up to that level. */
+const NO_AUTOMATION: { sites: string[]; upTo?: SiteLevel; reason: string; byHand: string }[] = [
   {
-    sites: ['facebook.com', 'fb.com', 'messenger.com', 'instagram.com', 'threads.com', 'threads.net', 'whatsapp.com', 'meta.com'],
-    reason: 'Los encargos no trabajan solos en Facebook: Meta no permite que un programa lea grupos, se una o comente por ti, y cerró en 2024 la vía oficial para grupos.',
-    byHand: 'Publicar sí se puede, de una en una: prepara la publicación con sus fotos y pulsa «Publicar ahora». Para leer, Juanita mira lo que tengas en pantalla cuando se lo pidas.',
+    // Reading, a few pages for each request. Posts go out through "Publicaciones" and never by pressing things here.
+    sites: ['facebook.com'],
+    upTo: 'read',
+    reason: 'En Facebook puedo leer y publicar con tu permiso, pero no unirme a grupos, comentar ni escribir mensajes por ti.',
+    byHand: 'Para que entre sola a leer y a publicar, activa «Facebook automático». Unirte y comentar lo haces tú.',
+  },
+  {
+    sites: ['fb.com', 'messenger.com', 'instagram.com', 'threads.com', 'threads.net', 'whatsapp.com', 'meta.com'],
+    reason: 'Meta no permite que un programa trabaje aquí por ti.',
+    byHand: 'Ábrelo tú; Juanita te ayuda a escribir lo que necesites.',
   },
   {
     sites: ['revolico.com'],
@@ -40,16 +47,21 @@ export function siteOf(url: string): string | null {
     if (u.username || u.password) return null;
     if (u.protocol !== 'https:' && !(u.protocol === 'http:' && isLocal(u.host) && config.BROWSER_ALLOW_LOCALHOST)) return null;
     if (isLocal(u.host) ? !config.BROWSER_ALLOW_LOCALHOST : !u.hostname.includes('.') || /^[\d.]+$/.test(u.hostname)) return null;
-    return u.host.replace(/^www\./, '').toLowerCase();
+    return u.host.toLowerCase().replace(/^www\./, '').replace(/^(web|m)\.(?=facebook\.com$)/, '');
   } catch {
     return null;
   }
 }
 
-/** Why Juanita does not automate a site, or null if the person can authorize it. */
-export function noAutomation(site: string) {
-  return NO_AUTOMATION.find((g) => g.sites.some((s) => site === s || site.endsWith(`.${s}`))) ?? null;
+/** Why Juanita does not automate a site as far as `level`, or null if the person can authorize it. */
+export function noAutomation(site: string, level: SiteLevel = 'execute') {
+  const no = NO_AUTOMATION.find((g) => g.sites.some((s) => site === s || site.endsWith(`.${s}`)));
+  return !no || (no.upTo && levelAllows(no.upTo, level)) ? null : no;
 }
+
+export const FACEBOOK = 'facebook.com';
+/** Private or delicate parts of Facebook: they are not opened even with permission to read. */
+export const privateInFacebook = (url: string) => /^\/(messages|t|settings|privacy|checkpoint|login|recover|security|payments?|facebook_pay|ads|adsmanager|billing|accountquality|hacked|dating|friends\/requests)(\/|$)/i.test(new URL(url).pathname);
 
 export const levelAllows = (given: string, needed: SiteLevel) => SITE_LEVELS.indexOf(given as SiteLevel) >= SITE_LEVELS.indexOf(needed);
 
@@ -66,7 +78,7 @@ export async function allowSite(userId: string, input: { site: string; level: Si
   const typed = input.site.trim();
   const site = siteOf(/^https?:\/\//i.test(typed) ? typed : `${isLocal(typed) ? 'http' : 'https'}://${typed}`);
   if (!site) throw badRequest('Escribe la dirección de una página web segura, por ejemplo tienda.com.');
-  const no = noAutomation(site);
+  const no = noAutomation(site, input.level);
   if (no) throw new AppError(403, 'site_not_automatable', `En ${site} Juanita no puede trabajar sola. ${no.reason} ${no.byHand}`);
   const data = { level: input.level, account: input.account?.trim() || null, expiresAt: input.days ? new Date(Date.now() + input.days * 86400_000) : null };
   const row = await prisma.sitePermission.upsert({ where: { userId_site: { userId, site } }, create: { userId, site, ...data }, update: data });

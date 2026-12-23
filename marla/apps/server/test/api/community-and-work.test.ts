@@ -41,6 +41,8 @@ describe('Facebook Community Manager (honest modes)', () => {
     expect(g.mode).toBe('assisted');
     const official = await app.inject({ method: 'PATCH', url: `/api/facebook/groups/${g.id}`, headers: auth, payload: { mode: 'official' } });
     expect(official.statusCode).toBe(400);
+    // The same group written another way is not a second one.
+    expect((await app.inject({ method: 'POST', url: '/api/facebook/groups', headers: auth, payload: { name: 'Vecinos', url: 'https://m.facebook.com/groups/vecinos/' } })).json().id).toBe(g.id);
     const list = (await app.inject({ method: 'GET', url: '/api/facebook/groups', headers: auth })).json();
     expect(list[0].capabilities.official.status).toBe('not_supported');
   });

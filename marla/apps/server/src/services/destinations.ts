@@ -46,6 +46,8 @@ const PAGE_LIMITS: MediaLimits = { types: ['image/jpeg', 'image/png', 'image/gif
 export const PAGE_SCOPES = ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts'];
 /** The first version of the extension that knows how to open the box, write and add photos. */
 export const COMPOSER_VERSION = '1.3.0';
+/** The first one that reads Facebook for a mission. */
+export const READER_VERSION = '1.4.0';
 
 export function versionAtLeast(have: string | null, need: string): boolean {
   if (!have) return false;
@@ -67,7 +69,7 @@ async function throughBrowser(userId: string, what: string): Promise<Destination
   const online = able.filter((d) => isOnline({ ...d, paused: false }));
   if (!online.length) return { ...base, capabilities, ready: false, fix: 'open_computer', reason: 'Hace falta tu ordenador: abre Chrome y se hará en cuanto se conecte.' };
   if (online.every((d) => d.paused)) return { ...base, capabilities, ready: false, fix: 'resume_browser', reason: 'Tienes el navegador en pausa en la extensión. Quita la pausa para que pueda publicar.' };
-  return { ...base, capabilities, ready: true, fix: null, reason: 'Se publica en tu navegador, con tu sesión y tu visto bueno cada vez. No es una vía oficial de Meta.' };
+  return { ...base, capabilities, ready: true, fix: null, reason: 'Se publica en tu navegador, con tu sesión. No es una vía oficial de Meta.' };
 }
 
 export interface PageAccess {

@@ -7,18 +7,39 @@ Describes lo que quieres publicar, adjuntas las fotos y dices dónde. Juanita es
 | Dónde | Vía | Qué hace falta | ¿Oficial? |
 |---|---|---|---|
 | **Página** conectada | API de Meta ([publicaciones](https://developers.facebook.com/docs/graph-api/reference/page/feed/), [fotos](https://developers.facebook.com/docs/graph-api/reference/page/photos/)) | Conectar la Página con `pages_show_list`, `pages_read_engagement` y `pages_manage_posts`, y poder crear contenido en ella | **Sí.** Funciona también desde el móvil, sin ordenador |
-| **Grupo** donde ya eres miembro | Tu propio Chrome, con la extensión | El ordenador encendido y tu visto bueno en cada publicación | **No.** Meta [retiró la API de Grupos](https://developers.facebook.com/docs/graph-api/changelog/version19.0/) en 2024 |
+| **Grupo** donde ya eres miembro | Tu propio Chrome, con la extensión | El ordenador encendido, y tu visto bueno cada vez o «Facebook automático» | **No.** Meta [retiró la API de Grupos](https://developers.facebook.com/docs/graph-api/changelog/version19.0/) en 2024 |
 | **Tu perfil** | Tu propio Chrome, con la extensión | Lo mismo | **No.** |
 | Otro sitio | A mano | Texto y fotos listos para copiar | — |
 
 **Riesgo en grupos y en el perfil:** Meta no autoriza que un programa publique ahí y puede limitar o suspender la cuenta, sobre todo si se publica mucho o lo mismo en muchos grupos. Quien usa Juanita asume ese riesgo. Por eso:
 
-- Cada publicación lleva tu visto bueno. **No se puede autorizar por adelantado** (lo decide una regla del servidor, no la IA).
+- Nada sale sin tu visto bueno o sin una orden tuya dentro de «Facebook automático», que se apaga solo en la fecha que pusiste.
 - Van de una en una y con un tope al día (`BROWSER_POSTS_PER_DAY`, 20).
 - Si Facebook pide una comprobación, un inicio de sesión o avisa de un límite, Juanita se para y te lo dice. No resuelve captchas, no imita a una persona y no vuelve a pulsar.
 - No lee ni guarda contraseñas ni cookies.
 
-Leer grupos en bloque, unirse y comentar siguen siendo cosa tuya.
+Unirse a grupos, comentar, reaccionar y escribir mensajes siguen siendo cosa tuya.
+
+## Facebook automático: un permiso y después solo órdenes
+
+Se activa una vez en *Publicaciones* o en *Centro de control*. Eliges dónde (grupos, perfil, Páginas), cuántas publicaciones al día (5 si no lo cambias) y durante cuántos días (30; 90 como mucho).
+
+Después basta con una orden: *«Entra en Facebook, mira qué busca la gente en Ventas Holguín y publica mi oferta: lavadoras a 250 USD, teléfono 5…»*. Juanita abre Facebook en tu Chrome, lee, escribe, pone las fotos que adjuntaste, publica y te cuenta en el chat cómo quedó. No te enseña el plan ni te pide el visto bueno.
+
+Al activarlo abre tu lista de grupos y los apunta, para que puedas nombrarlos.
+
+**Pregunta igualmente cuando:**
+
+- El texto lleva un número, un enlace, un teléfono o una promesa (garantía, factura, envío) que **tú no le diste**. Así nadie cuela su teléfono desde una publicación del grupo.
+- Se llegó al tope del día, el sitio no está entre los que marcaste o no consta que seas miembro del grupo.
+- Tus palabras no eran una orden de publicar, o la publicación viene de una idea de Juanita o de una revisión programada.
+- El encargo incluye algo más que Facebook, como trabajar en otra web.
+
+**Se para y te avisa** si Facebook pide iniciar sesión, hace una comprobación o pone un límite. En ese caso tampoco lo intenta en los demás grupos. **«Parar todo»** y **«Apagar»** retiran lo que todavía no había salido.
+
+Lee como mucho 8 páginas por paso y 60 al día (`FACEBOOK_PAGES_PER_DAY`). No abre mensajes, ajustes ni pagos. Lo que lee se borra al terminar; queda el resumen.
+
+Hace falta la extensión 1.4.0, el ordenador encendido, Chrome abierto y la sesión de Facebook iniciada. Facebook se abre en una pestaña **delante**, porque en una oculta no se dibuja entero.
 
 ## Cómo se usa
 
@@ -26,7 +47,7 @@ Leer grupos en bloque, unirse y comentar siguen siendo cosa tuya.
 2. Sale una tarjeta con el sitio, el texto y las fotos. Se puede cambiar todo: texto, orden, quitar, sustituir, pie de foto y descripción.
 3. **«Publicar ahora»** la publica. **«Preparar en Facebook»** la deja escrita en Facebook con sus fotos para que pulses tú allí. **«Guardar borrador»** no hace nada fuera.
 
-Lo que pidas decide hasta dónde llega: «escríbeme…» se queda en borrador; «prepárala en el grupo…» la deja escrita; «publícala en…» pide tu visto bueno. El servidor mira tus palabras: si el modelo intentara ir más lejos, se queda en borrador.
+Lo que pidas decide hasta dónde llega: «escríbeme…» se queda en borrador; «prepárala en el grupo…» la deja escrita; «publícala en…» pide tu visto bueno, o sale sola con «Facebook automático». El servidor mira tus palabras: si el modelo intentara ir más lejos, se queda en borrador.
 
 Desde el móvil funciona igual. En un grupo o en el perfil, la publicación la hace tu ordenador; si está apagado, espera hasta 12 horas, y después no publica nada.
 
@@ -50,10 +71,11 @@ Desde el móvil funciona igual. En un grupo o en el perfil, la publicación la h
 | `failed` | No salió, con el motivo |
 | `user_assistance_required` | Te toca a ti: está preparada en Facebook, o hay que mirar si salió |
 
-## Dos formas de autorizar
+## Tres formas de autorizar
 
 - **Cada vez** (por defecto).
-- **Con límites, solo en Páginas conectadas:** Página, tipo de contenido, si puede llevar fotos y cuántas, veces en total y al día, horario y fecha de fin. Se ve y se quita en *Centro de control → Permisos*.
+- **«Facebook automático»:** un permiso para tus grupos, tu perfil y tus Páginas, cuando tú das la orden.
+- **Con límites, para una sola Página conectada:** Página, tipo de contenido, si puede llevar fotos y cuántas, veces en total y al día, horario y fecha de fin. Se ve y se quita en *Centro de control → Permisos*.
 
 ## Las fotos
 
@@ -87,11 +109,14 @@ Desde el móvil funciona igual. En un grupo o en el perfil, la publicación la h
 | 17 | Las fotos siguen al reintentar | `test/services/publications`, `test/services/media` |
 | 18 | 50 personas a la vez, cada una con lo suyo | `test/services/publications` |
 
-`e2e/composer.cjs` también puede usar Lexical, el editor de textos de Meta (`E2E_EDITOR`).
+«Facebook automático» se prueba en `e2e/auto.cjs` (permiso, una orden desde el móvil, lectura, publicación con foto, un teléfono ajeno, sesión cerrada y apagado) y en `test/services/facebookAuto`. También con una imitación de Facebook y con un modelo simulado.
+
+`e2e/composer.cjs` y `e2e/auto.cjs` también pueden usar Lexical, el editor de textos de Meta (`E2E_EDITOR`).
 
 ## Sin comprobar
 
 - **facebook.com real.** Los nombres de los botones se eligieron por cómo los lee un lector de pantalla en español e inglés. Si Facebook los cambia o ignora los clics de un programa, Juanita se para, lo dice y deja el texto y las fotos para copiar.
+- **Cómo planifica Claude un encargo de Facebook de verdad.** Las pruebas usan un modelo simulado; las reglas que impiden publicar algo raro están en el servidor y no dependen de él.
 - **Una Página real de Meta.** La descripción de las fotos (`alt_text_custom`) no está confirmada en su documentación: si Meta la rechaza, se publica sin ella.
 - **El selector de fotos en un Android físico.** El APK compila con él; en Android 10 o posterior no pide permisos.
 

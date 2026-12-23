@@ -1,4 +1,4 @@
-import type { ApprovalStatus, Capability, ContentCategory, DestinationType, MissionStatus, PublicationStatus, SiteLevel, StepKind, SuggestionType, TaskStatus } from '@marla/shared';
+import type { ApprovalStatus, AutoPlace, Capability, ContentCategory, DestinationType, MissionStatus, PublicationStatus, SiteLevel, StepKind, SuggestionType, TaskStatus } from '@marla/shared';
 
 export interface User {
   id: string;
@@ -140,6 +140,17 @@ export interface BrowserDevice {
   lastSeenAt: string | null;
   currentSite: string | null;
 }
+/** «Facebook automático»: the permission that is given once, and how much of it was used today. */
+export interface FacebookAuto {
+  on: boolean;
+  perDay: number;
+  places: AutoPlace[];
+  expiresAt: string | null;
+  usedToday: number;
+  maxPerDay: number;
+  groups: number;
+}
+
 export interface ControlOverview {
   stopped: boolean;
   missions: Mission[];

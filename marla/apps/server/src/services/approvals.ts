@@ -46,6 +46,10 @@ export interface ProposeInput {
   stepId?: string;
   /** The person is pressing the button right now: no need to call them nor to use up an authorization. */
   byPerson?: boolean;
+  /** The person ordered exactly this publication: «Facebook automático» may let it out. */
+  ordered?: boolean;
+  /** Something in it has to be looked at by the person: no authorization lets it out. */
+  hold?: boolean;
 }
 
 /** Done in the browser by the mission that asked for it, once approved. */
@@ -138,7 +142,7 @@ export async function proposeAction(input: ProposeInput): Promise<Approval> {
     },
   });
   if (input.byPerson) return approval;
-  const rule = await useAuthorization(approval);
+  const rule = input.hold ? null : await useAuthorization(approval, new Date(), input.ordered);
   if (rule) {
     const where = { approvalId: approval.id, authorizationId: rule.id };
     await audit({ userId: input.userId, actor: 'agent', action: 'approval.by_authorization', approvalId: approval.id, connector: input.action, result: 'success', details: where });
@@ -168,12 +172,17 @@ export async function proposeAction(input: ProposeInput): Promise<Approval> {
   return approval;
 }
 
-/** Approvals requested from a conversation, oldest first, so the chat can offer the button where the person is looking. */
+/** Approvals requested from a conversation, also by the missions that were ordered in it, oldest first, so the chat can offer the button where the person is looking. */
 export async function conversationApprovals(userId: string, conversationId: string, statuses: Array<Approval['status']>) {
-  const runs = await prisma.agentRun.findMany({ where: { userId, conversationId }, select: { id: true } });
-  if (!runs.length) return [];
+  const from = { where: { userId, conversationId }, select: { id: true } };
+  const [runs, missions] = await Promise.all([prisma.agentRun.findMany(from), prisma.mission.findMany(from)]);
+  if (!runs.length && !missions.length) return [];
   return prisma.approval.findMany({
-    where: { userId, runId: { in: runs.map((r) => r.id) }, status: { in: statuses }, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+    where: {
+      userId,
+      status: { in: statuses },
+      AND: [{ OR: [{ runId: { in: runs.map((r) => r.id) } }, { missionId: { in: missions.map((m) => m.id) } }] }, { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }],
+    },
     orderBy: { createdAt: 'asc' },
   });
 }

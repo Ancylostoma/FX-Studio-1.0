@@ -5,12 +5,16 @@ import { randomToken } from '../../lib/crypto.ts';
 import { AppError, errorMessage } from '../../lib/errors.ts';
 import { redactString } from '../../lib/redact.ts';
 import { ProviderError } from '../../ai/types.ts';
-import { recordActivity } from '../audit.ts';
+import { audit, recordActivity } from '../audit.ts';
+import { facebookRule } from '../authorizations.ts';
 import { BudgetError } from '../budget.ts';
 import { publishEvent } from '../events.ts';
+import { askedFor } from '../intent.ts';
 import { notify } from '../notifications.ts';
+import { FACEBOOK } from '../sites.ts';
 import { suggestNext } from '../suggestions.ts';
-import { makePlan, savePlan } from './plan.ts';
+import { tellConversation } from '../telling.ts';
+import { makePlan, savePlan, type Plan } from './plan.ts';
 import { RUN } from './steps.ts';
 import { Interrupted, WAITING, type MissionWithSteps, type StepOutput, type StepResult } from './types.ts';
 import { wakeMission } from './wake.ts';
@@ -112,10 +116,25 @@ async function turn(m: MissionWithSteps, lease: string): Promise<boolean> {
     case 'failed':
       await saveStep({ status: 'failed', error: r.error.slice(0, 600), state: {}, finishedAt: new Date() }); // the text of the page is not kept
       await recordActivity({ userId: m.userId, missionId: m.id, type: 'mission.failed_step', summary: `${step.title}: ${r.error.slice(0, 300)}` });
-      // The rest counted on this step.
-      await prisma.missionStep.updateMany({ where: { missionId: m.id, status: 'created' }, data: { status: 'skipped', error: 'No se hizo porque falló un paso anterior.' } });
+      // The rest counted on this step. Publishing in one place does not depend on having done it in another.
+      await prisma.missionStep.updateMany({ where: { missionId: m.id, status: 'created', ...(step.kind.startsWith('publish_') ? { kind: { notIn: ['publish_page', 'publish_facebook'] } } : {}) }, data: { status: 'skipped', error: 'No se hizo porque falló un paso anterior.' } });
       return true;
   }
+}
+
+const WITHIN: StepKind[] = ['gather', 'check', 'think', 'save', 'compare_groups', 'my_groups', 'browse', 'publish_facebook', 'publish_page'];
+
+/**
+ * With «Facebook automático» on, an order about Facebook starts without asking the person to accept the plan.
+ * Only if they wrote it themselves, everything in it is inside of that permission, and it publishes only if
+ * they said to publish.
+ */
+async function startsAlone(m: Mission, p: Plan): Promise<boolean> {
+  if (!m.words || !(await facebookRule(m.userId))) return false;
+  const within = p.steps.every((s) => WITHIN.includes(s.kind) && (s.kind !== 'browse' || (s.input.site === FACEBOOK && s.level === 'read')));
+  const publishes = p.steps.some((s) => s.kind.startsWith('publish_'));
+  const facebook = publishes || p.steps.some((s) => s.input.site === FACEBOOK);
+  return within && facebook && (!publishes || askedFor(m.words) === 'publish');
 }
 
 async function plan(m: MissionWithSteps, lease: string): Promise<boolean> {
@@ -129,6 +148,12 @@ async function plan(m: MissionWithSteps, lease: string): Promise<boolean> {
       return false;
     }
     await savePlan(m.id, p);
+    if (await startsAlone(m, p)) {
+      await change(m, lease, { status: 'ready', approvedAt: new Date(), waitReason: null, waitDetail: null });
+      await audit({ userId: m.userId, actor: 'agent', action: 'mission.plan_by_permission', result: 'success', details: { missionId: m.id, steps: p.steps.map((s) => s.title) } });
+      await recordActivity({ userId: m.userId, missionId: m.id, type: 'authorization.used', summary: `Empiezo sin preguntarte, con «Facebook automático»: ${p.title}` });
+      return true;
+    }
     await change(m, lease, { status: 'waiting_approval', waitReason: 'plan', waitDetail: 'Mira el plan y dime si empiezo.', nextCheckAt: null });
     await notify({ userId: m.userId, kind: 'approval', title: 'Tengo un plan', body: `${p.title}: ${p.steps.length} pasos. Míralo y dime si empiezo.`, link: `/control/${m.id}`, dedupeKey: `plan:${m.id}:${m.attempts}` });
   } catch (err) {
@@ -175,23 +200,28 @@ async function wait(m: Mission, lease: string, r: Extract<StepResult, { is: 'wai
 async function finish(m: MissionWithSteps, lease: string) {
   await change(m, lease, { status: 'verifying' });
   const ok = m.steps.filter((s) => s.status === 'completed');
-  const failed = m.steps.find((s) => s.status === 'failed');
+  const failed = m.steps.filter((s) => s.status === 'failed');
   const unsure = ok.filter((s) => s.verified === false);
   const outs = ok.map((s) => ({ kind: s.kind, out: s.output as unknown as StepOutput }));
   // What the person wants to read is the last thing written for them, not "I saved it".
-  const main = outs.findLast((o) => o.out.text && ['think', 'save', 'compare_groups', 'browse', 'publish_page'].includes(o.kind)) ?? outs.at(-1);
+  const main = outs.findLast((o) => o.out.text && ['think', 'save', 'compare_groups', 'my_groups', 'browse', 'publish_page', 'publish_facebook'].includes(o.kind)) ?? outs.at(-1);
+  // Several places: how it went in each one, and then what was published.
+  const posts = m.steps.filter((s) => s.kind.startsWith('publish_') && (s.status === 'completed' || s.status === 'failed'));
+  const wrote = posts.length ? outs.findLast((o) => o.kind === 'think')?.out.text : undefined;
+  const result = posts.length ? [posts.flatMap((s) => (s.status === 'completed' ? [(s.output as unknown as StepOutput).text] : [])).join('\n'), wrote && `El texto:\n${wrote}`].filter(Boolean).join('\n\n') : main?.out.text;
   const items = outs.findLast((o) => o.out.items?.length)?.out.items ?? [];
   const next = [...new Set(outs.flatMap((o) => o.out.next ?? []))].slice(0, 3);
   const pending = [
     ...unsure.map((s) => `«${s.title}» está hecho, pero no pude comprobar el resultado.`),
     ...m.steps.filter((s) => s.status === 'skipped' && !s.error).map((s) => `«${s.title}» lo saltaste.`),
   ];
-  const all = !failed && !unsure.length && m.steps.every((s) => s.status === 'completed');
-  await over(m, all ? 'completed' : failed && !ok.length ? 'failed' : 'partially_completed', {
-    result: main?.out.text ?? null,
+  const all = !failed.length && !unsure.length && m.steps.every((s) => s.status === 'completed');
+  const nothing = failed.length > 0 && (!ok.length || (posts.length > 0 && posts.every((s) => s.status === 'failed')));
+  await over(m, all ? 'completed' : nothing ? 'failed' : 'partially_completed', {
+    result: result || null,
     items: items as object[],
     next,
-    error: [failed && `«${failed.title}»: ${failed.error}`, ...pending].filter(Boolean).join('\n') || null,
+    error: [...failed.map((s) => `«${s.title}»: ${s.error}`), ...pending].filter(Boolean).join('\n') || null,
   });
   if (next.length) await suggestNext(m, next);
 }
@@ -204,6 +234,8 @@ async function over(m: Mission, status: 'completed' | 'partially_completed' | 'f
   await publishEvent(m.userId, { type: 'mission', missionId: m.id, status });
   await recordActivity({ userId: m.userId, missionId: m.id, type: 'mission.over', summary: `${ENDS[status]}: ${m.title}` });
   await notify({ userId: m.userId, kind: status === 'failed' ? 'error' : 'info', title: ENDS[status]!, body: `${m.title}\n${String((status === 'completed' ? data.result : data.error) ?? '').slice(0, 800)}`, link: `/control/${m.id}`, important: true, dedupeKey: `over:${m.id}:${m.attempts}:${Date.now()}` });
+  const icon = { completed: '✅', partially_completed: '⚠️', failed: '❌' }[status];
+  await tellConversation(m.userId, m.conversationId, [`${icon} ${ENDS[status]}: ${m.title}`, data.result, data.error].filter(Boolean).join('\n\n').slice(0, 6000));
 }
 
 export async function pause(m: Pick<Mission, 'id' | 'userId'>, reason: 'user' | 'stopped', detail: string) {

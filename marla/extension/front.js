@@ -46,7 +46,7 @@ export async function diagnose() {
       return { code: 'restricted', site, words: err.message };
     }
     if (place.code !== 'ok') return { code: place.code, site, words: place.reason };
-    return { code: 'ok', site, place, words: place.type ? `Facebook: ${placeName(place)}. Puedo leer lo que ves y publicar aquí con tu visto bueno.` : 'Facebook. Para publicar, elige el sitio en la publicación: yo abro la página.' };
+    return { code: 'ok', site, place, words: place.type ? `Facebook: ${placeName(place)}. Puedo leer lo que ves y publicar aquí.` : 'Facebook. Para publicar, elige el sitio en la publicación: yo abro la página.' };
   }
   const no = handsOff(site);
   if (no) return { code: 'ok', site, words: `${site}: ${no}` };

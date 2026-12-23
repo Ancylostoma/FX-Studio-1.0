@@ -10,6 +10,7 @@ import type { Activity, Approval, BrowserDevice, ControlOverview, Mission, Sugge
 import { ApprovalCard } from '../components/approval.tsx';
 import { ConnectBrowser } from '../components/browser.tsx';
 import { ActivityItem, When } from '../components/common.tsx';
+import { FacebookAutoCard } from '../components/facebookAuto.tsx';
 import { isOver, MissionCard, useControl } from '../components/mission.tsx';
 import { Badge, Button, Card, EmptyState, ErrorState, Field, PageHeader, Spinner } from '../components/ui.tsx';
 
@@ -84,6 +85,7 @@ function Overview() {
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-4">
+          <FacebookAutoCard />
           <Ideas ideas={d.suggestions} muted={d.mutedSuggestions} />
           <Browsers devices={d.devices} />
           <Sites d={d} />
@@ -247,7 +249,7 @@ function Sites({ d }: { d: ControlOverview }) {
     <Card title={t('ctl.sites')}>
       <p className="mb-3 text-xs text-slate-500">{t('ctl.sitesHint')}</p>
       <ul className="mb-3 flex flex-col gap-2">
-        {d.sites.map((s) => (
+        {d.sites.filter((s) => s.site !== 'facebook.com').map((s) => (
           <li key={s.id} className="flex items-start gap-2 text-sm">
             <Globe className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden />
             <div className="min-w-0 flex-1">

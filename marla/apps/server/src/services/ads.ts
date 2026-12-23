@@ -152,7 +152,8 @@ export function notGiven(generated: string, given: string): string[] {
   return [...new Set([...unknownNumbers(generated, given), ...claims])];
 }
 
-function unknownNumbers(generated: string, given: string): string[] {
+/** Numbers (prices, phones, dates) that were not in what was given. */
+export function unknownNumbers(generated: string, given: string): string[] {
   const known = new Set(joined(given).flatMap((n) => [digits(n.raw), ...n.parts]));
   const odd = joined(generated).filter((n) => digits(n.raw).length > 1 && !known.has(digits(n.raw)) && !n.parts.every((p) => p.length === 1 || known.has(p)));
   return [...new Set(odd.map((n) => n.raw))];

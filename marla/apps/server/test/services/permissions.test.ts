@@ -95,8 +95,8 @@ describe('approval given in advance, with limits', () => {
 describe('sites', () => {
   it('names each site and knows where not to work alone', () => {
     expect(['https://www.Tienda.com/x?y', 'https://m.tienda.com', 'http://tienda.com', 'https://1.2.3.4', 'https://a:b@tienda.com', 'chrome://settings', 'file:///etc', 'x'].map(siteOf)).toEqual(['tienda.com', 'm.tienda.com', null, null, null, null, null, null]);
-    expect(['facebook.com', 'm.facebook.com', 'l.instagram.com', 'revolico.com', 'paypal.com'].every(noAutomation)).toBe(true);
-    expect(['mifacebook.com', 'facebook.com.tienda.com', 'tienda.com'].some(noAutomation)).toBe(false);
+    expect(['facebook.com', 'm.facebook.com', 'l.instagram.com', 'revolico.com', 'paypal.com'].every((s) => noAutomation(s))).toBe(true);
+    expect(['mifacebook.com', 'facebook.com.tienda.com', 'tienda.com'].some((s) => noAutomation(s))).toBe(false);
   });
 });
 

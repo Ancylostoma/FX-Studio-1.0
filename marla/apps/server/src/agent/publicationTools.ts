@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CONTENT_CATEGORIES, DESTINATION_TYPES, MAX_PHOTOS } from '@marla/shared';
 import { prisma } from '../db.ts';
 import { errorMessage } from '../lib/errors.ts';
+import { facebookRule } from '../services/authorizations.ts';
 import { groupUrl } from '../services/communities.ts';
 import { checkDestination, listDestinations } from '../services/destinations.ts';
 import { atMost } from '../services/intent.ts';
@@ -27,7 +28,7 @@ async function findPlace(userId: string, d: { type: Place['type']; name?: string
   if (found.length === 1) return { place: found[0]! };
   const kind = d.type === 'facebook_page' ? 'Páginas' : 'grupos';
   if (found.length > 1) return { place: null, doubt: `Hay varias opciones: ${found.map((f) => f.name).join(', ')}. Que la persona elija en la tarjeta o te diga cuál.` };
-  return { place: null, doubt: `${name ? `No encuentro «${d.name}» entre sus ${kind}` : `No tiene ${kind} en Juanita`}${known.length ? ` (${known.map((k) => k.name).slice(0, 10).join(', ')})` : ''}. ${errors[0] ?? (d.type === 'facebook_page' ? 'Se conectan en Aplicaciones conectadas.' : 'Pídele el enlace del grupo.')}` };
+  return { place: null, doubt: `${name ? `No encuentro «${d.name}» entre sus ${kind}` : `No tiene ${kind} en Juanita`}${known.length ? ` (${known.map((k) => k.name).slice(0, 10).join(', ')})` : ''}. ${errors[0] ?? (d.type === 'facebook_page' ? 'Se conectan en Aplicaciones conectadas.' : 'Si es un grupo suyo, usa start_mission: mira sus grupos y publica. O pídele el enlace.')}` };
 }
 
 export const listPhotos: AgentTool = {
@@ -53,7 +54,7 @@ export const preparePublication: AgentTool = {
   def: {
     name: 'prepare_publication',
     description:
-      'Prepara una publicación de Facebook (Página, grupo o perfil) con su texto y sus fotos, y la enseña a la persona en la conversación. Con intent "draft" se queda en borrador; "prepare" la deja escrita en Facebook si se hace por el navegador; "publish" pide el visto bueno para publicarla. Para cambiar una que ya existe, pasa su publicationId.',
+      'Prepara una publicación de Facebook (Página, grupo o perfil) con su texto y sus fotos, y la enseña a la persona en la conversación. Con intent "draft" se queda en borrador; "prepare" la deja escrita en Facebook si se hace por el navegador; "publish" la publica: sale sola si la persona activó «Facebook automático», y si no, espera su visto bueno. Para cambiar una que ya existe, pasa su publicationId.',
     inputSchema: obj(
       {
         text: { type: 'string', description: 'Texto completo y final, con sus párrafos y emojis' },
@@ -87,6 +88,7 @@ export const preparePublication: AgentTool = {
       pub = same ? await getPublication(userId, same.id) : await createPublication(userId, wanted, 'agent');
     }
 
+    const order = Boolean(await facebookRule(userId));
     const photos = pub.media.length ? ` con ${pub.media.length} foto(s)` : ' sin fotos';
     const saved = `Preparada${photos} (publicationId ${pub.id}). La persona la ve en la conversación y puede cambiarla.`;
     const d = destinationOf(pub);
@@ -100,10 +102,11 @@ export const preparePublication: AgentTool = {
         await prepareInBrowser(userId, pub.id);
         return `${saved} Ahora mismo se está escribiendo en Facebook, en su navegador${photos}. NO se publica: el último botón lo pulsa la persona allí, o «Publicar ahora» aquí. ${how}`;
       }
-      const r = await proposePublication(userId, pub.id, { runId: ctx.runId });
+      const r = await proposePublication(userId, pub.id, { runId: ctx.runId, words: ctx.order });
       if (!r.approval) return `${saved} NO se ha publicado. ${how}`;
       if (r.publication.status === 'published') return `Publicada en ${d.name}, con una autorización que la persona dio de antemano. ${r.publication.postUrl ?? ''}`;
-      if (r.publication.status === 'waiting_approval') return `${saved} Espera su visto bueno: dile que la revise y pulse «Publicar ahora» en la tarjeta. NO está publicada todavía. ${how}`;
+      if (['ready_to_publish', 'publishing'].includes(r.publication.status)) return `${saved} La persona ya dio permiso con «Facebook automático»: sale sola en ${d.name ?? 'Facebook'}, desde su navegador, y no tiene que pulsar nada. Todavía NO está publicada; el resultado llegará a esta conversación. ${check.ready ? '' : check.reason}`;
+      if (r.publication.status === 'waiting_approval') return `${saved} ${order && r.approval.why ? `No sale sola: ${r.approval.why} ` : ''}Espera su visto bueno: dile que la revise y pulse «Publicar ahora» en la tarjeta. NO está publicada todavía. ${how}`;
       return `${saved} No se ha publicado: ${r.publication.error ?? r.publication.status}`;
     } catch (err) {
       return `${saved} NO se ha publicado. ${errorMessage(err)}`;

@@ -47,6 +47,8 @@ const schema = z.object({
   CLAMAV_PORT: z.coerce.number().int().default(3310),
   /** Posts a day that Juanita will press "Publish" for in the person's browser. Facebook limits accounts that post a lot. */
   BROWSER_POSTS_PER_DAY: z.coerce.number().int().min(0).default(20),
+  /** Pages of Facebook that missions may open to read, for each person and day. */
+  FACEBOOK_PAGES_PER_DAY: z.coerce.number().int().min(0).default(60),
   LOG_LEVEL: z.string().default('info'),
 
   // Email notifications (optional)

@@ -32,6 +32,8 @@ export function scopeOf(a: Pick<Approval, 'action' | 'payload' | 'destination'>)
       return { service: 'custom_rest', action: `${a.action}:${s('method').toUpperCase()}`, target: s('path') };
     case 'mcp.call':
       return { service: 'mcp', action: `${a.action}:${s('tool')}`, target: a.destination };
+    case 'facebook_browser.publish':
+      return { service: 'facebook_browser', action: a.action, target: a.destination };
     case 'browser.press':
       return { service: s('site'), action: `${a.action}:${plain(s('button'))}`, target: pathOf(s('page')) };
     default:
@@ -51,11 +53,9 @@ export function riskOf(action: string, payload: Record<string, unknown>): Risk {
   switch (action) {
     case 'facebook_page.publish':
     case 'facebook_page.reply':
+    case 'facebook_browser.publish':
     case 'github.comment':
       return 'execute';
-    // There is no official way behind it: the person sees and approves each one.
-    case 'facebook_browser.publish':
-      return 'sensitive';
     case 'custom_rest.request':
       return String(payload.method).toUpperCase() === 'DELETE' || isSensitiveLabel(String(payload.path).replace(/\W+/g, ' ')) ? 'sensitive' : 'execute';
     case 'mcp.call':

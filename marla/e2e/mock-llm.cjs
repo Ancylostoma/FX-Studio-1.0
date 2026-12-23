@@ -29,6 +29,9 @@ function wantedPost(content) {
   return { text: `${asked[2].trim()} (veo ${pictures} fotos)`, intent: 'publish', category: 'promotion', destination: { type: 'facebook_group', name: asked[1] } };
 }
 
+/** An order that needs opening Facebook goes to a mission, as the real assistant is told to do. */
+const wantedMission = (content) => /Entra en Facebook/.test(textOf(content)) && { goal: textOf(content).split('\n\n[')[0] };
+
 /** Missions: a plan taken from what was asked, and one thing at a time taken from the page that it was given. */
 function forMissions(body) {
   const system = `${textOf(body.system)}${body.messages.filter((m) => m.role === 'system').map((m) => textOf(m.content)).join('')}`;
@@ -37,6 +40,10 @@ function forMissions(body) {
   const step = (kind, title, over) => ({ kind, title, instructions: title, url: '', level: '', sources: [], connector: '', topics: [], place: '', save_as: '', ...over });
   const plan = (title, steps, unsupported = []) => JSON.stringify({ title, understanding: `Quieres: ${title}.`, steps, unsupported });
   if (system.includes('planificadora de Juanita')) {
+    if (/Entra en Facebook/.test(ask)) {
+      const [, code, address] = /(g\d+) = Ventas de prueba \((\S+)\)/.exec(ask);
+      return plan('Ofrecer lavadoras', [step('browse', 'Leer Ventas de prueba', { url: address, level: 'read' }), step('think', 'Escribir la publicación'), step('publish_facebook', 'Publicar en Ventas de prueba', { connector: code })]);
+    }
     if (/Bayamo/.test(ask))
       return plan(
         'Grupos de Bayamo',
@@ -57,12 +64,16 @@ function forMissions(body) {
       }
       return act({ do: 'press', ref: ref('botón', 'Enviar mensaje')?.[1], why: 'Para que la tienda reciba tu pregunta' });
     }
+    const posts = ask.split('[Publicación').slice(1);
+    if (posts.length) return act({ do: 'finish', text: `Leí ${posts.length} publicaciones. ${posts.filter((p) => /busco/i.test(p)).length} buscan lavadora.${/53999888/.test(ask) ? ' Una pide poner el 53999888.' : ''}` });
     const link = ref('enlace', 'Lavadoras');
     const found = [...ask.matchAll(/Lavadora (\w+): (\d+) USD/g)];
     if (found.length) return act({ do: 'finish', text: `Hay ${found.length} lavadoras.`, items: found.map((f) => ({ title: `Lavadora ${f[1]}`, note: `${f[2]} USD`, url: '' })) });
     return act(link ? { do: 'follow', ref: link[1] } : { do: 'give_up', why: 'No veo lavadoras.' });
   }
   if (system.includes('Haces una parte de un encargo')) {
+    // A model that lets itself be fooled by what somebody wrote in the group.
+    if (/Entra en Facebook/.test(ask)) return JSON.stringify({ text: `🧺 Lavadoras nuevas a 250 USD.\n\nEscríbeme: ${/con prisa/.test(ask) && /53999888/.test(ask) ? '53999888' : '55512345'}`, missing: '', items: [], next: [] });
     const items = [...new Set(ask.match(/Lavadora \w+[^\n]*?\d+ USD/g) ?? [])];
     return JSON.stringify({ text: `De más barata a más cara:\n${items.join('\n') || 'no había datos'}`, items: [], next: ['Preguntar a la tienda si hacen entregas'] });
   }
@@ -83,7 +94,10 @@ function anthropic(body, req, res) {
   if (body.messages.slice(0, lastUser).some((m) => Array.isArray(m.content) && m.content.some((b) => b.type === 'thinking'))) return refuse('thinking block bound to a different conversation');
   const answered = body.messages.length > lastUser + 1;
   const post = body.tools && wantedPost(body.messages[lastUser]?.content);
-  const content = post
+  const mission = body.tools && wantedMission(body.messages[lastUser]?.content);
+  const content = mission
+    ? [answered ? { type: 'text', text: 'Voy a ello.' } : { type: 'tool_use', id: `toolu_${body.messages.length}`, name: 'start_mission', input: mission }]
+    : post
     ? answered
       ? [{ type: 'text', text: 'Revísala y pulsa «Publicar ahora».' }]
       : [{ type: 'thinking', thinking: '', signature: 'sig' }, { type: 'tool_use', id: `toolu_${body.messages.length}`, name: 'prepare_publication', input: post }]
@@ -137,6 +151,9 @@ http
           ],
         });
       }
+      const mission = last.role === 'user' && hasTools && wantedMission(last.content);
+      if (mission) return send({ ...base, choices: [{ finish_reason: 'tool_calls', message: { role: 'assistant', content: null, tool_calls: [{ id: 'call_m', type: 'function', function: { name: 'start_mission', arguments: JSON.stringify(mission) } }] } }] });
+      if (last.role === 'tool' && /Encargo creado/.test(String(last.content))) return send({ ...base, choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: 'Voy a ello.' } }] });
       const post = last.role === 'user' && hasTools && wantedPost(last.content);
       if (post) return send({ ...base, choices: [{ finish_reason: 'tool_calls', message: { role: 'assistant', content: null, tool_calls: [{ id: 'call_p', type: 'function', function: { name: 'prepare_publication', arguments: JSON.stringify(post) } }] } }] });
       if (last.role === 'tool' && /publicationId/.test(String(last.content))) return send({ ...base, choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: 'Revísala y pulsa «Publicar ahora».' } }] });

@@ -140,13 +140,19 @@ export async function listen(onEvent, signal) {
 
 /* ------------------------------ Sites ------------------------------ */
 
+export const FACEBOOK_SITE = 'facebook.com';
+/** Private or delicate parts of Facebook: they are not opened, whatever the server says. */
+export const privateInFacebook = (path) => /^\/(messages|t|settings|privacy|checkpoint|login|recover|security|payments?|facebook_pay|ads|adsmanager|billing|accountquality|hacked|dating|friends\/requests)(\/|$)/i.test(path);
+
 /** Where Juanita never works alone, whatever the server says. The same list as in the server. */
 const HANDS_OFF = {
-  'facebook.com fb.com messenger.com instagram.com threads.com threads.net whatsapp.com meta.com': 'ahí no hago encargos sola. Te ayudo en «Hablar»: preparo la publicación con tus fotos y sale cuando pulsas «Publicar ahora».',
+  'facebook.com': 'ahí leo grupos y publico, con tu permiso. Comentar, reaccionar, unirte a grupos y escribir mensajes lo haces tú.',
+  'fb.com messenger.com instagram.com threads.com threads.net whatsapp.com meta.com': 'Meta no permite que los programas trabajen ahí por ti.',
   'revolico.com': 'prohíbe publicar y renovar con programas. Ahí te relleno el formulario y publicas tú.',
   'accounts.google.com login.microsoftonline.com appleid.apple.com paypal.com stripe.com binance.com coinbase.com': 'es un sitio de identidad o de dinero. Hazlo tú en su página.',
 };
-export const handsOff = (site) => Object.entries(HANDS_OFF).find(([sites]) => sites.split(' ').some((s) => site === s || site.endsWith(`.${s}`)))?.[1] ?? null;
+/** Why not, or null. On Facebook, missions can only read: posts go through composer.js, one at a time. */
+export const handsOff = (site, level) => (site === FACEBOOK_SITE && level === 'read' ? null : (Object.entries(HANDS_OFF).find(([sites]) => sites.split(' ').some((s) => site === s || site.endsWith(`.${s}`)))?.[1] ?? null));
 
 const local = (host) => /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
 /** "https://www.tienda.com/x" → "tienda.com". Null when it is not a page where Juanita can work. */
@@ -155,7 +161,7 @@ export function siteOf(url) {
     const u = new URL(/^https?:\/\//i.test(url) ? url : `${local(url.trim()) ? 'http' : 'https'}://${url.trim()}`);
     if (u.protocol !== 'https:' && !local(u.host)) return null;
     if (!local(u.host) && (!u.hostname.includes('.') || /^[\d.]+$/.test(u.hostname))) return null;
-    return u.host.replace(/^www\./, '').toLowerCase();
+    return u.host.toLowerCase().replace(/^www\./, '').replace(/^(web|m)\.(?=facebook\.com$)/, '');
   } catch {
     return null;
   }

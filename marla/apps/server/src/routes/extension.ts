@@ -75,7 +75,7 @@ export async function extensionRoutes(app: FastifyInstance) {
     const publication = idle || !b.publishes ? null : await claimForBrowser(device, b.lastPublication);
     const job = idle || publication ? null : b.wait ? await waitForJob(device, b.wait, () => gone) : await claimJob(device);
     const [busy, asks, open] = await Promise.all([
-      prisma.missionStep.count({ where: { kind: 'browse', status: 'running', mission: { userId, status: { notIn: ['paused', ...MISSION_OVER] } } } }),
+      prisma.missionStep.count({ where: { kind: { in: ['browse', 'my_groups', 'publish_facebook'] }, status: 'running', mission: { userId, status: { notIn: ['paused', ...MISSION_OVER] } } } }),
       attention(userId),
       prisma.mission.findMany({ where: { userId, status: { notIn: [...MISSION_OVER] } }, select: { id: true } }),
     ]);

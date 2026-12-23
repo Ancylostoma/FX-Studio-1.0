@@ -5,7 +5,8 @@ import { prisma } from '../../db.ts';
 import { askJson } from '../../ai/complete.ts';
 import { permissionsOf } from '../../connectors/base.ts';
 import { list, shape, str } from '../ads.ts';
-import { levelAllows, noAutomation, siteOf } from '../sites.ts';
+import { groupUrl } from '../communities.ts';
+import { FACEBOOK, levelAllows, noAutomation, privateInFacebook, siteOf } from '../sites.ts';
 
 /* Turns what the person asked for into a list of steps taken from a closed catalogue.
  * The model proposes; the rules below decide what is possible, how far each step goes and what is not. */
@@ -13,6 +14,9 @@ import { levelAllows, noAutomation, siteOf } from '../sites.ts';
 export const GATHER_SOURCES = ['tasks', 'groups', 'group_posts', 'ads', 'documents', 'connectors', 'approvals', 'notifications', 'schedules', 'missions'] as const;
 export type GatherSource = (typeof GATHER_SOURCES)[number];
 export const SAVE_AS = ['draft', 'tasks', 'groups'] as const;
+
+/** Where Facebook lists the groups that a person is in. */
+export const MY_GROUPS_URL = 'https://www.facebook.com/groups/joins/';
 
 export interface StepInput {
   instructions?: string;
@@ -25,6 +29,8 @@ export interface StepInput {
   saveAs?: (typeof SAVE_AS)[number];
   /** By hand: whether what the person sees there is needed for the next steps. */
   capture?: boolean;
+  /** Where to publish. With only a name, the group is looked for among the person's when the time comes. */
+  to?: { type: 'facebook_group' | 'facebook_profile'; id?: string; name?: string; url?: string };
 }
 export interface PlannedStep {
   kind: StepKind;
@@ -90,11 +96,15 @@ Tipos de paso, y no hay otros:
 - compare_groups: comparar grupos de Facebook encontrados en pasos anteriores con los que la persona ya tiene. topics: temas. place: lugar.
 - think: analizar, comparar, clasificar, resumir o redactar con los datos de los pasos anteriores. instructions: qué escribir.
 - save: guardar el resultado del paso anterior en Juanita. save_as: draft (borrador), tasks (tareas) o groups (lista de grupos para unirse).
-- publish_page: publicar en una Página de Facebook conectada el texto del paso anterior. connector: su código. Siempre pide aprobación.
+- my_groups: abrir en Facebook la lista de grupos de la persona y apuntarlos. Solo hace falta si nombra un grupo suyo que no está en la lista de abajo.
+- publish_page: publicar en una Página de Facebook conectada el texto del último think. connector: su código (c1…).
+- publish_facebook: publicar en un grupo donde la persona ya está, o en su perfil, el texto del último think con las fotos que adjuntó. connector: el código del grupo (g1, g2…) o "perfil". Si el grupo no tiene código, place: su nombre, o url: su enlace. Un paso por cada sitio.
 
 Reglas:
-- Facebook, Instagram, WhatsApp y Revolico: nunca browse. Usa by_hand y pide lo que la persona vea allí.
-- En los grupos de Facebook, leer, comentar y unirse lo hace la persona. Publicar en un grupo o en el perfil no es un paso de un encargo: ponlo en unsupported y en instead di que se hace en «Publicaciones», con sus fotos y su visto bueno. Las Páginas son otra cosa.
+- Facebook se lee con browse y level read: un grupo (su dirección), su inicio (https://www.facebook.com/) o la búsqueda de grupos (https://www.facebook.com/search/groups/?q=…). Nunca prepare ni execute.
+- Unirse a grupos, comentar, reaccionar y escribir mensajes en Facebook lo hace la persona: by_hand.
+- publish_facebook y publish_page: solo si el encargo pide publicar. Justo antes va un think que escribe SOLO el texto final de la publicación. Si pide leer antes en qué está la gente, el browse va primero.
+- Instagram, WhatsApp y Revolico: nunca browse. Usa by_hand y pide lo que la persona vea allí.
 - No inventes direcciones: usa solo webs que la persona nombre, sitios autorizados o servicios muy conocidos.
 - Si falta algo o no se puede hacer, dilo en unsupported con el motivo y qué se puede hacer en su lugar.
 - Antes de think o save tiene que haber un paso que traiga datos, salvo que el encargo ya los traiga.
@@ -105,7 +115,7 @@ ${JSON.stringify({
   title: 'Grupos de compraventa en Holguín',
   understanding: 'Quieres encontrar grupos de compraventa de Holguín en los que todavía no estás y tener una lista ordenada para unirte.',
   steps: [
-    step({ kind: 'by_hand', title: 'Buscar los grupos en Facebook', url: 'https://www.facebook.com/search/groups/?q=compraventa%20Holgu%C3%ADn', instructions: 'Abre la búsqueda. Cuando veas los grupos, pulsa «Leer lo que veo» en el panel de Juanita.' }),
+    step({ kind: 'browse', title: 'Buscar los grupos en Facebook', url: 'https://www.facebook.com/search/groups/?q=compraventa%20Holgu%C3%ADn', level: 'read', instructions: 'Apunta los grupos que salen, con su nombre, su enlace y cuánta gente tienen.' }),
     step({ kind: 'compare_groups', title: 'Comparar con los grupos que ya tienes', topics: ['compraventa', 'ventas', 'anuncios'], place: 'Holguín' }),
     step({ kind: 'save', title: 'Guardar la lista para unirte', save_as: 'groups' }),
   ],
@@ -121,6 +131,18 @@ ${JSON.stringify({
     step({ kind: 'think', title: 'Resumir y comparar', instructions: 'Resume las lavadoras encontradas, de la más barata a la más cara, con su precio y enlace.' }),
   ],
   unsupported: [],
+})}
+
+Ejemplo 3. Encargo: «Entra en mi grupo Ventas Holguín, mira qué busca la gente y publica mi oferta de lavadoras a 250 USD, teléfono 5550000». Grupos donde ya está: g1 = Ventas Holguín (https://www.facebook.com/groups/ventasholguin).
+${JSON.stringify({
+  title: 'Ofrecer lavadoras en Ventas Holguín',
+  understanding: 'Quieres que mire qué busca la gente en Ventas Holguín y que publique allí tu oferta de lavadoras a 250 USD.',
+  steps: [
+    step({ kind: 'browse', title: 'Leer qué busca la gente', url: 'https://www.facebook.com/groups/ventasholguin', level: 'read', instructions: 'Lee las últimas publicaciones. Apunta qué piden sobre lavadoras y electrodomésticos.' }),
+    step({ kind: 'think', title: 'Escribir la publicación', instructions: 'Escribe SOLO el texto final de la oferta de lavadoras a 250 USD, teléfono 5550000, pensando en lo que la gente pide.' }),
+    step({ kind: 'publish_facebook', title: 'Publicar en Ventas Holguín', connector: 'g1' }),
+  ],
+  unsupported: [],
 })}`;
 
 /** What Juanita has at hand, so that the plan only counts on things that exist. */
@@ -128,33 +150,52 @@ async function surroundings(userId: string) {
   const [connectors, sites, groups, devices] = await Promise.all([
     prisma.connectorAccount.findMany({ where: { userId, status: { in: ['connected', 'demo', 'error'] } }, orderBy: { createdAt: 'asc' } }),
     prisma.sitePermission.findMany({ where: { userId } }),
-    prisma.facebookGroup.groupBy({ by: ['membership'], where: { userId }, _count: true }),
+    prisma.facebookGroup.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } }),
     prisma.browserDevice.count({ where: { userId, revokedAt: null } }),
   ]);
   const usable = connectors.filter((c) => permissionsOf(c).read && permissionsOf(c).ai);
+  const mine = groups.filter((g) => g.membership === 'member').slice(0, 60);
   return {
     usable,
+    mine,
     text: [
       `Servicios conectados: ${usable.map((c, i) => `c${i + 1} = ${c.label} (${c.type}${permissionsOf(c).action ? ', admite acciones' : ''})`).join('; ') || 'ninguno'}`,
       `Webs autorizadas para browse: ${sites.map((s) => `${s.site} (${s.level})`).join(', ') || 'ninguna todavía; se puede pedir permiso para una'}`,
-      `Grupos de Facebook guardados: ${groups.map((g) => `${g._count} ${g.membership === 'member' ? 'donde ya está' : 'por unirse'}`).join(', ') || 'ninguno'}`,
+      `Grupos de Facebook donde ya está: ${mine.map((g, i) => `g${i + 1} = ${g.name} (${g.url})`).join('; ') || 'ninguno apuntado todavía'}`,
+      `Grupos por unirse: ${groups.filter((g) => g.membership !== 'member').length}`,
       `Navegador con la extensión: ${devices ? 'sí' : 'no conectado todavía'}`,
       `Fecha: ${new Date().toISOString().slice(0, 10)}`,
     ].join('\n'),
   };
 }
 
-export async function makePlan(m: Pick<Mission, 'id' | 'userId' | 'goal'>): Promise<Plan> {
-  const { usable, text } = await surroundings(m.userId);
-  const raw = await askJson(m.userId, answer, ANSWER, SYSTEM, `${text}\n\nEncargo:\n${m.goal}`, 'plan de un encargo', m.id);
-  return settlePlan(raw, usable.map((c) => ({ id: c.id, type: c.type, label: c.label, action: permissionsOf(c).action })));
+/** What was asked for. If the assistant worded it, also what the person said, with all its data. */
+export const orderOf = (m: Pick<Mission, 'goal' | 'words'>) => (m.words && m.words.trim() !== m.goal.trim() ? `${m.goal}\nCon las palabras de la persona: «${m.words}»` : m.goal);
+
+export async function makePlan(m: Pick<Mission, 'id' | 'userId' | 'goal' | 'words' | 'photos'>): Promise<Plan> {
+  const { usable, mine, text } = await surroundings(m.userId);
+  const photos = m.photos.length ? `\nFotos adjuntas para publicar: ${m.photos.length}` : '';
+  const raw = await askJson(m.userId, answer, ANSWER, SYSTEM, `${text}${photos}\n\nEncargo:\n${orderOf(m)}`, 'plan de un encargo', m.id);
+  return settlePlan(raw, usable.map((c) => ({ id: c.id, type: c.type, label: c.label, action: permissionsOf(c).action })), mine);
 }
 
 type Raw = z.infer<typeof answer>;
 type Usable = { id: string; type: string; label: string; action: boolean };
+type Group = { id: string; name: string; url: string };
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+/** The place that a step names, by its code, its link or its name. */
+function destination(s: Raw['steps'][number], groups: Group[]): NonNullable<StepInput['to']> | null {
+  if (/perfil|profile/i.test(s.connector) || /^(mi )?perfil$/i.test(s.place)) return { type: 'facebook_profile', name: 'Mi perfil' };
+  const url = groupUrl(s.url);
+  const g = groups[Number(/^g(\d+)$/.exec(s.connector)?.[1]) - 1] ?? groups.find((x) => (url && groupUrl(x.url) === url) || (s.place && plain(x.name) === plain(s.place)));
+  if (g) return { type: 'facebook_group', id: g.id, name: g.name, url: groupUrl(g.url) ?? g.url };
+  if (url) return { type: 'facebook_group', url, ...(s.place ? { name: s.place.slice(0, 150) } : {}) };
+  return s.place ? { type: 'facebook_group', name: s.place.slice(0, 150) } : null;
+}
 
 /** Keeps what can be done, turns into manual what a site does not allow, and says what is left out. */
-export function settlePlan(raw: Raw, connectors: Usable[]): Plan {
+export function settlePlan(raw: Raw, connectors: Usable[], groups: Group[] = []): Plan {
   const steps: PlannedStep[] = [];
   const unsupported: Unsupported[] = raw.unsupported.slice(0, 6).map((u) => ({ what: u.what.slice(0, 200), why: u.why.slice(0, 400), instead: u.instead.slice(0, 400) }));
   const leaveOut = (what: string, why: string, instead: string) => {
@@ -185,12 +226,23 @@ export function settlePlan(raw: Raw, connectors: Usable[]): Plan {
       case 'browse': {
         const url = /^https?:\/\//i.test(s.url) ? s.url : `https://${s.url}`;
         const site = siteOf(url);
-        const no = site && noAutomation(site);
+        const level = levelAllows(s.level, 'read') ? (s.level as SiteLevel) : 'read';
+        const no = site && noAutomation(site, level);
         if (!site) leaveOut(title, 'No tengo la dirección de la web.', 'Repite el encargo con la dirección, por ejemplo tienda.com.');
         else if (no) {
           leaveOut(`Trabajar sola en ${site}`, no.reason, no.byHand);
           add('by_hand', 'manual', { url, site, instructions: instructions || title, capture: true });
-        } else add('browse', levelAllows(s.level, 'read') ? (s.level as SiteLevel) : 'read', { url, site, instructions: instructions || title });
+        } else if (site === FACEBOOK && privateInFacebook(url)) leaveOut(title, 'Tus mensajes, ajustes y pagos de Facebook no los abro.', 'Míralo tú allí.');
+        else add('browse', level, { url, site, instructions: instructions || title });
+        break;
+      }
+      case 'my_groups':
+        if (!steps.some((x) => x.kind === 'my_groups')) add('my_groups', 'read', { url: MY_GROUPS_URL, site: FACEBOOK });
+        break;
+      case 'publish_facebook': {
+        const to = destination(s, groups);
+        if (!to) leaveOut(title, 'No sé en qué sitio de Facebook publicarlo.', 'Dime el nombre del grupo, pega su enlace o di que es en tu perfil.');
+        else if (!steps.some((x) => x.kind === 'publish_facebook' && JSON.stringify(x.input.to) === JSON.stringify(to))) add('publish_facebook', 'execute', { to });
         break;
       }
       case 'by_hand': {
@@ -208,6 +260,14 @@ export function settlePlan(raw: Raw, connectors: Usable[]): Plan {
         if ((SAVE_AS as readonly string[]).includes(s.save_as)) add('save', 'prepare', { saveAs: s.save_as as StepInput['saveAs'] });
         break;
     }
+  }
+  // A post needs somebody to write it, and a group known only by its name has to be looked for first.
+  const publishes = steps.findIndex((x) => x.kind.startsWith('publish_'));
+  if (publishes >= 0 && !steps.slice(0, publishes).some((x) => x.kind === 'think')) {
+    steps.splice(publishes, 0, { kind: 'think', title: 'Escribir la publicación', level: 'read', input: { instructions: 'Escribe SOLO el texto final de la publicación que pide el encargo. Si la persona ya dio el texto, cópialo tal cual.' } });
+  }
+  if (steps.some((x) => x.input.to && x.input.to.type === 'facebook_group' && !x.input.to.url) && !steps.some((x) => x.kind === 'my_groups')) {
+    steps.unshift({ kind: 'my_groups', title: 'Buscar ese grupo entre los tuyos', level: 'read', input: { url: MY_GROUPS_URL, site: FACEBOOK } });
   }
   // Something done by hand at the very end brings nothing for later: the person only says that it is done.
   const last = steps.at(-1);

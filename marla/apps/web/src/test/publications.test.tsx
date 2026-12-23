@@ -257,13 +257,15 @@ describe('the chat', () => {
     await waitFor(() => expect(calls.find((x) => x.url.endsWith('/authorize'))?.body).toEqual({ version: 3, maxCount: 5, perDay: 2, days: 7, conditions: { maxPhotos: 2, category: 'promotion' } }));
   });
 
-  it('in a group, approving in advance is not offered', async () => {
+  it('in a group, points to the one permission instead of the limits for one place', async () => {
     const waiting = post({ status: 'waiting_approval', approvalId: 'a1', destination: group });
-    chat({ publications: [waiting], approvals: [approval({ risk: 'sensitive' })] }, { '/api/publications/x1': waiting, 'POST /api/publications/x1/check': { ...waiting, check: byBrowser } });
+    chat({ publications: [waiting], approvals: [approval({ why: 'Lleva «53999888» y eso no me lo diste tú.' })] }, { '/api/publications/x1': waiting, 'POST /api/publications/x1/check': { ...waiting, check: byBrowser } });
     open();
     const c = within(await card());
     await c.findByText('Se publica en tu navegador.');
     expect(c.queryByText('Aprobar y no volver a preguntar, con límites')).toBeNull();
+    expect(c.getByText(/53999888/)).toBeInTheDocument();
+    expect(c.getByRole('link', { name: /Facebook automático/ })).toHaveAttribute('href', '/publications');
     expect(c.getByRole('button', { name: 'No publicarla' })).toBeInTheDocument();
   });
 });

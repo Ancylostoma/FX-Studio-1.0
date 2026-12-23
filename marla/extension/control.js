@@ -1,5 +1,5 @@
 /** Missions, ideas and permissions in the panel. Juanita's server keeps it all: here it is only shown and answered. */
-import { call, get, handsOff, listen, originsOf, read, siteOf, write } from './api.js';
+import { address, call, chromeAllows, FACEBOOK_SITE, get, handsOff, listen, originsOf, read, siteOf, write } from './api.js';
 import { readForStep } from './front.js';
 import { publicationCard, publicationChanged } from './posts.js';
 import { $, button, cards, el, field, link, money, p, row, when } from './ui.js';
@@ -27,13 +27,15 @@ const post = async (path, body = {}) => {
 
 /** Chrome's permission, which only a click can ask for, and then Juanita's. */
 async function allow(site, level, account) {
-  const no = handsOff(site);
+  const no = handsOff(site, level);
   if (no) throw new Error(no);
-  if (!(await chrome.permissions.request({ origins: originsOf(site) }))) throw new Error('Chrome no me ha dado el permiso. Vuelve a pulsar y elige «Permitir».');
+  // Facebook comes already granted with the extension.
+  const had = await chromeAllows(site);
+  if (!had && !(await chrome.permissions.request({ origins: originsOf(site) }))) throw new Error('Chrome no me ha dado el permiso. Vuelve a pulsar y elige «Permitir».');
   try {
     await post('sites', { site, level, ...(account ? { account } : {}) });
   } catch (err) {
-    await chrome.permissions.remove({ origins: originsOf(site) }).catch(() => undefined);
+    if (!had) await chrome.permissions.remove({ origins: originsOf(site) }).catch(() => undefined);
     throw err;
   }
 }
@@ -211,6 +213,13 @@ function siteCard(s) {
       await chrome.permissions.remove({ origins }).catch(() => undefined);
     })));
 }
+/** The permission that is given once. It is turned on where its limits are explained. */
+function autoCard(a) {
+  const open = async () => chrome.tabs.create({ url: await address('/#/publications') });
+  return el('section', { className: 'card', 'aria-label': 'Facebook automático' }, el('h3', { text: 'Facebook automático' }),
+    p(a.on ? `Activado hasta ${when(a.expiresAt)}. Me das una orden y entro, leo y publico sin preguntarte. Hoy ${a.usedToday} de ${a.perDay}.` : 'Apagado: te pido el visto bueno en cada publicación. Actívalo una vez y me bastará con tu orden.', 'small'),
+    row(a.on ? button('Cambiar límites', open) : button('Activar', open, 'go'), a.on && button('Apagar', () => remove('facebook-auto'))));
+}
 const ruleCard = (a) => el('section', { className: 'card', 'aria-label': a.title }, el('h3', { text: a.title }), p(`Usada ${a.usedCount} de ${a.maxCount} veces, ${a.perDay} al día como mucho, hasta ${when(a.expiresAt)}.`, 'small'), p(`${a.account}${a.conditions?.contains ? ` · solo si contiene «${a.conditions.contains}»` : ''}`, 'small'), button('Quitar', () => remove(`authorizations/${a.id}`)));
 
 $('new').addEventListener('submit', async (e) => {
@@ -269,7 +278,9 @@ export async function refresh() {
   cards($('past').querySelector('div'), past, missionCard, 'Todavía ninguno.');
   cards($('suggestions'), d.suggestions, ideaCard, 'Ahora mismo no tengo nada que sugerirte.');
   cards($('muted'), d.mutedSuggestions.map((t) => ({ id: t })), ({ id }) => el('div', { className: 'row' }, p(`No sugiero: ${KINDS[id]}`, 'small'), button('Volver a sugerir', () => mute(id, false), 'quiet small')));
-  cards($('sites'), d.sites.map((s) => ({ ...s, here: s.origins.some((o) => origins.includes(o)) })), siteCard, 'Ninguna todavía.');
+  const auto = d.facebookAuto && [{ id: 'facebook-auto', ...d.facebookAuto }];
+  cards($('auto'), auto || [], autoCard);
+  cards($('sites'), d.sites.filter((s) => s.site !== FACEBOOK_SITE).map((s) => ({ ...s, here: s.origins.some((o) => origins.includes(o)) })), siteCard, 'Ninguna todavía.');
   cards($('authorizations'), d.authorizations, ruleCard, 'Ninguna: te pregunto cada vez.');
   $('spent').textContent = `IA este mes: ${money(d.budget.spentUsd)} de ${money(d.budget.limitUsd)}.`;
   count('missions', loose.length + active.filter((m) => m.status.startsWith('waiting')).length);

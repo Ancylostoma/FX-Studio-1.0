@@ -4,7 +4,7 @@ import { prisma, isUniqueViolation } from '../db.ts';
 import { AppError, notFound } from '../lib/errors.ts';
 import { recordActivity } from './audit.ts';
 import { onUserEvent, publishEvent } from './events.ts';
-import { originsOf } from './sites.ts';
+import { FACEBOOK, originsOf } from './sites.ts';
 import { wakeMission } from './missions/wake.ts';
 
 /* What Juanita asks the browser to do, one thing at a time. The extension takes a job, does it and
@@ -33,6 +33,8 @@ export const pageInput = z.object({
   detail: clip(300).nullish(),
   text: clip(9000),
   elements: z.array(element).max(160),
+  /** On Facebook: the groups that the page lists. `member`: whether the page says that the person is in it. */
+  groups: z.array(z.object({ title: clip(150), url: z.string().max(500), note: clip(200).nullish(), member: z.boolean().nullish() })).max(200).nullish(),
 });
 export type Page = z.infer<typeof pageInput>;
 export type PageElement = z.infer<typeof element>;
@@ -74,7 +76,10 @@ export async function createJob(j: NewJob): Promise<BrowserJob> {
 /** The next thing for this browser: only on sites where Chrome gave it permission. */
 export async function claimJob(device: BrowserDevice): Promise<BrowserJob | null> {
   const waiting = await prisma.browserJob.findMany({ where: { userId: device.userId, status: 'queued', OR: [{ deviceId: null }, { deviceId: device.id }] }, orderBy: { createdAt: 'asc' }, take: 10 });
+  // Reading Facebook brings its tab to the front, and a post that is being written there needs to stay in front.
+  const writing = waiting.some((j) => j.site === FACEBOOK) && (await prisma.publication.count({ where: { userId: device.userId, status: 'publishing', way: 'browser' } }));
   for (const job of waiting) {
+    if (writing && job.site === FACEBOOK) continue;
     if (!originsOf(job.site).some((o) => device.grantedOrigins.includes(o))) continue;
     const r = await prisma.browserJob.updateMany({ where: { id: job.id, status: 'queued' }, data: { status: 'leased', deviceId: device.id, leaseUntil: new Date(Date.now() + LEASE_MS), attempts: { increment: 1 } } });
     if (r.count) return prisma.browserJob.findUniqueOrThrow({ where: { id: job.id } });
@@ -107,7 +112,8 @@ export async function waitForJob(device: BrowserDevice, seconds: number, gone: (
       };
       const off = onUserEvent(device.userId, (e) => {
         // A mission that ended or waits for the person: the browser must say so now, not when the time is up.
-        over ||= e.type === 'automation' || (e.type === 'mission' && !['planning', 'ready', 'running', 'verifying'].includes(e.status));
+        // Nor when there is a publication to take, which is not one of these jobs.
+        over ||= e.type === 'automation' || (e.type === 'publication' && e.status === 'ready_to_publish') || (e.type === 'mission' && !['planning', 'ready', 'running', 'verifying'].includes(e.status));
         if (over || (e.type === 'browser' && e.change === 'job')) finish();
       });
       const timer = setTimeout(finish, Math.min(left, 5000));

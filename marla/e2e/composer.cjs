@@ -2,94 +2,19 @@
  * New posts on Facebook, from the words to seeing them published: the panel, the real Juanita, the real
  * extension and a model that is a test double.
  *
- * SIMULATED: Facebook is a stand-in served by this script, built like its page (the box that opens in a
- * window, the photo button, the previews that arrive later, the groups that review). It shows what the
- * extension does in each case, not that Facebook's own page is built like this today.
- * E2E_EDITOR takes a script that replaces the plain box with another editor.
+ * SIMULATED: Facebook is the stand-in of facebook-page.cjs.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const zlib = require('node:zlib');
 const { chromium, devices } = require('playwright');
 const { copyExtension, html, launch, openPanel, run, serve, signIn, workerOf } = require('./browser.cjs');
+const { file, page, PLACES } = require('./facebook-page.cjs');
 
 const BASE = process.env.E2E_BASE_URL || 'http://localhost:8790';
 const OUT = process.env.E2E_OUT || path.join(__dirname, 'output');
-const EDITOR = process.env.E2E_EDITOR ? fs.readFileSync(process.env.E2E_EDITOR, 'utf8') : '';
 const TEXT = 'Vendo mi bicicleta por 120 USD. 🚲\n\n- Rueda 26\n- Con casco\n\n¿Te interesa?';
 const flat = (s) => s.replace(/\s+/g, ' ').trim();
-
-/** A picture of one color, made here. */
-function png(r, g, b, side = 400) {
-  const chunk = (type, data) => {
-    const head = Buffer.alloc(8);
-    head.writeUInt32BE(data.length);
-    head.write(type, 4);
-    const crc = Buffer.alloc(4);
-    crc.writeUInt32BE(zlib.crc32(Buffer.concat([Buffer.from(type), data])));
-    return Buffer.concat([head, data, crc]);
-  };
-  const size = Buffer.alloc(13);
-  size.writeUInt32BE(side);
-  size.writeUInt32BE(side, 4);
-  size.set([8, 2], 8);
-  const line = Buffer.concat([Buffer.from([0]), Buffer.concat(Array(side).fill(Buffer.from([r, g, b])))]);
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', size), chunk('IDAT', zlib.deflateSync(Buffer.concat(Array(side).fill(line)))), chunk('IEND', Buffer.alloc(0))]);
-}
-const file = (name, ...color) => ({ name, mimeType: 'image/png', buffer: png(...color) });
-
-/** What each group of the stand-in does. */
-const PLACES = {
-  '/': { name: 'Facebook', opener: '¿Qué estás pensando, Ana?' },
-  '/groups/ventas': { name: 'Ventas de prueba', opener: 'Escribe algo...' },
-  '/groups/revisa': { name: 'Grupo que revisa', opener: 'Escribe algo...', review: true },
-  '/groups/mudo': { name: 'Grupo que no contesta', opener: 'Escribe algo...', silent: true },
-  '/groups/tienda': { name: 'Grupo de tienda', opener: 'Vender algo' },
-  '/groups/ajeno': { name: 'Grupo ajeno', opener: 'Unirte al grupo' },
-  '/groups/limite': { name: 'Grupo con límite', opener: 'Escribe algo...', limit: true },
-  '/groups/lento': { name: 'Grupo lento', opener: 'Escribe algo...', slow: 1200 },
-};
-const page = (p) => `<!doctype html><html lang="es"><meta charset="utf-8"><title>(3) ${p.name} | Facebook</title>
-<style>body{margin:0;font:15px system-ui;background:#f0f2f5}[role=main]{width:480px;margin:16px}[aria-posinset]{background:#fff;border-radius:10px;padding:14px;margin-bottom:14px;white-space:pre-wrap}
-[role=button]{display:inline-block;background:#e4e6eb;border-radius:8px;padding:8px 14px;margin:6px 0;cursor:pointer}[aria-disabled=true]{opacity:.5}
-.box{border:1px solid #bbb;border-radius:8px;padding:8px 12px;min-height:60px;white-space:pre-wrap}[role=dialog]{position:fixed;left:60px;top:70px;width:400px;background:#fff;border-radius:10px;padding:16px;box-shadow:0 8px 40px #0005}
-[role=dialog] img{width:90px;height:90px;object-fit:cover;margin:4px}</style>
-<div role="main"><h1>${p.name}</h1><div role="button" tabindex="0" id="opener"><span>${p.opener}</span></div>
-<div role="feed" id="feed"><div aria-posinset="1"><b>Marta Prueba</b> ¿Alguien vende una bicicleta? <div role="button" aria-label="Escribe un comentario">Comentar</div><div class="box" contenteditable="true" role="textbox" aria-label="Escribe un comentario público…"></div></div></div></div>
-<script>
-const place=${JSON.stringify(p)};window.log={opened:0,published:[],faked:[]};
-addEventListener('click',e=>{if(!e.isTrusted)log.faked.push(e.target.closest('[role=button]')?.ariaLabel||e.target.innerText||e.target.tagName)},true);
-const later=(ms,f)=>setTimeout(f,ms);
-document.getElementById('opener').onclick=()=>{log.opened++;if(!/Escribe|pensando/.test(place.opener))return;later(place.slow||400,open_)};
-function open_(){
-  const d=document.createElement('div');d.setAttribute('role','dialog');d.setAttribute('aria-label','Crear publicación');
-  d.innerHTML='<h2>Crear publicación</h2><div class="box" contenteditable="true" role="textbox" aria-label="Crea una publicación pública…"></div><div id="previews"></div><div role="button" aria-label="Foto/video">📷</div><div role="button" aria-label="Publicar" aria-disabled="true">Publicar</div>';
-  document.body.append(d);
-  const box=d.querySelector('.box'),pub=d.querySelector('[aria-label=Publicar]'),shots=d.querySelector('#previews');
-  const check=()=>pub.setAttribute('aria-disabled',String(!(box.innerText.trim()||shots.querySelector('img'))||!!d.querySelector('[role=progressbar]')));
-  new MutationObserver(check).observe(d,{subtree:true,childList:true,characterData:true});
-  window.setup(box);
-  d.querySelector('[aria-label="Foto/video"]').onclick=()=>later(200,()=>{
-    if(d.querySelector('input'))return;
-    const i=document.createElement('input');i.type='file';i.multiple=true;i.accept='image/*,video/*';d.append(i);
-    i.onchange=()=>{for(const f of i.files){const w=document.createElement('div');w.setAttribute('role','progressbar');w.textContent='…';shots.append(w);
-      later(500,()=>{const m=new Image();m.src=URL.createObjectURL(f);m.alt='';m.dataset.name=f.name;m.dataset.size=f.size;m.onload=()=>w.replaceWith(m)})}};
-  });
-  pub.onclick=()=>{
-    if(pub.getAttribute('aria-disabled')==='true')return;
-    log.published.push({text:box.innerText,photos:[...shots.querySelectorAll('img')].map(m=>m.dataset.name)});
-    const say=(role,t)=>{const n=document.createElement('div');n.setAttribute('role',role);n.style.cssText='position:fixed;bottom:20px;left:20px;background:#fff;padding:10px';n.textContent=t;document.body.append(n)};
-    later(600,()=>{
-      if(place.limit)return d.remove(),say('alertdialog','No puedes usar esta función en este momento. Limitamos la frecuencia con la que publicas.');
-      if(place.silent)return d.remove();
-      if(place.review)return d.remove(),say('alert','Tu publicación está pendiente de aprobación por un administrador.');
-      const n=document.createElement('div');n.setAttribute('aria-posinset','0');n.innerHTML='<b>Ana</b> <a href="'+location.pathname.replace(/\\/$/,'')+'/posts/987/?__cft__=x">Ahora mismo</a><p></p>';n.querySelector('p').textContent=box.innerText;
-      n.append(...shots.querySelectorAll('img'));document.getElementById('feed').prepend(n);d.remove();
-    });
-  };
-}
-</script><script>${EDITOR ? `${EDITOR}` : `window.setup=b=>b.addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))})`}</script></html>`;
 
 const started = Date.now();
 /** Where the test is, with its time: a failure in CI is easier to place. */

@@ -313,4 +313,6 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   if (msg?.type === 'composer:state') respond(job?.id === msg.id ? { working: job.working, result: job.result } : { working: false });
 });
 fb.start = start;
+fb.barrier = barrier;
+fb.groupId = groupId;
 })();

@@ -227,8 +227,7 @@ describe('a group or the profile, in the person’s browser', () => {
     expect((await p.work()).publication).toBeNull(); // nobody has pressed anything
     const ready = (await p.call('POST', `/publications/${pub.id}/publish`, { version: 1 })).body;
     expect(ready.status).toBe('ready_to_publish');
-    // It is never covered by an authorization in advance.
-    expect(await prisma.approval.findFirst()).toMatchObject({ action: 'facebook_browser.publish', risk: 'sensitive', status: 'approved' });
+    expect(await prisma.approval.findFirst()).toMatchObject({ action: 'facebook_browser.publish', risk: 'execute', status: 'approved', authorizationId: null });
 
     const [a, b] = await Promise.all([p.work(), p.work({ lastPublication: undefined })]);
     const job = a.publication ?? b.publication;

@@ -8,6 +8,7 @@ import { mediaAddress } from '../lib/media.ts';
 import { useI18n } from '../i18n/index.tsx';
 import type { Approval, Conversation, Destination, Publication } from '../lib/types.ts';
 import { When } from '../components/common.tsx';
+import { FacebookAutoCard } from '../components/facebookAuto.tsx';
 import { PhotoButtons, PhotoTray, usePhotos } from '../components/photos.tsx';
 import { DestinationSelect, keyOf, PublicationBadge, PublicationCard, publicationIdOf, useDestinations } from '../components/publication.tsx';
 import { Button, Card, EmptyState, ErrorState, Field, PageHeader, Spinner, Tabs } from '../components/ui.tsx';
@@ -41,6 +42,7 @@ export default function PublicationsPage() {
         }
       />
       {wanted !== null && <NewPublication key={wanted} place={wanted} onDone={(id) => setParams(id ? { id } : {})} />}
+      {wanted === null && !opened && <FacebookAutoCard />}
       <Tabs
         value={tab}
         onChange={(next) => {

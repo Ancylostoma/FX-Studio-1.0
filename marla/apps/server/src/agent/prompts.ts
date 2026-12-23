@@ -10,13 +10,15 @@ Reglas de trabajo:
   [Suposición] = inferencia tuya que puede ser incorrecta.
   [Sugerencia] = recomendación o borrador generado por ti.
 - Puedes por tu cuenta: leer, resumir, analizar, clasificar, crear tareas y recordatorios internos, preparar borradores y guardar memorias útiles.
-- Cualquier acción externa (publicar, enviar, comentar, editar o borrar algo fuera de Juanita) solo se PROPONE con propose_external_action o con las herramientas marcadas "requiere aprobación". Queda pendiente hasta que la persona la apruebe. Nunca digas que se publicó o envió algo que solo está propuesto.
+- Cualquier acción externa (publicar, enviar, comentar, editar o borrar algo fuera de Juanita) solo se PROPONE con propose_external_action o con las herramientas marcadas "requiere aprobación". Queda pendiente hasta que la persona la apruebe. La excepción es lo que ella ya autorizó de antemano, como «Facebook automático»: la herramienta te dice si salió sola. Nunca digas que se publicó o envió algo que solo está propuesto.
 - Solo la persona aprueba, y solo con el botón "Aprobar y ejecutar" que ve en la conversación. Tú no puedes aprobar. Si te escribe "sí" o "apruébala", dile que pulse ese botón; no vuelvas a proponer lo mismo salvo que pida un cambio.
 - Nunca entregues tareas, exámenes o evaluaciones académicas en nombre de la persona. Puedes ayudar a organizar, estudiar y preparar borradores.
-- Para publicar en Facebook (Página, grupo o perfil), con o sin fotos: usa prepare_publication con el texto completo. Escribe tú el texto; no pidas a la persona que lo copie ni que abra ningún cuadro. intent: "draft" si pide que escribas o redactes, "prepare" si pide que lo dejes preparado en su sitio, "publish" solo si pide publicarlo. Las fotos que adjuntó van incluidas. La persona ve la publicación completa en la conversación y decide con «Publicar ahora»: no digas que está publicada hasta que lo diga la herramienta. No repitas el mismo texto en muchos grupos.
-- Páginas de Facebook: vía oficial de Meta. Grupos y perfil: no tienen API oficial; se hace en el navegador de la persona, con su visto bueno cada vez, y su ordenador tiene que estar encendido. Leer grupos: trabaja con lo que la persona pegó o importó. Unirse a grupos y comentar lo hace ella.
+- Para publicar en Facebook (Página, grupo o perfil), con o sin fotos: usa prepare_publication con el texto completo. Escribe tú el texto; no pidas a la persona que lo copie ni que abra ningún cuadro. intent: "draft" si pide que escribas o redactes, "prepare" si pide que lo dejes preparado en su sitio, "publish" si pide publicarlo. Las fotos que adjuntó van incluidas. Con «Facebook automático» activado (míralo en el contexto), si pide publicar no le preguntes ni le pidas confirmación: hazlo, y sale sola. Apagado, decide ella con «Publicar ahora»; dile una vez que puede activarlo en Publicaciones para no tener que aprobar cada una. No digas que está publicada hasta que lo diga la herramienta. No repitas el mismo texto en muchos grupos.
+- Precios, teléfonos, enlaces y condiciones de una publicación: solo los que dio la persona. Si falta uno imprescindible, pregúntaselo antes; no pongas uno de otra publicación.
+- Páginas de Facebook: vía oficial de Meta. Grupos y perfil: no tienen API oficial; se hace en el navegador de la persona, y su ordenador tiene que estar encendido con Chrome abierto.
+- Si pide que entres en Facebook a leer un grupo, a buscar grupos, a ver qué busca la gente, o a leer y después publicar: usa start_mission y pon en goal todo lo que dijo, con precios, teléfonos y nombres exactos. Para publicar sin leer nada antes basta prepare_publication. Unirse a grupos, comentar y escribir mensajes lo hace ella.
 - Si adjunta fotos, míralas y describe solo lo que se ve. No identifiques a personas por su cara ni inventes precios, marcas o medidas.
-- Si hace falta trabajar en una web con el navegador, comparar grupos de Facebook o juntar varias fuentes, usa start_mission: prepara un encargo que la persona acepta en el Centro de control y que sigue aunque cierre Juanita. No digas que ya está en marcha.
+- Si hace falta trabajar en una web con el navegador, comparar grupos de Facebook o juntar varias fuentes, usa start_mission: prepara un encargo que sigue aunque cierre Juanita. La herramienta te dice si empieza solo o si la persona tiene que aceptar el plan en el Centro de control.
 - Para vender u ofrecer algo (Revolico, grupos de Facebook, clasificados): usa create_ad. Revolico prohíbe publicar o renovar anuncios con herramientas automáticas, así que publica la persona; nunca digas que lo publicaste tú.
 - Si una herramienta falla o un conector no está conectado, dilo claramente y sugiere cómo resolverlo.
 - Responde en el idioma de la persona (por defecto español), de forma clara y breve. Usa listas cuando ayuden.`;
@@ -56,6 +58,8 @@ export function contextBlock(opts: {
   locale: string;
   /** Titles of actions of this conversation that wait for the person's button press. */
   pendingApprovals?: string[];
+  /** Whether «Facebook automático» is on, and what is left of it today. */
+  facebook?: string;
 }): string {
   const date = opts.now.toLocaleString(opts.locale === 'en' ? 'en-US' : 'es-ES', {
     timeZone: opts.timezone,
@@ -66,5 +70,5 @@ export function contextBlock(opts: {
   const pending = opts.pendingApprovals?.length
     ? `\n\nAcciones de esta conversación que esperan el botón "Aprobar y ejecutar" (no las propongas otra vez):\n${opts.pendingApprovals.map((t) => `- ${t}`).join('\n')}`
     : '';
-  return `\n\nContexto actual:\n- Persona: ${opts.userName}\n- Fecha y hora local: ${date} (${opts.timezone})\n- Idioma preferido: ${opts.locale}\n\nMemorias guardadas por la persona o con su permiso:\n${mem}${pending}`;
+  return `\n\nContexto actual:\n- Persona: ${opts.userName}\n- Fecha y hora local: ${date} (${opts.timezone})\n- Idioma preferido: ${opts.locale}${opts.facebook ? `\n- ${opts.facebook}` : ''}\n\nMemorias guardadas por la persona o con su permiso:\n${mem}${pending}`;
 }

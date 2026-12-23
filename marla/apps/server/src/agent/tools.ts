@@ -13,6 +13,7 @@ import { proposeAction } from '../services/approvals.ts';
 import { listPhotos, preparePublication } from './publicationTools.ts';
 import { obj, parse, type AgentTool } from './toolKit.ts';
 import { recordActivity } from '../services/audit.ts';
+import { autoLine } from '../services/facebookAuto.ts';
 import { adInput, notGiven, startAd, writeAd } from '../services/ads.ts';
 import { createMission } from '../services/missions/index.ts';
 import { SPECIALISTS } from './prompts.ts';
@@ -321,13 +322,13 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
     def: {
       name: 'start_mission',
       description:
-        'Prepara un encargo de varios pasos que Juanita hará en segundo plano: trabajar en una web con el navegador, comparar grupos de Facebook, reunir datos de varios sitios. Úsala cuando haga falta el navegador o más de lo que puedes hacer en esta conversación. Solo prepara el plan: la persona lo ve y lo acepta en el Centro de control.',
+        'Prepara un encargo de varios pasos que Juanita hará en segundo plano: trabajar en una web con el navegador, comparar grupos de Facebook, reunir datos de varios sitios. Úsala cuando haga falta el navegador o más de lo que puedes hacer en esta conversación. También entra en Facebook a leer un grupo o buscar grupos, y publica después de leer, con las fotos adjuntas. Si la persona tiene «Facebook automático» y todo cabe en ese permiso, empieza sola; si no, la persona acepta el plan en el Centro de control.',
       inputSchema: obj({ goal: { type: 'string', description: 'Lo que la persona quiere, completo y con sus propias palabras: direcciones, lugar, temas, fechas' } }, ['goal']),
     },
     async execute(ctx, input) {
       const { goal } = parse(z.object({ goal: z.string().trim().min(5).max(4000) }), input);
-      const m = await createMission(ctx.user.id, { goal, origin: 'chat', key: `run:${ctx.runId}:${goal.slice(0, 40)}` });
-      return `Encargo creado (id ${m.id}). Todavía no ha empezado: estoy preparando el plan y la persona tiene que aceptarlo en Centro de control. Díselo.`;
+      const m = await createMission(ctx.user.id, { goal, origin: 'chat', words: ctx.order || undefined, photos: ctx.photos, conversationId: ctx.conversationId, key: `run:${ctx.runId}:${goal.slice(0, 40)}` });
+      return `Encargo creado (id ${m.id}). Estoy preparando el plan. ${await autoLine(ctx.user.id)} Si está activado y lo pedido es leer o publicar en Facebook, empieza solo en un momento y su ordenador tiene que estar encendido con Chrome; si no, la persona tiene que aceptar el plan en Centro de control. El resultado llegará a esta conversación. Díselo así, sin decir que ya está hecho.`;
     },
   });
 

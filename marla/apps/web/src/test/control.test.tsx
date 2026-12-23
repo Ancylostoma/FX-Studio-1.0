@@ -3,7 +3,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import ControlPage from '../pages/ControlPage.tsx';
-import type { Approval, ControlOverview, Mission, MissionStep } from '../lib/types.ts';
+import type { Approval, ControlOverview, FacebookAuto, Mission, MissionStep } from '../lib/types.ts';
 import { mockFetch, renderWithProviders } from './utils.tsx';
 
 beforeEach(() => localStorage.clear());
@@ -25,8 +25,9 @@ const approval: Approval = {
 const overview = (over: Partial<ControlOverview> = {}): ControlOverview => ({
   stopped: false, missions: [], approvals: [], devices: [], sites: [], authorizations: [], suggestions: [], mutedSuggestions: [], browser: [], schedules: [], budget: { spentUsd: 0.5, limitUsd: 9.5 }, ...over,
 });
+const auto = (over: Partial<FacebookAuto> = {}): FacebookAuto => ({ on: false, perDay: 5, places: ['groups', 'profile', 'pages'], expiresAt: null, usedToday: 0, maxPerDay: 20, groups: 0, ...over });
 const show = (over: Partial<ControlOverview>, routes: Record<string, unknown> = {}) => {
-  const calls = mockFetch({ '/api/control': overview(over), ...routes });
+  const calls = mockFetch({ '/api/control': overview(over), '/api/control/facebook-auto': auto(), ...routes });
   renderWithProviders(
     <Routes>
       <Route path="/control" element={<ControlPage />} />
@@ -94,6 +95,28 @@ describe('control center', () => {
     await waitFor(() => expect(sent()).toEqual([['PUT /api/control/suggestions/muted', { type: 'group_stale', muted: false }]]));
     await userEvent.click(screen.getByRole('button', { name: 'Ver' }));
     expect(await screen.findByText('Las tareas')).toBeTruthy();
+  });
+
+  it('turns on publishing by itself once, with limits, and turns it off', async () => {
+    let state = auto();
+    const sent = show({}, {
+      '/api/control/facebook-auto': () => state,
+      'PUT /api/control/facebook-auto': () => (state = auto({ on: true, perDay: 3, places: ['groups', 'profile'], expiresAt: now, usedToday: 1, groups: 7 })),
+      'DELETE /api/control/facebook-auto': () => (state = auto()),
+    });
+    await userEvent.click(await screen.findByLabelText('Mis Páginas'));
+    await userEvent.clear(screen.getByLabelText('Publicaciones al día'));
+    await userEvent.type(screen.getByLabelText('Publicaciones al día'), '3');
+    expect(screen.getByText(/Facebook puede limitar tu cuenta/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Activar' }));
+    expect(await screen.findByText(/Hoy 1 de 3 · Mis grupos, Mi perfil/)).toBeTruthy();
+    expect(screen.getByText(/Conoce 7 de tus grupos/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Apagar' }));
+    expect(await screen.findByRole('button', { name: 'Activar' })).toBeTruthy();
+    expect(sent()).toEqual([
+      ['PUT /api/control/facebook-auto', { perDay: 3, days: 30, places: ['groups', 'profile'] }],
+      ['DELETE /api/control/facebook-auto', {}],
+    ]);
   });
 
   it('says what it does not know about the browser instead of guessing', async () => {

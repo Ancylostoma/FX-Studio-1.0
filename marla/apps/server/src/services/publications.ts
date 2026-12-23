@@ -2,24 +2,30 @@ import { z } from 'zod';
 import { CONTENT_CATEGORIES, DESTINATION_TYPES, MAX_PHOTOS, PUBLICATION_LOCKED, type PublicationStatus } from '@marla/shared';
 import type { Approval, BrowserDevice, ConnectorAccount, MediaAsset, Prisma, Publication, PublicationMedia } from '../generated/prisma/client.ts';
 import { config } from '../config.ts';
-import { prisma } from '../db.ts';
+import { asObject, prisma } from '../db.ts';
 import { graphClient, GraphError, type FbPage, type GraphClient } from '../connectors/facebook.ts';
 import { AppError, badRequest, conflict, errorMessage, notFound } from '../lib/errors.ts';
 import { redactString } from '../lib/redact.ts';
 import { approveAndExecute, BROWSER_PUBLISH, finishApproval, followAction, proposeAction, registerActionExecutor, requireConnector } from './approvals.ts';
 import { audit, recordActivity } from './audit.ts';
-import { groupUrl } from './communities.ts';
+import { facebookRule, placeOf, usedOnFacebook, type Conditions } from './authorizations.ts';
+import { groupUrl, noteMember } from './communities.ts';
 import { checkDestination, COMPOSER_VERSION, pagesOf, PROFILE_URL, versionAtLeast, type Destination, type DestinationCheck } from './destinations.ts';
 import { publishEvent } from './events.ts';
+import { givenByPerson, notFromPerson } from './given.ts';
+import { askedFor } from './intent.ts';
 import { mediaUrl, ownMedia, publicMedia, publishable, warningsFor } from './media.ts';
+import { wakeMission } from './missions/wake.ts';
 import { notify } from './notifications.ts';
+import { tellConversation } from './telling.ts';
 
 /* Publications: a text, its photos and one place, from the draft to seeing it out there.
  *
  *  - A Facebook Page goes through Meta's official API. The photos go up first, unpublished, and what is
  *    already up is not sent again if something fails later.
- *  - A group or the person's profile goes through their own browser (extension/composer.js), one at a time
- *    and always with their approval of that text with those photos.
+ *  - A group or the person's profile goes through their own browser (extension/composer.js), one at a time:
+ *    with their approval of that text with those photos or, if they ordered it and turned on «Facebook
+ *    automático», with that permission and its limits.
  *  - "published" is only written when Meta or the page shows it, or when the person says so. If nobody
  *    knows whether it came out, it says exactly that, and it is never tried again by itself. */
 
@@ -73,6 +79,7 @@ async function find(userId: string, id: string): Promise<Full> {
 async function move(p: Pick<Publication, 'id' | 'userId'>, data: Prisma.PublicationUncheckedUpdateInput & { status: PublicationStatus }): Promise<Full> {
   const row = await prisma.publication.update({ where: { id: p.id }, data, include: withMedia });
   await publishEvent(p.userId, { type: 'publication', publicationId: p.id, status: data.status });
+  if (row.missionId) await wakeMission(row.missionId);
   return row;
 }
 
@@ -102,7 +109,7 @@ async function resolve(userId: string, d: z.infer<typeof destinationInput>): Pro
 const fields = (d: Destination | null) => ({ destinationType: d?.type ?? null, destinationId: d?.id ?? null, destinationName: d?.name ?? null, destinationUrl: d?.url ?? null, connectorId: d?.connectorId ?? null });
 const restingStatus = (photos: number): PublicationStatus => (photos ? 'media_ready' : 'draft_created');
 
-export async function createPublication(userId: string, input: z.infer<typeof publicationInput>, by: 'user' | 'agent' = 'user'): Promise<Full> {
+export async function createPublication(userId: string, input: z.infer<typeof publicationInput>, by: 'user' | 'agent' = 'user', step?: { missionId: string; stepId: string }): Promise<Full> {
   const assets = await ownMedia(userId, input.media.map((m) => m.id));
   if (!input.text.trim() && !assets.length) throw badRequest('Escribe algo o adjunta una foto');
   if (input.conversationId && !(await prisma.conversation.count({ where: { id: input.conversationId, userId } }))) throw notFound('Conversación');
@@ -117,6 +124,7 @@ export async function createPublication(userId: string, input: z.infer<typeof pu
       category: input.category ?? null,
       status,
       createdBy: by,
+      ...step,
       media: { create: assets.map((a, position) => ({ assetId: a.id, position, caption: input.media.find((m) => m.id === a.id)!.caption || null, altText: input.media.find((m) => m.id === a.id)!.altText || null })) },
     },
     include: withMedia,
@@ -204,7 +212,7 @@ async function twin(p: Full): Promise<Publication | null> {
 const mediaPayload = (p: Full) => p.media.map((m) => ({ id: m.assetId, sha256: m.asset.sha256, name: m.asset.name, caption: m.caption, altText: m.altText }));
 
 /** The request for approval, with exactly what will go out. */
-async function ask(p: Full, check: DestinationCheck, opts: { runId?: string | null; byPerson?: boolean; why?: string } = {}): Promise<Approval> {
+async function ask(p: Full, check: DestinationCheck, opts: { runId?: string | null; byPerson?: boolean; why?: string; ordered?: boolean; hold?: boolean } = {}): Promise<Approval> {
   const page = check.way === 'api';
   const connector = p.connectorId ? await prisma.connectorAccount.findFirst({ where: { id: p.connectorId, userId: p.userId } }) : null;
   const where = p.destinationName ?? p.destinationUrl ?? p.destinationId ?? 'Facebook';
@@ -213,7 +221,11 @@ async function ask(p: Full, check: DestinationCheck, opts: { runId?: string | nu
     userId: p.userId,
     runId: opts.runId,
     byPerson: opts.byPerson,
+    ordered: opts.ordered,
+    hold: opts.hold,
     why: opts.why,
+    missionId: p.missionId ?? undefined,
+    stepId: p.stepId ?? undefined,
     connectorId: page ? p.connectorId : null,
     action: page ? PAGE_PUBLISH : BROWSER_PUBLISH,
     title: `Publicar en ${where}${photos}`,
@@ -305,12 +317,36 @@ export async function publishNow(userId: string, id: string, opts: { version?: n
   return find(userId, id);
 }
 
-/** The assistant asks for it. It only goes out alone if a bounded authorization of the person covers it. */
-export async function proposePublication(userId: string, id: string, opts: { runId?: string | null; why?: string } = {}): Promise<{ publication: Full; check: DestinationCheck; approval: Approval | null }> {
+/**
+ * Whether «Facebook automático» can let this one out: the person ordered it with their own words, it goes to
+ * one of their places, and it has no phone, price or link that did not come from them.
+ */
+async function onOrder(p: Full, words: string): Promise<{ ordered: boolean; hold?: boolean; why?: string }> {
+  const given = await givenByPerson(p.userId, { conversationId: p.conversationId, words });
+  const odd = notFromPerson(p.text, given);
+  // In a group or in their profile, not even an authorization for that very place lets these out.
+  if (odd.length) return { ordered: false, hold: p.destinationType !== 'facebook_page', why: `Lleva ${odd.map((o) => `«${o}»`).join(', ')} y eso no me lo diste tú. Míralo antes de que salga.` };
+  const rule = askedFor(words) === 'publish' ? await facebookRule(p.userId) : null;
+  if (!rule) return { ordered: false };
+  const place = placeOf({ url: p.destinationUrl, pageId: p.destinationType === 'facebook_page' && p.destinationId });
+  if (!asObject<Conditions>(rule.conditions).places?.includes(place)) return { ordered: false, why: `En «Facebook automático» no diste permiso para ${{ groups: 'grupos', profile: 'tu perfil', pages: 'Páginas' }[place]}.` };
+  const today = await usedOnFacebook(p.userId);
+  if (today >= rule.perDay) return { ordered: false, why: `Hoy ya salieron ${today} solas, que es el tope que pusiste en «Facebook automático».` };
+  // Their groups are in what they gave, and also the one whose link they wrote.
+  if (p.destinationType === 'facebook_group' && !given.toLowerCase().includes(p.destinationUrl!.replace(/^https:\/\/www\./, '').toLowerCase())) return { ordered: false, why: 'No tengo apuntado que ya estés en ese grupo.' };
+  return { ordered: true };
+}
+
+/**
+ * The assistant asks for it. It only goes out alone if a bounded authorization of the person covers it.
+ * `words`: what the person wrote themselves when they ordered it.
+ */
+export async function proposePublication(userId: string, id: string, opts: { runId?: string | null; why?: string; words?: string | null } = {}): Promise<{ publication: Full; check: DestinationCheck; approval: Approval | null }> {
   return checking(userId, id, { mode: 'publish' }, async (p, check) => {
     if (!possible(check)) return { publication: await move(p, { status: restingStatus(p.media.length), note: check.reason }), check, approval: null };
     await move(p, { status: 'waiting_approval' });
-    const approval = await ask(p, check, opts);
+    const order = await onOrder(p, opts.words ?? '');
+    const approval = await ask(p, check, { runId: opts.runId, ordered: order.ordered, hold: order.hold, why: order.why ?? opts.why });
     await prisma.publication.update({ where: { id }, data: { approvalId: approval.id } });
     return { publication: await find(userId, id), check, approval };
   });
@@ -364,16 +400,13 @@ followAction(BROWSER_PUBLISH, {
   },
 });
 
-/** Tells the conversation where it was asked for how it ended, so that the assistant knows it too. */
-async function tell(p: Publication, content: string) {
-  if (!p.conversationId || !(await prisma.conversation.count({ where: { id: p.conversationId } }))) return;
-  const row = await prisma.message.create({ data: { conversationId: p.conversationId, role: 'assistant', content } });
-  await publishEvent(p.userId, { type: 'message', conversationId: p.conversationId, messageId: row.id });
-}
+/** Tells the conversation where it was asked for how it ended. A mission tells it all together when it ends. */
+const tell = (p: Publication, content: string) => (p.missionId ? undefined : tellConversation(p.userId, p.conversationId, content));
 
 async function published(p: Publication, how: { postId?: string | null; postUrl?: string | null; verifiedBy: 'api' | 'screen' | 'person' | null; note?: string | null }): Promise<Full> {
   const row = await move(p, { status: 'published', publishedAt: new Date(), error: null, note: how.note ?? null, postId: how.postId ?? p.postId, postUrl: how.postUrl ?? p.postUrl, verifiedBy: how.verifiedBy, leaseUntil: null });
   await recordActivity({ userId: p.userId, type: 'publication.published', summary: `Publicado en ${p.destinationName ?? 'Facebook'}`, connector: p.way === 'browser' ? 'browser' : 'facebook_pages', details: { publicationId: p.id, postId: row.postId, url: row.postUrl, verifiedBy: how.verifiedBy } });
+  if (p.destinationType === 'facebook_group' && p.destinationUrl && how.verifiedBy) await noteMember(p.userId, [{ title: p.destinationName ?? 'Grupo', url: p.destinationUrl }]);
   const seen = { api: '[Verificado] Meta la muestra publicada.', screen: '[Verificado] La vi publicada en tu navegador.', person: '[Dado por ti] Me dijiste que salió.' };
   await tell(p, `✅ Publicado en ${p.destinationName ?? 'Facebook'}.${how.verifiedBy ? ` ${seen[how.verifiedBy]}` : ''}${how.note ? ` ${how.note}` : ''}${row.postUrl ? `\n\n${row.postUrl}` : ''}`);
   return row;
@@ -553,6 +586,19 @@ export async function stopPublications(userId: string): Promise<number> {
   for (const p of rows) {
     if (p.approvalId && p.mode === 'publish') await finishApproval(p.approvalId, { status: 'failed', error: 'Lo paraste antes de publicar' });
     await move(p, { status: restingStatus(p.media.length), approvalId: null, way: null, mode: null, leaseUntil: null, note: 'Parada antes de publicar.' });
+  }
+  return rows.length;
+}
+
+/** What a mission had asked for and has not started goes back to being a draft: the mission does not want it now. */
+export async function letGo(where: Prisma.PublicationWhereInput, why: string) {
+  const rows = await prisma.publication.findMany({ where: { ...where, status: { in: ['waiting_approval', 'ready_to_publish'] } }, include: { media: true } });
+  for (const p of rows) {
+    const r = await prisma.publication.updateMany({ where: { id: p.id, status: p.status }, data: { status: restingStatus(p.media.length), approvalId: null, way: null, mode: null, leaseUntil: null, note: why } });
+    if (!r.count) continue;
+    if (p.approvalId) await finishApproval(p.approvalId, { status: 'expired', error: why });
+    await publishEvent(p.userId, { type: 'publication', publicationId: p.id, status: restingStatus(p.media.length) });
+    if (p.missionId) await wakeMission(p.missionId);
   }
   return rows.length;
 }

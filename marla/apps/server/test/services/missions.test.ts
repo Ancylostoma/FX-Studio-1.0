@@ -197,14 +197,15 @@ describe('missions', () => {
     expect((await t.work({ origins: [`https://${SITE}/*`] })).job).toBeNull();
   });
 
-  it('never works alone on Facebook or Revolico, even if the plan or the person say so', async () => {
+  it('never presses anything on Facebook nor works on Revolico, even if the plan or the person say so', async () => {
     const t = await setup();
     model({ plan: [planOf({ kind: 'browse', title: 'Unirse', url: 'https://www.facebook.com/groups/ventasbayamo', level: 'execute', instructions: 'Pulsa Unirte' }, { kind: 'compare_groups', topics: ['ventas'], place: 'Bayamo' })] });
     const id = await t.ask('Únete a los grupos de ventas de Bayamo');
     const m = await t.get(id);
     expect(m.steps.map((s: { kind: string; level: string }) => [s.kind, s.level])).toEqual([['by_hand', 'manual'], ['compare_groups', 'read']]);
-    expect(m.unsupported[0].why).toContain('Meta no permite');
-    for (const site of ['facebook.com', 'https://m.facebook.com/x', 'www.revolico.com', 'accounts.google.com']) expect((await t.call('POST', '/sites', { site, level: 'read' })).json().error).toBe('site_not_automatable');
+    expect(m.unsupported[0].why).toContain('no unirme a grupos, comentar ni escribir mensajes');
+    for (const site of ['facebook.com', 'https://m.facebook.com/x']) for (const level of ['prepare', 'execute']) expect((await t.call('POST', '/sites', { site, level })).json().error).toBe('site_not_automatable');
+    for (const site of ['instagram.com', 'messenger.com', 'www.revolico.com', 'accounts.google.com']) expect((await t.call('POST', '/sites', { site, level: 'read' })).json().error).toBe('site_not_automatable');
     for (const site of ['http://tienda.com', 'localhost', '192.168.1.1', 'https://user:pass@tienda.com']) expect((await t.call('POST', '/sites', { site: /localhost/.test(site) ? 'intranet' : site, level: 'read' })).statusCode).toBe(400);
   });
 

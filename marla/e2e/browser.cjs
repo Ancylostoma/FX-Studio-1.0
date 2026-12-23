@@ -20,10 +20,10 @@ exports.html = (res, page, status = 200) => res.writeHead(status, { 'content-typ
  * The same files as the real extension. `swap` points its addresses at the stand-ins, and `granted` adds sites
  * to the manifest as if the person had accepted Chrome's permission window, which a test cannot press.
  */
-exports.copyExtension = (dir, swap, granted = []) => {
+exports.copyExtension = (dir, swap, granted = [], files = ['manifest.json', 'api.js', 'background.js', 'front.js', 'composer.js']) => {
   const ext = path.join(dir, 'extension');
   fs.cpSync(path.join(__dirname, '..', 'extension'), ext, { recursive: true });
-  for (const f of ['manifest.json', 'api.js', 'background.js', 'front.js', 'composer.js']) {
+  for (const f of files) {
     const file = path.join(ext, f);
     let text = fs.readFileSync(file, 'utf8');
     for (const [from, to] of Object.entries(swap)) text = text.replaceAll(from, to);

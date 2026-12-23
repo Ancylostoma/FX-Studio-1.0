@@ -99,4 +99,4 @@ export async function pairBrowser(app: FastifyInstance, auth: Record<string, str
 }
 
 /** What a tool gets besides the person and the run, when it does not matter for the test. */
-export const NO_FILES = { conversationId: null, personWords: '', photos: [] };
+export const NO_FILES = { conversationId: null, personWords: '', order: '', photos: [] };

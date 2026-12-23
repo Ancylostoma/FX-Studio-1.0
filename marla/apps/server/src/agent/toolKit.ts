@@ -18,6 +18,8 @@ export interface ToolContext {
   depth: number;
   /** What the person wrote themselves in this turn: how far a publication may go is read from here. */
   personWords: string;
+  /** What the person has ordered in the chat, or nothing if this turn did not start with them (a schedule). */
+  order: string;
   /** The last photos that they attached. */
   photos: string[];
   delegate?: (specialist: string, task: string) => Promise<string>;

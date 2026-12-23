@@ -1,9 +1,10 @@
 /**
- * Runs on Facebook, with the person's own session. It does nothing until they press a button in Juanita.
- * Then it can read the text that is on the screen at that moment, read the names and links of the groups
- * that are on the screen, or write a text in the box that they opened. New posts are in composer.js.
+ * Runs on Facebook, with the person's own session. It does nothing until they press a button in Juanita, or
+ * until a mission that they ordered opens this page. Then it can read the text and the groups that are on
+ * the screen, go down a few screens reading them, or write a text in the box that they opened. New posts are
+ * in composer.js.
  *
- * It never reads passwords, cookies or private chats, and it does not comment, join or go through groups.
+ * It never reads passwords, cookies or private chats, and it does not comment, join or react.
  */
 (() => {
 // The extension can put it again in a page that was already open. If the one that is there works, it stays.
@@ -12,7 +13,12 @@ const POST_MAX = 3000;
 const POSTS_MAX = 20;
 const EDITABLE = '[contenteditable="true"], textarea';
 /** Lines with nothing but names of buttons, how long ago it was, or loose letters. */
-const NOISE = /^((me gusta|comentar|compartir|responder|enviar|seguir|unirte|unirse|visitar|like|comment|share|reply|send|follow|join|visit|·|\d+ ?(min|h|d|sem)|\S)(\s+|$))+$/iu;
+const NOISE = /^((me gusta|comentar|compartir|responder|enviar|seguir|unirte|unirse|visitar|ver grupo|ver más|see more|view group|like|comment|share|reply|send|follow|join|visit|·|\d+ ?(min|h|d|sem)|\S)(\s+|$))+$/iu;
+
+const JOIN = /^(unirte( al grupo)?|unirme( al grupo)?|join( group)?|cancelar solicitud|cancel request)$/i;
+const INSIDE = /^(visitar|ver grupo|visit|view group)$/i;
+/** The tests make it shorter. */
+const PATIENCE = 1;
 
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 /** Facebook may draw emojis and line breaks its own way: only letters and numbers are compared. */
@@ -87,9 +93,75 @@ function readGroups() {
     let card = a;
     while (card.parentElement && card.parentElement !== root && [...card.parentElement.querySelectorAll('a[href*="/groups/"]')].every((o) => o.getAttribute('href').includes(`/groups/${id}`))) card = card.parentElement;
     const note = clean(card.innerText).split('\n').filter((l) => l !== name).join(' · ').slice(0, 200);
-    found.set(id, { title: name.slice(0, 150), url: `https://www.facebook.com/groups/${id}`, note });
+    const says = [...card.querySelectorAll('[role="button"], button, a')].map((b) => (b.getAttribute('aria-label') || b.innerText || '').trim());
+    // Whether the person is in it, when the page says so.
+    const member = says.some((s) => JOIN.test(s)) ? false : /^\/groups\/joins/.test(location.pathname) || says.some((s) => INSIDE.test(s)) ? true : null;
+    found.set(id, { title: name.slice(0, 150), url: `https://www.facebook.com/groups/${id}`, note, member });
   }
   return [...found.values()].filter((g) => g.title).slice(0, 60);
+}
+
+/** Waits until the page stops changing, or a few seconds: Facebook never stops altogether. */
+async function settled(max) {
+  let last = Date.now();
+  const start = last;
+  const o = new MutationObserver(() => (last = Date.now()));
+  o.observe(document, { childList: true, subtree: true });
+  while (Date.now() - last < 500 * PATIENCE && Date.now() - start < max * PATIENCE) await wait(100);
+  o.disconnect();
+}
+
+const LOOK_MS = 20_000;
+const STOPS = { sign_in: 'login', check: 'captcha', limited: 'blocked' };
+/**
+ * For a mission: reads the page going down a few screens, as far as it is told, and says what there was. It
+ * presses nothing. If Facebook asks to sign in, checks who is there or sets a limit, it stops and says so.
+ */
+async function look(screens) {
+  const end = Date.now() + LOOK_MS * PATIENCE;
+  const posts = new Map();
+  const groups = new Map();
+  const gather = () => {
+    for (const t of readPosts(null)) {
+      const key = same(t).slice(0, 160);
+      if (!posts.has(key) || posts.get(key).length < t.length) posts.set(key, t.slice(0, 1200));
+    }
+    for (const g of readGroups()) if (!groups.has(g.url)) groups.set(g.url, g);
+  };
+  const { origin, pathname, search } = location;
+  const page = (over) => ({ url: `https://www.facebook.com${pathname}${search}`, title: document.title.replace(/^\(\d+\+?\)\s*/, '').slice(0, 300), barrier: null, detail: null, text: '', elements: [], groups: [], ...over });
+  const stopped = () => {
+    const b = globalThis.juanitaFacebook.barrier?.();
+    return b && page({ barrier: STOPS[b.code] ?? 'blocked', detail: b.message });
+  };
+  if (pathname.startsWith('/messages') || !origin) return page({ barrier: 'blocked', detail: 'Tus mensajes no los leo.' });
+
+  // The page goes on drawing itself after it has "loaded".
+  await settled(6000);
+  gather();
+  while (!posts.size && !groups.size && Date.now() < end && !stopped()) {
+    await wait(400 * PATIENCE);
+    gather();
+  }
+  for (let i = 0; i < screens && Date.now() < end && !stopped(); i++) {
+    const before = [scrollY, document.documentElement.scrollHeight].join();
+    scrollBy({ top: innerHeight * 0.85 });
+    await settled(2500);
+    gather();
+    if ([scrollY, document.documentElement.scrollHeight].join() === before) break; // this is the end
+  }
+  const stop = stopped();
+  if (stop) return stop;
+  scrollTo({ top: 0 });
+  const main = document.querySelector('[role="main"]');
+  const name = globalThis.juanitaFacebook.groupId?.() && main?.querySelector('h1')?.innerText.trim();
+  const found = [...groups.values()];
+  const text = posts.size ? [...posts.values()].map((t, i) => `[Publicación ${i + 1}]\n${t}`).join('\n\n') : found.length ? found.map((g) => `${g.title}${g.note ? ` · ${g.note}` : ''}`).join('\n') : clean(main?.innerText ?? '');
+  return page({
+    text: `${name ? `Grupo: ${name}\n\n` : ''}${text}`.slice(0, 9000),
+    elements: found.slice(0, 60).map((g, i) => ({ ref: `e${i + 1}`, role: 'link', name: g.title, href: g.url })),
+    groups: found.slice(0, 200),
+  });
 }
 
 /** Replaces what is in the box, in the way that Facebook's editor accepts: as if the person pasted it. */
@@ -122,7 +194,11 @@ async function write(text, box = findBox()) {
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   if (sender.id !== chrome.runtime.id) return;
   if (msg?.type === 'read') respond(read());
-  if (msg?.type === 'groups') respond({ items: readGroups() });
+  if (msg?.type === 'groups') respond({ items: readGroups().map(({ title, url, note }) => ({ title, url, note })) });
+  if (msg?.type === 'look') {
+    look(Number(msg.screens) || 0).then((page) => respond({ page }), (err) => respond({ error: err.message }));
+    return true; // the answer comes later
+  }
   if (msg?.type === 'write') {
     write(String(msg.text)).then(respond);
     return true; // the answer comes later

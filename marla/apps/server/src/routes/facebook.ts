@@ -5,6 +5,7 @@ import { badRequest, notFound } from '../lib/errors.ts';
 import { aiComplete, extractJson } from '../ai/complete.ts';
 import { analyzeText, contentHash, GROUP_CAPABILITIES, parseImport, similarity, type ImportedItem } from '../connectors/facebook.ts';
 import { audit, recordActivity } from '../services/audit.ts';
+import { groupUrl } from '../services/communities.ts';
 import { requireAuth } from '../http/auth.ts';
 import { parseWith } from '../http/validate.ts';
 
@@ -93,6 +94,9 @@ export async function facebookRoutes(app: FastifyInstance) {
 
   app.post('/api/facebook/groups', async (req) => {
     const b = parseWith(groupBody, req.body);
+    // Juanita may have noted it before by herself: the same group is never there twice.
+    const known = (await prisma.facebookGroup.findMany({ where: { userId: req.user!.id } })).find((g) => groupUrl(g.url) === groupUrl(b.url));
+    if (known) return prisma.facebookGroup.update({ where: { id: known.id }, data: { name: b.name, notes: b.notes ?? known.notes, monitor: b.monitor ?? known.monitor, membership: b.membership ?? 'member' } });
     // Groups can never be "official": Meta removed the Groups API in 2024.
     return prisma.facebookGroup.create({ data: { userId: req.user!.id, name: b.name, url: b.url, notes: b.notes ?? null, monitor: b.monitor ?? true, membership: b.membership ?? 'member', mode: 'assisted' } });
   });

@@ -6,7 +6,7 @@
  * It wakes up every 30 seconds to say that the browser is there and to ask for work. While a mission is
  * using the browser it asks again right after each step, for ten minutes at most.
  */
-import { address, call, chromeAllows, Disconnected, handsOff, HOME, pair, read, siteOf, tellStop, VERSION, write } from './api.js';
+import { address, call, chromeAllows, Disconnected, FACEBOOK_SITE, handsOff, HOME, pair, privateInFacebook, read, siteOf, tellStop, VERSION, write } from './api.js';
 import { FACEBOOK, helper } from './front.js';
 
 const REVOLICO = 'https://www.revolico.com/';
@@ -139,14 +139,14 @@ async function run(job) {
 
 async function perform(job) {
   try {
-    if (!(await allowed(job.site))) return { ok: false, problem: 'no_permission', detail: `Chrome no deja entrar en ${job.site}` };
+    if (!(await allowed(job.site, job.kind === 'open' ? 'read' : 'execute'))) return { ok: false, problem: 'no_permission', detail: `Chrome no deja entrar en ${job.site}` };
     if ((await read('stopped')).stopped) return { ok: false, problem: 'refused', detail: 'Parada de emergencia' };
     return await DO[job.kind](job);
   } catch (err) {
     return { ok: false, problem: err.problem ?? 'error', detail: err.message };
   }
 }
-const allowed = async (site) => !handsOff(site) && (await chromeAllows(site));
+const allowed = async (site, level) => !handsOff(site, level) && (await chromeAllows(site));
 
 /** What was under way when Chrome closed or stopped the worker. Opening and writing are done again. A button is not:
  * nobody knows whether it was pressed. */
@@ -178,6 +178,7 @@ const deliver = () =>
 const DO = {
   async open({ missionId, site, payload }) {
     if (siteOf(payload.url) !== site) return { ok: false, problem: 'refused', detail: 'Esa dirección es de otro sitio' };
+    if (site === FACEBOOK_SITE) return readFacebook(missionId, payload);
     const tabId = await tabOf(missionId);
     const why = await afterLoading(tabId, () => chrome.tabs.update(tabId, { url: payload.url }));
     if (why === 'closed') return { ok: false, problem: 'stale', detail: 'Se cerró la pestaña' };
@@ -206,6 +207,24 @@ const DO = {
     }
   },
 };
+
+/** Facebook, only to read. In front, so that the person sees it: in a hidden tab Facebook does not draw it all. */
+async function readFacebook(missionId, { url, scroll = 0 }) {
+  const { pathname, search } = new URL(url);
+  if (privateInFacebook(pathname)) return { ok: false, problem: 'refused', detail: 'Esa parte de Facebook es privada y no la abro' };
+  const tabId = await tabOf(missionId);
+  const why = await afterLoading(tabId, () => chrome.tabs.update(tabId, { url: new URL(pathname + search, FACEBOOK).href, active: true }));
+  if (why === 'closed') return { ok: false, problem: 'stale', detail: 'Se cerró la pestaña' };
+  const tab = await chrome.tabs.get(tabId);
+  await chrome.windows.update(tab.windowId, { focused: true }).catch(() => undefined);
+  const now = tab.url ? siteOf(tab.url) : null;
+  if (now !== FACEBOOK_SITE) return { ok: true, page: { url, title: '', text: '', elements: [], barrier: now ? 'elsewhere' : 'error', detail: now ?? 'no se pudo abrir' } };
+  await helper(tabId);
+  const slow = new Promise((_, no) => setTimeout(() => no(new Error('Facebook no responde')), 40_000));
+  const r = await Promise.race([chrome.tabs.sendMessage(tabId, { type: 'look', screens: scroll }), slow]);
+  if (!r?.page) throw new Error(r?.error ?? 'Facebook no responde');
+  return { ok: true, page: r.page };
+}
 
 /* ------------------------------ Posts on Facebook ------------------------------ */
 

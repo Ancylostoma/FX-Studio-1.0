@@ -9,6 +9,8 @@ import { redactString } from '../lib/redact.ts';
 import { recordActivity } from '../services/audit.ts';
 import { conversationApprovals } from '../services/approvals.ts';
 import { publishEvent } from '../services/events.ts';
+import { autoLine } from '../services/facebookAuto.ts';
+import { wordsOfOrder } from '../services/given.ts';
 import { imagesForAi, ownMedia } from '../services/media.ts';
 import { BASE_SYSTEM, SPECIALISTS, contextBlock } from './prompts.ts';
 import type { AgentTool, ToolContext } from './toolKit.ts';
@@ -29,6 +31,7 @@ export interface RunAgentInput {
   documentIds?: string[];
   /** What the person themselves asked for. A specialist gets its task from the model, and this from the person. */
   personWords?: string;
+  order?: string;
 }
 
 export interface RunAgentResult {
@@ -146,7 +149,7 @@ export async function runAgent(input: RunAgentInput, providerOverride?: AiProvid
   const memories = await prisma.memory.findMany({ where: { userId: user.id }, orderBy: [{ pinned: 'desc' }, { updatedAt: 'desc' }], take: 25 });
   const waiting = run.conversationId ? await conversationApprovals(user.id, run.conversationId, ['pending']) : [];
   const system = BASE_SYSTEM + (specialist ? `\n\nRol especializado: ${specialist.prompt}` : '');
-  const context = contextBlock({ now: new Date(), timezone: user.timezone, userName: user.name, memories: memories.map((m) => m.content), locale: user.locale, pendingApprovals: waiting.map((a) => a.title) });
+  const context = contextBlock({ now: new Date(), timezone: user.timezone, userName: user.name, memories: memories.map((m) => m.content), locale: user.locale, pendingApprovals: waiting.map((a) => a.title), facebook: await autoLine(user.id) });
 
   const allTools = await buildTools(user, specialist ? { only: specialist.tools } : {});
   const tools = depth > 0 ? allTools.filter((t) => t.def.name !== 'delegate_to_specialist') : allTools;
@@ -154,6 +157,7 @@ export async function runAgent(input: RunAgentInput, providerOverride?: AiProvid
 
   let messages: NeutralMessage[] = [];
   let photos: MediaAsset[] = [];
+  let personWords = input.personWords ?? input.input;
   if (run.conversationId) {
     const history = await prisma.message.findMany({
       where: { conversationId: run.conversationId },
@@ -162,6 +166,7 @@ export async function runAgent(input: RunAgentInput, providerOverride?: AiProvid
       include: { media: { orderBy: { position: 'asc' }, include: { asset: true } } },
     });
     history.reverse();
+    if (input.trigger === 'chat') personWords = await wordsOfOrder(run.conversationId, history, input.input);
     photos = history.findLast((m) => m.media.length)?.media.map((x) => x.asset) ?? [];
     const documents = await prisma.document.findMany({ where: { userId: user.id, id: { in: history.flatMap((m) => m.documentIds) } }, select: { id: true, name: true } });
     const neutral = history.map((m) => toNeutral(m, documents));
@@ -180,10 +185,11 @@ export async function runAgent(input: RunAgentInput, providerOverride?: AiProvid
     runId: run.id,
     conversationId: run.conversationId,
     depth,
-    personWords: input.personWords ?? input.input,
+    personWords,
+    order: input.order ?? (input.trigger === 'chat' ? personWords : ''),
     photos: photos.map((p) => p.id),
     delegate: async (spec, task) => {
-      const sub = await runAgent({ userId: user.id, input: task, trigger: 'delegation', specialist: spec, parentRunId: run.id, depth: depth + 1, personWords: ctx.personWords }, providerOverride);
+      const sub = await runAgent({ userId: user.id, input: task, trigger: 'delegation', specialist: spec, parentRunId: run.id, depth: depth + 1, personWords: ctx.personWords, order: ctx.order }, providerOverride);
       return sub.output || '(el especialista no devolvió texto)';
     },
   };

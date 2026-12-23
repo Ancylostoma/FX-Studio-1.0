@@ -18,7 +18,7 @@
 | GitHub | Probado con datos simulados | Token fine-grained | Notificaciones, issues asignados, revisiones pendientes | Comentar en issue/PR |
 | Gmail + Google Calendar | Probado con datos simulados | OAuth2 + PKCE | Correos importantes sin leer, próximos eventos | Ninguna (enviar correo no implementado) |
 | Páginas de Facebook | Probado con datos simulados | OAuth de Meta | Publicaciones y comentarios de tus Páginas | Publicar textos y fotos, responder a comentarios |
-| Grupos de Facebook y perfil | **Bloqueado** como integración oficial. Publicar en tu Chrome: probado con una imitación de Facebook | Tu sesión de Chrome (Juanita no la ve) | Solo modo asistido (pegar) o importación | Publicar textos y fotos, con visto bueno cada vez |
+| Grupos de Facebook y perfil | **Bloqueado** como integración oficial. Publicar en tu Chrome: probado con una imitación de Facebook | Tu sesión de Chrome (Juanita no la ve) | Pegar, importar o leer en tu Chrome lo que ordenes | Publicar textos y fotos, con visto bueno cada vez o con «Facebook automático» |
 | Servidor MCP remoto | Probado con datos simulados | Cabecera/token | Herramientas con permiso `read` | Herramientas con permiso `action` |
 | API REST personalizada | Probado con datos simulados | Cabeceras | `GET` | Otros métodos |
 | Canva | Comprobado con una cuenta real: conectar, buscar y crear un diseño. Exportar, solo con datos simulados | OAuth (sin registrar ninguna app) | Buscar y leer diseños, listar carpetas | Crear y exportar diseños, siempre con aprobación |
@@ -94,11 +94,12 @@ Qué hace la sección **Anuncios** (y `create_ad` / `list_ads` en el chat):
 **En Facebook.** El icono de Juanita abre un panel al lado de la página, en el Chrome de la persona y con su sesión de siempre. Juanita no conoce la contraseña ni las cookies.
 
 - **Lee** el texto que hay en pantalla en el momento en que la persona pulsa un botón, o solo lo que haya marcado con el ratón. El panel enseña exactamente qué ha leído. «Mejorar lo que escribo» envía solo el texto de la persona. No lee los chats privados, no baja por la página y no guarda lo que lee.
-- **Publica lo que apruebes.** Abre el cuadro, escribe el texto, pone las fotos y pulsa «Publicar» una vez, solo después de «Publicar ahora» en Juanita. «Preparar en Facebook» llega hasta el último paso y lo deja ahí. Ver [docs/PUBLICAR.md](docs/PUBLICAR.md).
+- **Entra y lee cuando se lo ordenas,** si activaste «Facebook automático»: abre el grupo, baja unas pantallas y apunta lo que sirve para tu encargo. No pulsa nada al leer.
+- **Publica lo que apruebes.** Abre el cuadro, escribe el texto, pone las fotos y pulsa «Publicar» una vez, solo después de «Publicar ahora» en Juanita o de una orden tuya con «Facebook automático». «Preparar en Facebook» llega hasta el último paso y lo deja ahí. Ver [docs/PUBLICAR.md](docs/PUBLICAR.md).
 - **Comentarios, respuestas y correcciones:** los escribe en el cuadro que la persona abrió, y el botón lo pulsa ella.
 - **Riesgo que hay que conocer:** Meta [solo permite](https://developers.facebook.com/docs/development/terms-and-policies/automated-data-collection/) que un programa acceda a sus datos por su API o con permiso escrito, y ha demandado a empresas cuyas extensiones [recogían datos](https://about.fb.com/news/2021/01/combating-scraping-by-malicious-browser-extensions/). Leer una pantalla a petición de su dueño no es lo mismo, pero Meta no lo autoriza expresamente, y publicar con un programa en un grupo o en el perfil, tampoco. Podría limitar la cuenta.
 - **Conexión:** en *Centro de control* o en *Comunidades de Facebook* → «Conectar la extensión». Si Juanita está en otra dirección, «Conectar con un código». «Desconectar» está en la pestaña *Permisos* del panel y en *Centro de control*.
-- **Sin comprobar:** la página real de Facebook, que no es accesible desde el entorno de desarrollo. Está probada contra una imitación (`e2e/facebook.cjs`, `e2e/composer.cjs`), también con Lexical, el editor de textos de Meta. Si Facebook no acepta el texto, el panel lo dice y queda el botón de copiar.
+- **Sin comprobar:** la página real de Facebook, que no es accesible desde el entorno de desarrollo. Está probada contra una imitación (`e2e/facebook.cjs`, `e2e/composer.cjs`, `e2e/auto.cjs`), también con Lexical, el editor de textos de Meta. Si Facebook no acepta el texto, el panel lo dice y queda el botón de copiar.
 
 **En Revolico.** Abre el sitio y, cuando la persona lo pide, escribe título, descripción, precio, moneda y teléfono en el formulario que tiene delante. **Nunca pulsa Publicar, ni renueva, ni navega por el sitio.** Con el texto seleccionado en cualquier página, el menú del botón derecho lo lleva a Juanita para revisarlo o responderlo.
 

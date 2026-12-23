@@ -634,6 +634,12 @@ model Mission {
   waitReason     String?
   waitDetail     String?
   origin         String        @default("web") // web | extension | chat | suggestion | schedule
+  /// What the person wrote themselves when they asked for it. Null if the request was worded by Juanita.
+  words          String?
+  /// Their photos for what this mission publishes.
+  photos         String[]      @default([])
+  /// Where to tell how it ended.
+  conversationId String?
   scheduleId     String?
   approvedAt     DateTime?
   result         String?
@@ -865,6 +871,9 @@ model Publication {
   id              String             @id @default(cuid())
   userId          String
   conversationId  String?
+  /// The mission and the step that publish it.
+  missionId       String?
+  stepId          String?
   /// facebook_page | facebook_group | facebook_profile | other
   destinationType String?
   /// Id of the Page in Meta, or of the group in Juanita.
@@ -903,6 +912,7 @@ model Publication {
 
   @@index([userId, updatedAt])
   @@index([conversationId])
+  @@index([stepId])
   @@index([status, leaseUntil])
 }
 

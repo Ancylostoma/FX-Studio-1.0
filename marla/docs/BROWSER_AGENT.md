@@ -5,7 +5,7 @@ Este documento dice qué había antes, qué se cambió, cómo funciona ahora y q
 ## Lo primero: tres límites
 
 1. **«La nube» es el ordenador donde está instalada Juanita.** Si se instala en el PC de casa, con el PC apagado no trabaja nada. El servidor puede estar en otra máquina ([SERVIDOR.md](SERVIDOR.md)); entonces sí sigue con el PC apagado, menos los pasos que necesitan Chrome, que esperan.
-2. **Los encargos no trabajan en Facebook, Instagram, WhatsApp ni Revolico, ni con permiso.** Meta retiró la API de Grupos en abril de 2024 y sus normas no permiten que un programa lea, se una o comente; las de Revolico prohíben publicar y renovar con programas. La lista está en el servidor y repetida en la extensión. **Única excepción, desde la versión 1.3.0:** publicar en un grupo o en el perfil, con el visto bueno de cada publicación. No es una vía oficial. Ver [PUBLICAR.md](PUBLICAR.md).
+2. **En Instagram, WhatsApp y Revolico los encargos no trabajan, ni con permiso. En Facebook, solo leen y publican.** Meta retiró la API de Grupos en abril de 2024 y sus normas piden usar su API o tener su permiso; las de Revolico prohíben publicar y renovar con programas. Desde la versión 1.4.0, con el permiso «Facebook automático», Juanita entra en Facebook cuando se lo ordenas, lee y publica. No es una vía oficial y Meta puede limitar la cuenta. No se une, no comenta, no reacciona y no abre mensajes. Ver [PUBLICAR.md](PUBLICAR.md#facebook-automático-un-permiso-y-después-solo-órdenes).
 3. **No salta comprobaciones para humanos, inicios de sesión, pagos ni bloqueos.** Se para, lo dice y ofrece hacerlo a mano.
 
 ## Auditoría de lo que había (versión 1.1.0 de la extensión)
@@ -44,7 +44,7 @@ No se quitó ninguna función ni se duplicó ningún módulo.
 ```
 
 - **El servidor decide, la extensión ejecuta.** La extensión no tiene IA ni claves de IA. Recibe una sola cosa cada vez: abrir, escribir en un cuadro o pulsar un botón ya aprobado.
-- **El plan se compone de una lista cerrada** de pasos: reunir datos de conectores, comprobar conexiones, trabajar en una web, hacerlo a mano, analizar, comparar grupos, guardar y publicar en una *Página* de Facebook por la vía oficial. Lo que no cabe ahí aparece en el plan como no disponible, con su motivo y la alternativa.
+- **El plan se compone de una lista cerrada** de pasos: reunir datos de conectores, comprobar conexiones, trabajar en una web, hacerlo a mano, analizar, comparar grupos, leer la lista de tus grupos, guardar, publicar en una *Página* de Facebook por la vía oficial y publicar en un grupo o en el perfil. Lo que no cabe ahí aparece en el plan como no disponible, con su motivo y la alternativa.
 - **Estados** de un encargo: `created`, `planning`, `waiting_approval`, `waiting_browser`, `waiting_authorization`, `ready`, `running`, `verifying`, `completed`, `partially_completed`, `failed`, `paused`, `cancelled`.
 - **Coste:** unas décimas de céntimo por petición con el modelo económico; cada encargo muestra sus peticiones y su coste. Un paso con navegador usa 15 peticiones como mucho.
 
@@ -78,7 +78,7 @@ Cuatro niveles: **leer**, **rellenar sin enviar**, **pulsar con aprobación** y 
 
 ### Comunidades de Facebook
 
-«Busca grupos de Bayamo y hazme una lista» se convierte en: la persona abre la búsqueda con un botón y pulsa «Leer lo que veo» (nombre, enlace y lo que Facebook pone debajo, solo de lo que está en pantalla); Juanita los compara con los que ya tiene apuntados, los ordena por tema y zona, dice qué falta por saber y los guarda como «quiero unirme». Unirse lo pulsa la persona. La pertenencia se apunta solo cuando la persona la confirma.
+«Busca grupos de Bayamo y hazme una lista» se convierte en: Juanita abre la búsqueda y apunta nombre, enlace y lo que Facebook pone debajo (sin el permiso de Facebook, la abre la persona con un botón y pulsa «Leer lo que veo»); los compara con los que ya tiene apuntados, los ordena por tema y zona, dice qué falta por saber y los guarda como «quiero unirme». Unirse lo pulsa la persona. La pertenencia se apunta cuando la persona la confirma, cuando el grupo sale en su lista de Facebook o cuando se ve publicada una publicación suya allí.
 
 ### Ideas
 
@@ -101,7 +101,7 @@ Tareas vencidas, preguntas sin responder, conectores caídos, anuncios sin publi
 |---|---|---|
 | `apps/server/test/services/{missions,permissions,scheduler}.test.ts`, `test/api/extension.test.ts` | Servidor y PostgreSQL reales; modelo y navegador fingidos | Motor real, webs simuladas |
 | `e2e/agent.cjs` | Servidor, worker, extensión y Chromium reales; tienda local y modelo simulado | La pulsación en «Permitir» de Chrome está simulada: una prueba no puede hacerla |
-| `e2e/facebook.cjs`, `e2e/composer.cjs`, `e2e/extension.cjs` | Extensión real sobre imitaciones de Facebook y Revolico | Webs simuladas |
+| `e2e/facebook.cjs`, `e2e/composer.cjs`, `e2e/auto.cjs`, `e2e/extension.cjs` | Extensión real sobre imitaciones de Facebook y Revolico | Webs simuladas |
 
 `e2e/agent.cjs` cubre: conexión, plan, permiso por web, lectura en otra pestaña, formulario, edición antes de aprobar, una sola pulsación aunque muera el worker, pausa, STOP, cierre y vuelta de Chrome con una aprobación pendiente, y desconexión.
 
@@ -109,6 +109,6 @@ Tareas vencidas, preguntas sin responder, conectores caídos, anuncios sin publi
 
 ## Lo que se pidió y no se hizo así
 
-- **Unirse o comentar solo en grupos:** no existe una vía permitida. Se sustituye por el modo asistido. Publicar sí se hace desde la 1.3.0, una a una y con visto bueno: [PUBLICAR.md](PUBLICAR.md).
+- **Unirse o comentar solo en grupos:** no existe una vía permitida. Lo hace la persona, con la lista y los textos preparados. Leer y publicar sí, con su permiso: [PUBLICAR.md](PUBLICAR.md).
 - **Offscreen document y capturas de pantalla:** no hicieron falta. La página se lee por su texto y sus elementos accesibles, sin coordenadas; una captura mandaría a la IA más de lo necesario.
 - **Trabajo del navegador con Chrome cerrado:** imposible; espera y se dice.

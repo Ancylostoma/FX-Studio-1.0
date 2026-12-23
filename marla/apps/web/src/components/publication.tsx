@@ -261,6 +261,7 @@ export function PublicationCard({ first, approval, onDeleted }: { first: Publica
       </header>
 
       {facts}
+      {waiting?.why && <p className="text-sm text-amber-900 dark:text-amber-200">{waiting.why}</p>}
 
       {locked ? (
         <Preview text={p.text} photos={p.media.map((m) => ({ id: m.id, url: mediaAddress(m.viewUrl), alt: m.altText || m.name }))} />
@@ -342,8 +343,13 @@ export function PublicationCard({ first, approval, onDeleted }: { first: Publica
       {doing('publish') && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">{t('appr.running')}</p>}
       {said && !error && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">{said}</p>}
       {Boolean(error) && <p role="alert" className="text-sm text-red-600">{errMsg(error)}</p>}
-      {/* Only the official way can be approved in advance; in groups and in the profile, one by one. */}
-      {waiting && waiting.risk !== 'sensitive' && text === null && (
+      {/* In groups and in the profile there is one permission for all of them, with its own card. */}
+      {waiting && check?.way === 'browser' && (
+        <Link to="/publications" className="text-sm text-brand-600 underline">
+          {t('auto.link')}
+        </Link>
+      )}
+      {waiting && check && check.way !== 'browser' && text === null && (
         <LimitsForm publication={{ category: p.category, photos: p.media.length }} disabled={pending} onSubmit={(limits) => decide.mutate({ how: 'authorize', body: { version: waiting.version, ...limits } })} />
       )}
       {!over && <p className="text-xs text-slate-500">{t('pub.changed')} <When date={p.updatedAt} /></p>}
