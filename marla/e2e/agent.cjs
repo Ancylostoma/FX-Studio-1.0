@@ -70,7 +70,7 @@ run('Browser agent test', async (dir, after) => {
   await card.getByRole('button', { name: `Dar permiso en ${site}` }).waitFor();
   assert.deepEqual(visits, [], 'nor before they give permission for the site');
   await card.getByRole('button', { name: `Dar permiso en ${site}` }).click();
-  await panel.getByText(/^Web abierta: /).waitFor();
+  await panel.getByText(/^Tienes delante tu Juanita/).waitFor(); // what is in front, not the tab behind where it works
   await finished('Lavadoras de la tienda', /De más barata a más cara/);
   await panel.screenshot({ path: path.join(OUT, '18-agent-result.png') });
   assert.ok(visits.includes('/lavadoras') && !visits.includes('/comprar'), `visited: ${visits}`);

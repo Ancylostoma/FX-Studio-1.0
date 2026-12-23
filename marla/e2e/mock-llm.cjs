@@ -21,6 +21,14 @@ function forPanel(raw) {
 
 const textOf = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((b) => b.text ?? '').join('\n') : '');
 
+/** From the chat with photos: the publication to ask for. Its text says how many pictures really arrived. */
+function wantedPost(content) {
+  const asked = /en el grupo ([^:]+): ([\s\S]+?)(?:\n\n\[|$)/.exec(textOf(content));
+  if (!asked) return null;
+  const pictures = Array.isArray(content) ? content.filter((b) => ['image', 'image_url'].includes(b.type)).length : 0;
+  return { text: `${asked[2].trim()} (veo ${pictures} fotos)`, intent: 'publish', category: 'promotion', destination: { type: 'facebook_group', name: asked[1] } };
+}
+
 /** Missions: a plan taken from what was asked, and one thing at a time taken from the page that it was given. */
 function forMissions(body) {
   const system = `${textOf(body.system)}${body.messages.filter((m) => m.role === 'system').map((m) => textOf(m.content)).join('')}`;
@@ -74,8 +82,12 @@ function anthropic(body, req, res) {
   const lastUser = body.messages.findLastIndex((m) => m.role === 'user' && !(Array.isArray(m.content) && m.content.some((b) => b.type === 'tool_result')));
   if (body.messages.slice(0, lastUser).some((m) => Array.isArray(m.content) && m.content.some((b) => b.type === 'thinking'))) return refuse('thinking block bound to a different conversation');
   const answered = body.messages.length > lastUser + 1;
-  const content =
-    body.tools && !answered && /tarea/i.test(JSON.stringify(body.messages[lastUser]))
+  const post = body.tools && wantedPost(body.messages[lastUser]?.content);
+  const content = post
+    ? answered
+      ? [{ type: 'text', text: 'Revísala y pulsa «Publicar ahora».' }]
+      : [{ type: 'thinking', thinking: '', signature: 'sig' }, { type: 'tool_use', id: `toolu_${body.messages.length}`, name: 'prepare_publication', input: post }]
+    : body.tools && !answered && /tarea/i.test(JSON.stringify(body.messages[lastUser]))
       ? [{ type: 'thinking', thinking: '', signature: 'sig' }, { type: 'tool_use', id: `toolu_${body.messages.length}`, name: 'create_task', input: { title: 'Llamar al dentista' } }]
       : [{ type: 'thinking', thinking: '', signature: 'sig' }, { type: 'text', text: forMissions(body) ?? forPanel(JSON.stringify(body)) ?? (answered ? '[Verificado] Apunté la tarea del dentista.' : 'listo') }];
   send(200, {
@@ -125,15 +137,9 @@ http
           ],
         });
       }
-      // From the chat with photos: it asks for the publication, and says how many pictures it was really given.
-      const asked = textOf(last.content);
-      const group = /en el grupo ([^:]+): ([\s\S]+?)(?:\n\n\[|$)/.exec(asked);
-      if (last.role === 'user' && hasTools && group) {
-        const text = `${group[2].trim()} (veo ${last.content.filter?.((b) => b.type === 'image_url').length ?? 0} fotos)`;
-        const args = JSON.stringify({ text, intent: 'publish', category: 'promotion', destination: { type: 'facebook_group', name: group[1] } });
-        return send({ ...base, choices: [{ finish_reason: 'tool_calls', message: { role: 'assistant', content: null, tool_calls: [{ id: 'call_p', type: 'function', function: { name: 'prepare_publication', arguments: args } }] } }] });
-      }
-      if (last.role === 'tool' && /publicationId/.test(asked)) return send({ ...base, choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: asked.slice(asked.indexOf('Espera'), 400) } }] });
+      const post = last.role === 'user' && hasTools && wantedPost(last.content);
+      if (post) return send({ ...base, choices: [{ finish_reason: 'tool_calls', message: { role: 'assistant', content: null, tool_calls: [{ id: 'call_p', type: 'function', function: { name: 'prepare_publication', arguments: JSON.stringify(post) } }] } }] });
+      if (last.role === 'tool' && /publicationId/.test(String(last.content))) return send({ ...base, choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: 'Revísala y pulsa «Publicar ahora».' } }] });
       if (/anuncios clasificados/.test(String(body.messages[0]?.content))) {
         // Raw line breaks inside the string, as small local models write them.
         const ad = '{"title":"Bicicleta de montaña rueda 26","description":"Frenos nuevos y casco incluido.\n- Rueda 26\n- Un rayón en el cuadro","category":"Bicicletas","facebook":"🚲 Vendo mi bicicleta por 120 USD. ¿Te interesa?"}';
