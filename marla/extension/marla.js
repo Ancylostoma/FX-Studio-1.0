@@ -7,6 +7,8 @@ window.addEventListener('message', async (e) => {
     const res = await chrome.runtime.sendMessage({ type: 'marla:connect', code: e.data.code.slice(0, 20) }).catch(() => null);
     window.postMessage({ type: 'marla:connected', ok: Boolean(res?.ok), error: res?.error }, location.origin);
   }
+  // Something was approved here for this browser: it does not wait for the next half minute.
+  if (e.data?.type === 'marla:work') return void chrome.runtime.sendMessage({ type: 'marla:work' }).catch(() => undefined);
   if (e.data?.type !== 'marla:ad') return;
   const field = (k) => String(e.data.ad?.[k] ?? '').slice(0, 10000);
   const ad = Object.fromEntries(['title', 'description', 'category', 'price', 'contact'].map((k) => [k, field(k)]));

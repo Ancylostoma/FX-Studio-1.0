@@ -1,13 +1,13 @@
 import type { z } from 'zod';
-import type { JsonSchema } from './types.ts';
+import type { JsonSchema, NeutralImage } from './types.ts';
 import { resolveProvider } from './router.ts';
 import { recordActivity } from '../services/audit.ts';
 import { AppError } from '../lib/errors.ts';
 
 /** Single-shot generation (drafting, rewriting, summarizing): short jobs for the cheapest model. */
-export async function aiComplete(userId: string, system: string, prompt: string, opts: { maxTokens?: number; purpose?: string; json?: JsonSchema; think?: boolean; missionId?: string } = {}) {
+export async function aiComplete(userId: string, system: string, prompt: string, opts: { maxTokens?: number; purpose?: string; json?: JsonSchema; think?: boolean; missionId?: string; images?: NeutralImage[] } = {}) {
   const { provider } = await resolveProvider({ userId, purpose: opts.purpose ?? 'generación', missionId: opts.missionId }, 'light');
-  const res = await provider.chat({ system, messages: [{ role: 'user', content: prompt }], maxTokens: opts.maxTokens ?? 4000, json: opts.json, think: opts.think });
+  const res = await provider.chat({ system, messages: [{ role: 'user', content: prompt, images: opts.images }], maxTokens: opts.maxTokens ?? 4000, json: opts.json, think: opts.think });
   if (res.stopReason === 'refusal') throw new Error('El modelo rechazó la solicitud.');
   await recordActivity({
     userId,
@@ -61,10 +61,10 @@ export function extractJson<T>(text: string): T | null {
  * models: on a home PC it can take minutes and use up the whole answer. Some versions of Ollama only
  * respect the shape when the model does reason, so the second try allows it, with more room.
  */
-export async function askJson<T extends z.ZodType>(userId: string, schema: T, json: JsonSchema, system: string, prompt: string, purpose: string, missionId?: string): Promise<z.infer<T>> {
+export async function askJson<T extends z.ZodType>(userId: string, schema: T, json: JsonSchema, system: string, prompt: string, purpose: string, missionId?: string, images?: NeutralImage[]): Promise<z.infer<T>> {
   let answer = '';
   for (const attempt of [{ think: false, maxTokens: 3000 }, { think: undefined, maxTokens: 8000 }]) {
-    answer = await aiComplete(userId, system, prompt, { purpose, json, missionId, ...attempt });
+    answer = await aiComplete(userId, system, prompt, { purpose, json, missionId, images, ...attempt });
     const r = schema.safeParse(extractJson(answer));
     if (r.success) return r.data;
   }

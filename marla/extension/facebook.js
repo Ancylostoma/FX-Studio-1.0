@@ -1,11 +1,13 @@
 /**
- * Runs on Facebook, with the person's own session. It does nothing until they press a button in
- * Juanita's panel. Then it can do three things: read the text that is on the screen at that moment, read
- * the names and links of the groups that are on the screen, or write a text in the box that they opened.
+ * Runs on Facebook, with the person's own session. It does nothing until they press a button in Juanita.
+ * Then it can read the text that is on the screen at that moment, read the names and links of the groups
+ * that are on the screen, or write a text in the box that they opened. New posts are in composer.js.
  *
- * It never scrolls, opens pages, clicks or presses keys, and it never reads passwords, cookies or private
- * chats. Publishing, commenting and saving are Facebook's own buttons, and the person presses them.
+ * It never reads passwords, cookies or private chats, and it does not comment, join or go through groups.
  */
+(() => {
+// The extension can put it again in a page that was already open. If the one that is there works, it stays.
+if (globalThis.juanitaFacebook?.alive()) return;
 const POST_MAX = 3000;
 const POSTS_MAX = 20;
 const EDITABLE = '[contenteditable="true"], textarea';
@@ -91,8 +93,7 @@ function readGroups() {
 }
 
 /** Replaces what is in the box, in the way that Facebook's editor accepts: as if the person pasted it. */
-async function write(text) {
-  const box = findBox();
+async function write(text, box = findBox()) {
   if (!box) return { ok: false, reason: 'no_box' };
   const where = labelOf(box);
   box.focus({ preventScroll: true });
@@ -120,7 +121,6 @@ async function write(text) {
 
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   if (sender.id !== chrome.runtime.id) return;
-  if (msg?.type === 'where') respond({ url: location.href });
   if (msg?.type === 'read') respond(read());
   if (msg?.type === 'groups') respond({ items: readGroups() });
   if (msg?.type === 'write') {
@@ -128,3 +128,6 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     return true; // the answer comes later
   }
 });
+
+globalThis.juanitaFacebook = { alive: () => Boolean(chrome.runtime?.id), wait, same, onScreen, labelOf, textOf, clean, write };
+})();

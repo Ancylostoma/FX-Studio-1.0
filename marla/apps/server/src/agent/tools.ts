@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Approval, User } from '../generated/prisma/client.ts';
 import { prisma, asObject } from '../db.ts';
-import type { ToolDef, JsonSchema } from '../ai/types.ts';
+import type { JsonSchema } from '../ai/types.ts';
 import { permissionsOf } from '../connectors/base.ts';
 import { runConnectorCheck } from '../connectors/registry.ts';
 import { academicOverview, canvasSource, type CanvasConfig } from '../connectors/canvas.ts';
@@ -10,34 +10,13 @@ import { prepareArguments } from '../connectors/toolArguments.ts';
 import { presetOf } from '../connectors/mcpPresets.ts';
 import { customRestRequest } from '../connectors/customRest.ts';
 import { proposeAction } from '../services/approvals.ts';
+import { listPhotos, preparePublication } from './publicationTools.ts';
+import { obj, parse, type AgentTool } from './toolKit.ts';
 import { recordActivity } from '../services/audit.ts';
 import { adInput, notGiven, startAd, writeAd } from '../services/ads.ts';
 import { createMission } from '../services/missions/index.ts';
 import { SPECIALISTS } from './prompts.ts';
 import { TASK_PRIORITIES, TASK_STATUSES } from '@marla/shared';
-
-/**
- * Tool policy:
- *  read      — reads authorized information
- *  internal  — changes data inside Juanita only (tasks, memories, reminders)
- *  draft     — prepares content inside Juanita, never leaves it
- *  action    — external effect: executing the tool only creates an approval request
- */
-export type ToolKind = 'read' | 'internal' | 'draft' | 'action';
-
-export interface ToolContext {
-  user: User;
-  runId: string;
-  depth: number;
-  delegate?: (specialist: string, task: string) => Promise<string>;
-}
-
-export interface AgentTool {
-  def: ToolDef;
-  kind: ToolKind;
-  connector?: string;
-  execute(ctx: ToolContext, input: Record<string, unknown>): Promise<string>;
-}
 
 const proposedText = ({ id, status, error }: Approval) =>
   status === 'executed'
@@ -46,20 +25,7 @@ const proposedText = ({ id, status, error }: Approval) =>
       ? `Estaba autorizado de antemano, pero falló: ${error}`
       : `Acción propuesta y pendiente de aprobación (id ${id}). NO se ha ejecutado todavía. La persona la aprueba con el botón "Aprobar y ejecutar" que Juanita le muestra: dile que lo pulse. No le preguntes si la apruebas tú ni la propongas otra vez.`;
 
-const obj = (properties: Record<string, unknown>, required: string[] = []): JsonSchema => ({
-  type: 'object',
-  properties,
-  required,
-  additionalProperties: false,
-});
-
 const json = (v: unknown) => JSON.stringify(v, null, 1).slice(0, 15000);
-
-function parse<T extends z.ZodType>(schema: T, input: unknown): z.infer<T> {
-  const r = schema.safeParse(input);
-  if (!r.success) throw new Error(`Parámetros inválidos: ${r.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`);
-  return r.data;
-}
 
 /** Connectors whose data may be read by the agent (read + ai permission, connected or demo). */
 async function readableConnectors(userId: string) {
@@ -73,11 +39,6 @@ async function readableConnectors(userId: string) {
 /* ------------------------------ Actions ------------------------------ */
 
 const ACTION_SCHEMAS: Record<string, { connectorType: string; schema: z.ZodType; describe: (p: Record<string, unknown>) => string }> = {
-  'facebook_page.publish': {
-    connectorType: 'facebook_pages',
-    schema: z.object({ pageId: z.string().min(1), message: z.string().min(1).max(5000) }),
-    describe: (p) => `Publicar en la Página ${p.pageId}`,
-  },
   'facebook_page.reply': {
     connectorType: 'facebook_pages',
     schema: z.object({ pageId: z.string().min(1), commentId: z.string().min(1), message: z.string().min(1).max(3000) }),
@@ -523,13 +484,15 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
     }
   }
 
+  tools.push(listPhotos, preparePublication);
+
   // Generic external action proposal
   tools.push({
     kind: 'action',
     def: {
       name: 'propose_external_action',
       description:
-        'Propone una acción externa que la persona debe aprobar antes de ejecutarse. Acciones: facebook_page.publish {pageId,message}, facebook_page.reply {pageId,commentId,message}, github.comment {owner,repo,issue,body}, custom_rest.request {method,path,body}.',
+        'Propone una acción externa que la persona debe aprobar antes de ejecutarse. Acciones: facebook_page.reply {pageId,commentId,message}, github.comment {owner,repo,issue,body}, custom_rest.request {method,path,body}.',
       inputSchema: obj(
         {
           action: { type: 'string', enum: Object.keys(ACTION_SCHEMAS) },

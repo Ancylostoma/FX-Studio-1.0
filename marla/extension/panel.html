@@ -12,7 +12,7 @@
       <div class="grow">
         <h1>Juanita</h1>
         <p id="state" class="small" role="status"></p>
-        <p id="here" class="small" hidden></p>
+        <div id="here" hidden><span id="here-words" class="small"></span> <button id="here-fix" class="quiet small" hidden></button></div>
       </div>
       <button id="stop" class="stop" hidden>Parar todo</button>
     </header>
@@ -50,19 +50,21 @@
       <main id="chat" role="tabpanel" aria-labelledby="tab-chat">
         <div id="log" role="log" aria-label="Conversación">
           <div class="hint">
-            <p>Abre en Facebook lo que quieras revisar y elige:</p>
+            <p>¿Qué necesitas?</p>
+            <button data-start="Prepara una publicación: ">Preparar publicación</button>
             <button data-ask="Revisa lo que hay en pantalla: qué es importante, qué preguntas puedo contestar y si algo parece una estafa.">Revisar lo que veo</button>
-            <button data-start="Escríbeme una publicación: ">Escribir una publicación</button>
             <button data-mine data-ask="Mejora el texto que estoy escribiendo, sin cambiar lo que digo.">Mejorar lo que escribo</button>
-            <p class="small">También puedes marcar un texto con el ratón y pedirme algo sobre él. Para cosas de varios pasos, usa «Encargos».</p>
+            <p class="small">Dime qué quieres publicar y adjunta tus fotos: yo abro el cuadro de Facebook, escribo y las pongo. También puedes marcar un texto con el ratón y pedirme algo sobre él. Para cosas de varios pasos, usa «Encargos».</p>
           </div>
         </div>
         <form id="form">
           <label for="ask" class="sr">Qué necesitas</label>
+          <div id="attached"></div>
+          <p id="attached-note" class="small" hidden>Van con tu próxima publicación.</p>
           <textarea id="ask" rows="3" maxlength="4000" placeholder="Pídeme lo que necesites…" required></textarea>
-          <button class="go">Enviar</button>
+          <div class="row"><button type="button" id="attach">Adjuntar fotografías</button><button class="go">Enviar</button></div>
         </form>
-        <p class="small foot">Leo la pantalla solo cuando pulsas un botón. En Facebook, publicar, comentar y guardar los pulsas tú.</p>
+        <p class="small foot">Leo la pantalla solo cuando pulsas un botón. No publico nada hasta que pulsas «Publicar ahora» en esa publicación.</p>
       </main>
 
       <main id="missions" role="tabpanel" aria-labelledby="tab-missions" class="scroll" hidden>

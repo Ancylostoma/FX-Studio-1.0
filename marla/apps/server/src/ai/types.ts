@@ -6,9 +6,20 @@ export interface ToolCall {
   input: Record<string, unknown>;
 }
 
+/** A picture for the models that can see. `data` is base64. */
+export interface NeutralImage {
+  mimeType: string;
+  data: string;
+}
+
+/** What a model that cannot see gets instead of the pictures, so that it does not make them up. */
+export const cannotSee = (m: NeutralMessage) => `${m.content}\n\n(Hay ${m.images!.length} foto(s) adjunta(s), pero este modelo de IA no puede verlas. No describas lo que hay en ellas: si hace falta, pregúntaselo a la persona.)`;
+
 export interface NeutralMessage {
   role: 'user' | 'assistant' | 'tool';
   content: string;
+  /** user only */
+  images?: NeutralImage[];
   /** assistant only */
   toolCalls?: ToolCall[];
   /** tool only */

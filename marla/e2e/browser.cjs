@@ -23,7 +23,7 @@ exports.html = (res, page, status = 200) => res.writeHead(status, { 'content-typ
 exports.copyExtension = (dir, swap, granted = []) => {
   const ext = path.join(dir, 'extension');
   fs.cpSync(path.join(__dirname, '..', 'extension'), ext, { recursive: true });
-  for (const f of ['manifest.json', 'api.js', 'background.js']) {
+  for (const f of ['manifest.json', 'api.js', 'background.js', 'front.js', 'composer.js']) {
     const file = path.join(ext, f);
     let text = fs.readFileSync(file, 'utf8');
     for (const [from, to] of Object.entries(swap)) text = text.replaceAll(from, to);

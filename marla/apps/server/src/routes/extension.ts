@@ -11,6 +11,7 @@ import { createPairingCode, extensionOrigin, isOnline, pairDevice, refreshDevice
 import { publishEvent } from '../services/events.ts';
 import { assistOnPage, panelInput } from '../services/facebookPanel.ts';
 import { wakeWaiting } from '../services/missions/index.ts';
+import { browserOutcome, claimForBrowser, finishInBrowser } from '../services/publications.ts';
 
 const work = z.object({
   version: z.string().max(20),
@@ -21,6 +22,9 @@ const work = z.object({
   site: z.string().max(200).nullish(),
   /** The last job that reached it: any other one it was given got lost on the way. */
   last: z.string().max(60).optional(),
+  /** The same for publications, and whether it can take one now. */
+  lastPublication: z.string().max(60).optional(),
+  publishes: z.boolean().default(false),
   /** Seconds that it can wait for a job, while a mission is under way. */
   wait: z.number().int().min(0).max(20).default(0),
 });
@@ -68,17 +72,20 @@ export async function extensionRoutes(app: FastifyInstance) {
     reply.raw.on('close', () => (gone = !reply.raw.writableFinished));
     const idle = stopped || b.paused;
     await giveBack(device, b.last);
-    const job = idle ? null : b.wait ? await waitForJob(device, b.wait, () => gone) : await claimJob(device);
+    const publication = idle || !b.publishes ? null : await claimForBrowser(device, b.lastPublication);
+    const job = idle || publication ? null : b.wait ? await waitForJob(device, b.wait, () => gone) : await claimJob(device);
     const [busy, asks, open] = await Promise.all([
       prisma.missionStep.count({ where: { kind: 'browse', status: 'running', mission: { userId, status: { notIn: ['paused', ...MISSION_OVER] } } } }),
       attention(userId),
       prisma.mission.findMany({ where: { userId, status: { notIn: [...MISSION_OVER] } }, select: { id: true } }),
     ]);
     // "more": there is a mission working in the browser right now, so it is worth asking again soon.
-    return { job: job && { id: job.id, missionId: job.missionId, kind: job.kind, site: job.site, payload: job.payload }, more: !idle && (Boolean(job) || busy > 0), stopped, asks, missions: open.map((m) => m.id) };
+    return { job: job && { id: job.id, missionId: job.missionId, kind: job.kind, site: job.site, payload: job.payload }, publication, more: !idle && (Boolean(job) || busy > 0), stopped, asks, missions: open.map((m) => m.id) };
   });
 
   app.post<{ Params: { id: string } }>('/api/extension/jobs/:id/result', { preHandler: requireExtension }, async (req) => finishJob(req.device!, req.params.id, parseWith(jobResult, req.body)));
+
+  app.post<{ Params: { id: string } }>('/api/extension/publications/:id/result', { preHandler: requireExtension }, async (req) => finishInBrowser(req.device!, req.params.id, parseWith(browserOutcome, req.body)));
 
   /* ------------------------------ Helping on the page that is open ------------------------------ */
   app.post('/api/extension/assist', { preHandler: requireExtension, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {

@@ -36,7 +36,7 @@ async function answer(res) {
 }
 
 const keep = (k) => write({ access: k.access, accessUntil: Date.now() + k.expiresInSeconds * 1000, refresh: k.refresh, deviceId: k.deviceId });
-export const forget = () => store.remove(['access', 'accessUntil', 'refresh', 'deviceId', 'running', 'last', 'outbox', 'asked', 'stopped', 'stopChangedAt', 'tellStop']);
+export const forget = () => store.remove(['access', 'accessUntil', 'refresh', 'deviceId', 'running', 'last', 'publishing', 'lastPublication', 'outbox', 'asked', 'stopped', 'stopChangedAt', 'tellStop']);
 
 /** A key that works. Asked for by one at a time: the panel and the worker share it, and each renewal spends the last one. */
 function accessKey(spent) {
@@ -67,6 +67,29 @@ export async function call(path, options = {}) {
   return answer(res);
 }
 export const get = (path) => call(path, { method: 'GET' });
+
+/** Sends one photo, saying how much of it has gone. Only this old way of asking tells the progress. */
+export async function upload(file, onProgress, signal) {
+  const server = (await read('server')).server ?? HOME;
+  const key = await accessKey();
+  return new Promise((ok, no) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', `${server}/api/extension/media`);
+    x.setRequestHeader('authorization', `Bearer ${key}`);
+    x.setRequestHeader('x-juanita-request', crypto.randomUUID());
+    x.responseType = 'json';
+    x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    x.onload = () => (x.status < 300 ? ok(x.response) : no(new Error(x.response?.message || `Error ${x.status}`)));
+    x.onerror = () => no(new Offline('No se pudo enviar la foto: Juanita no responde.'));
+    x.onabort = () => no(new DOMException('Cancelada', 'AbortError'));
+    signal.addEventListener('abort', () => x.abort());
+    const form = new FormData();
+    form.append('file', file, file.name);
+    x.send(form);
+  });
+}
+/** Photos come in signed addresses that last a while. */
+export const address = async (path) => `${(await read('server')).server ?? HOME}${path}`;
 
 /** Exchanges the code that Juanita shows for the keys of this browser. */
 export async function pair(code, server = HOME) {
@@ -102,9 +125,9 @@ export async function listen(onEvent, signal) {
 
 /** Where Juanita never works alone, whatever the server says. The same list as in the server. */
 const HANDS_OFF = {
-  'facebook.com fb.com messenger.com instagram.com threads.com threads.net whatsapp.com meta.com': 'Meta no permite que un programa lea, comente, se una o publique por ti. Ahí te ayudo en «Hablar» y el botón lo pulsas tú.',
-  'revolico.com': 'Revolico prohíbe publicar y renovar con programas. Ahí te relleno el formulario y publicas tú.',
-  'accounts.google.com login.microsoftonline.com appleid.apple.com paypal.com stripe.com binance.com coinbase.com': 'Es un sitio de identidad o de dinero: hazlo tú en su página.',
+  'facebook.com fb.com messenger.com instagram.com threads.com threads.net whatsapp.com meta.com': 'ahí no hago encargos sola. Te ayudo en «Hablar»: preparo la publicación con tus fotos y sale cuando pulsas «Publicar ahora».',
+  'revolico.com': 'prohíbe publicar y renovar con programas. Ahí te relleno el formulario y publicas tú.',
+  'accounts.google.com login.microsoftonline.com appleid.apple.com paypal.com stripe.com binance.com coinbase.com': 'es un sitio de identidad o de dinero. Hazlo tú en su página.',
 };
 export const handsOff = (site) => Object.entries(HANDS_OFF).find(([sites]) => sites.split(' ').some((s) => site === s || site.endsWith(`.${s}`)))?.[1] ?? null;
 

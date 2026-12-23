@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CONTENT_CATEGORIES, MAX_PHOTOS } from '@marla/shared';
 import type { Approval, Authorization } from '../generated/prisma/client.ts';
 import { asObject, prisma } from '../db.ts';
 import { AppError, notFound } from '../lib/errors.ts';
@@ -20,6 +21,10 @@ export const conditionsInput = z.object({
   /** Only between these hours of the person's day (from included, to excluded). */
   fromHour: z.number().int().min(0).max(23).optional(),
   toHour: z.number().int().min(1).max(24).optional(),
+  /** Only publications of this kind. */
+  category: z.enum(CONTENT_CATEGORIES).optional(),
+  /** Photos that it can take. Unless it is said, none: a rule about texts does not send pictures. */
+  maxPhotos: z.number().int().min(0).max(MAX_PHOTOS).optional(),
 });
 export type Conditions = z.infer<typeof conditionsInput>;
 
@@ -45,6 +50,8 @@ export function meets(c: Conditions, payload: Record<string, unknown>, timezone:
   const content = payload.form ? contentOf((payload.form as { value?: string }[]).map((f) => f.value)) : contentOf(payload.message ?? payload.body ?? payload.arguments ?? payload);
   if (c.contains && !content.toLowerCase().includes(c.contains.toLowerCase())) return false;
   if (c.maxLength && content.length > c.maxLength) return false;
+  if (c.category && payload.category !== c.category) return false;
+  if (Array.isArray(payload.media) && payload.media.length > (c.maxPhotos ?? 0)) return false;
   if (c.fromHour !== undefined || c.toHour !== undefined) {
     const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: timezone }).format(now));
     if (hour < (c.fromHour ?? 0) || hour >= (c.toHour ?? 24)) return false;

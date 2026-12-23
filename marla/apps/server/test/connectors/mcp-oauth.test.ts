@@ -13,7 +13,7 @@ import { callApprovedMcpTool, callMcpTool, resultLinks } from '../../src/connect
 import { mcpAccessToken, type McpCredentials } from '../../src/connectors/mcpOAuth.ts';
 import { MCP_PRESETS } from '../../src/connectors/mcpPresets.ts';
 import { buildTools } from '../../src/agent/tools.ts';
-import { createUser, makeApp, resetDb } from '../helpers.ts';
+import { createUser, makeApp, resetDb, NO_FILES } from '../helpers.ts';
 
 /* A strict OAuth authorization server + MCP server shaped like Canva's: dynamic client registration,
  * PKCE, resource indicators, short-lived tokens and refresh tokens that work only once. */
@@ -291,7 +291,7 @@ describe('Canva through its official MCP server (OAuth)', () => {
     const conv = await prisma.conversation.create({ data: { userId: user.id, title: 'x' } });
     const run = await prisma.agentRun.create({ data: { userId: user.id, conversationId: conv.id, trigger: 'chat', input: 'x', status: 'awaiting_approval' } });
     state.pollsUntilDone = 1;
-    await create.execute({ user: u, runId: run.id, depth: 0 }, { brief: LONG });
+    await create.execute({ user: u, runId: run.id, depth: 0, ...NO_FILES }, { brief: LONG });
     expect(state.calls.filter((x) => x.tool === 'create-design')).toHaveLength(0);
     const approval = await prisma.approval.findFirstOrThrow({ where: { userId: user.id } });
     expect(approval.title).toBe('Crear un diseño nuevo en Canva');
@@ -312,7 +312,7 @@ describe('Canva through its official MCP server (OAuth)', () => {
     const conv = await prisma.conversation.create({ data: { userId: user.id, title: 'x' } });
     const run = await prisma.agentRun.create({ data: { userId: user.id, conversationId: conv.id, trigger: 'chat', input: 'x', status: 'awaiting_approval' } });
     state.pollsUntilDone = 1;
-    const propose = (args: Record<string, unknown>) => create.execute({ user: u, runId: run.id, depth: 0 }, args);
+    const propose = (args: Record<string, unknown>) => create.execute({ user: u, runId: run.id, depth: 0, ...NO_FILES }, args);
     const answer = await propose(input);
     const chat = async () => (await app.inject({ method: 'GET', url: `/api/conversations/${conv.id}`, headers: auth })).json();
     const approve = async (approvalId: string) => (await app.inject({ method: 'POST', url: `/api/approvals/${approvalId}/approve`, headers: auth })).json();

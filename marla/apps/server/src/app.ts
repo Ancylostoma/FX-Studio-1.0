@@ -25,6 +25,7 @@ import { adRoutes } from './routes/ads.ts';
 import { aiRoutes } from './routes/ai.ts';
 import { extensionRoutes } from './routes/extension.ts';
 import { controlRoutes } from './routes/control.ts';
+import { mediaFiles, publicationRoutes } from './routes/publications.ts';
 import { requireAuth, requireExtension } from './http/auth.ts';
 import { dashboardRoutes } from './routes/dashboard.ts';
 
@@ -110,6 +111,9 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
   await app.register(extensionRoutes);
   await app.register(controlRoutes('/api/control', requireAuth, 'web'));
   await app.register(controlRoutes('/api/extension/control', requireExtension, 'extension'));
+  await app.register(publicationRoutes('/api', requireAuth));
+  await app.register(publicationRoutes('/api/extension', requireExtension));
+  await app.register(mediaFiles);
   await app.register(dashboardRoutes);
 
   // Optional: serve the built web app from the API (single-container deployment).

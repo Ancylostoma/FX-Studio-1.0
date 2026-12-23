@@ -1,60 +1,11 @@
 /** Missions, ideas and permissions in the panel. Juanita's server keeps it all: here it is only shown and answered. */
-import { call, chromeAllows, get, handsOff, listen, originsOf, read, siteOf, write } from './api.js';
+import { call, get, handsOff, listen, originsOf, read, siteOf, write } from './api.js';
+import { readForStep } from './front.js';
+import { publicationCard, publicationChanged } from './posts.js';
 import { $, button, cards, el, field, link, money, p, row, when } from './ui.js';
 
 /** The panel puts here how to move to another part. */
 export const control = {};
-
-/* ------------------------------ The page that the person has in front ------------------------------ */
-
-const activeTab = async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
-/** The address of the tab in front. Chrome only tells it with permission; in Facebook and Revolico their helper does. */
-export async function whereAmI() {
-  const tab = await activeTab();
-  if (!tab) return null;
-  return siteOf(tab.url ?? (await chrome.tabs.sendMessage(tab.id, { type: 'where' }).catch(() => null))?.url ?? '');
-}
-export const activePage = {
-  /** Facebook has a helper of its own, that reads and writes only when asked from here. */
-  async facebook(msg) {
-    try {
-      return await chrome.tabs.sendMessage((await activeTab()).id, msg);
-    } catch {
-      throw new Error('No veo Facebook en esta ventana. Ábrelo en la pestaña de al lado y, si ya estaba abierto, recarga la página (F5).');
-    }
-  },
-  async read() {
-    const tab = await activeTab();
-    const facebook = await chrome.tabs.sendMessage(tab.id, { type: 'read' }).catch(() => null);
-    if (facebook) return facebook;
-    const page = await look(tab);
-    if (!page) throw new Error('No puedo leer esta página. En Facebook, ábrelo en la pestaña de al lado y recarga (F5). En otra web, dame permiso en «Permisos».');
-    return { title: page.title, posts: page.text ? page.text.match(/[\s\S]{1,2900}/g).slice(0, 5) : [], selection: '', box: null };
-  },
-};
-
-/** Reads the open page if it is of an authorized site. */
-async function look(tab) {
-  const site = tab?.url && siteOf(tab.url);
-  if (!site || handsOff(site) || !(await chromeAllows(site))) return null;
-  const target = { tabId: tab.id };
-  await chrome.scripting.executeScript({ target, files: ['page.js'] });
-  const [r] = await chrome.scripting.executeScript({ target, func: () => globalThis.juanita.look() });
-  return r.result;
-}
-
-/** What is on the screen, for a step that the person does by hand. */
-async function readForStep() {
-  const tab = await activeTab();
-  const groups = await chrome.tabs.sendMessage(tab.id, { type: 'groups' }).catch(() => null);
-  if (groups) {
-    const page = await activePage.facebook({ type: 'read' });
-    return { items: groups.items, text: page.selection || page.posts.join('\n\n') };
-  }
-  const page = await look(tab);
-  if (!page) throw new Error('No puedo leer esta página. Copia lo que necesites y pégalo en el cuadro.');
-  return { items: [], text: page.text };
-}
 
 /* ------------------------------ Missions ------------------------------ */
 
@@ -109,7 +60,15 @@ function contents(a) {
   return Object.entries(from).filter(([k, v]) => names[k] && typeof v === 'string').map(([k, v]) => ({ key: k, name: names[k], value: v }));
 }
 
+/** A publication has its own card, with its photos: the button to publish it is the approval. */
+function publicationToApprove(id) {
+  const box = el('div', {});
+  get(`publications/${id}`).then((x) => box.replaceChildren(publicationCard(x)), (err) => box.replaceChildren(p(err.message, 'small bad')));
+  return box;
+}
+
 function approvalCard(a) {
+  if (a.payload.publicationId) return publicationToApprove(a.payload.publicationId);
   const parts = contents(a).map((c) => ({ ...c, input: el('textarea', { value: c.value, rows: Math.min(8, 1 + Math.ceil(c.value.length / 45)) }) }));
   const number = (value, max) => el('input', { type: 'number', min: 1, max, value, required: true });
   const [times, perDay, days, contains] = [number(5, 200), number(1, 200), number(7, 90), el('input', { maxLength: 200 })];
@@ -334,6 +293,7 @@ export function start() {
       await refresh();
       await listen((e) => {
         if (['mission', 'browser', 'approval', 'suggestion', 'automation'].includes(e.type)) soon();
+        if (e.type === 'publication') publicationChanged(e.publicationId);
         // With the panel open there is no need to wait for the next half minute.
         if (e.type === 'browser' && e.change === 'job') void chrome.runtime.sendMessage({ type: 'work' }).catch(() => undefined);
       }, mine.signal).catch(() => undefined);

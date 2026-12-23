@@ -10,6 +10,7 @@ import { checkSystem, setStatus } from './services/system.ts';
 import { runAgent } from './agent/runner.ts';
 import { recoverJobs } from './services/browserJobs.ts';
 import { advanceMission, wakeDueMissions } from './services/missions/run.ts';
+import { recoverPublications } from './services/publications.ts';
 import { refreshAllSuggestions } from './services/suggestions.ts';
 
 /* Background worker: runs independently of browsers and phones.
@@ -33,8 +34,8 @@ async function main() {
       throw err;
     }
   });
-  await workChats(async ({ runId, userId, input, conversationId }) => {
-    const r = await runAgent({ runId, userId, input, trigger: 'chat', conversationId });
+  await workChats(async ({ runId, userId, input, conversationId, mediaIds, documentIds }) => {
+    const r = await runAgent({ runId, userId, input, trigger: 'chat', conversationId, mediaIds, documentIds });
     return { status: r.run.status };
   });
   await workMissions(async (id) => {
@@ -54,6 +55,7 @@ async function main() {
       const created = await schedulerTick();
       const resumed = await resumeBudgetWaiters();
       await recoverJobs();
+      await recoverPublications();
       await wakeDueMissions();
       if (resumed) log('resumed after budget', { count: resumed });
       if (created.length) log('scheduled', { count: created.length });

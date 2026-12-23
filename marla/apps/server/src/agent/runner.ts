@@ -1,4 +1,4 @@
-import type { AgentRun, Message } from '../generated/prisma/client.ts';
+import type { AgentRun, MediaAsset, Message } from '../generated/prisma/client.ts';
 import { config } from '../config.ts';
 import { prisma, Prisma } from '../db.ts';
 import { resolveProvider } from '../ai/router.ts';
@@ -9,8 +9,10 @@ import { redactString } from '../lib/redact.ts';
 import { recordActivity } from '../services/audit.ts';
 import { conversationApprovals } from '../services/approvals.ts';
 import { publishEvent } from '../services/events.ts';
+import { imagesForAi, ownMedia } from '../services/media.ts';
 import { BASE_SYSTEM, SPECIALISTS, contextBlock } from './prompts.ts';
-import { buildTools, type AgentTool, type ToolContext } from './tools.ts';
+import type { AgentTool, ToolContext } from './toolKit.ts';
+import { buildTools } from './tools.ts';
 
 export interface RunAgentInput {
   userId: string;
@@ -22,6 +24,11 @@ export interface RunAgentInput {
   specialist?: string;
   parentRunId?: string;
   depth?: number;
+  /** Photos and documents that the person sends with this message. */
+  mediaIds?: string[];
+  documentIds?: string[];
+  /** What the person themselves asked for. A specialist gets its task from the model, and this from the person. */
+  personWords?: string;
 }
 
 export interface RunAgentResult {
@@ -35,10 +42,21 @@ const PURPOSE = { chat: 'conversación', schedule: 'revisión programada', manua
 
 const HISTORY_LIMIT = 40;
 
-export function toNeutral(m: Message): NeutralMessage {
+type WithFiles = Message & { media?: { asset: MediaAsset }[] };
+
+/** The model reads which files came with a message and how to name them. The pictures themselves go apart. */
+function withFiles(content: string, photos: MediaAsset[], documents: { id: string; name: string }[]): string {
+  const lines = [
+    ...photos.map((p) => `- foto ${p.id}: «${p.name}», ${p.width}×${p.height}`),
+    ...documents.map((d) => `- documento ${d.id}: «${d.name}» (léelo con read_document)`),
+  ];
+  return lines.length ? `${content}${content ? '\n\n' : ''}[Archivos que adjunta la persona]\n${lines.join('\n')}` : content;
+}
+
+export function toNeutral(m: WithFiles, documents: { id: string; name: string }[] = []): NeutralMessage {
   return {
     role: m.role as NeutralMessage['role'],
-    content: m.content,
+    content: withFiles(m.content, m.media?.map((x) => x.asset) ?? [], documents.filter((d) => m.documentIds.includes(d.id))),
     toolCalls: (m.toolCalls as ToolCall[] | null) ?? undefined,
     toolCallId: m.toolCallId ?? undefined,
     toolName: m.toolName ?? undefined,
@@ -98,7 +116,7 @@ export async function runAgent(input: RunAgentInput, providerOverride?: AiProvid
     const msg = 'La parada de emergencia está activa. Reanuda las automatizaciones en Ajustes y seguridad para que pueda trabajar.';
     await setStatus('paused', { error: 'Parada de emergencia activa', finishedAt: new Date() });
     if (run.conversationId) {
-      await persistMessage(run.conversationId, run.id, { role: 'user', content: input.input });
+      await persistMessage(run.conversationId, run.id, { role: 'user', content: input.input }, { media: (await ownMedia(user.id, input.mediaIds ?? [])).map((m) => m.id), documents: input.documentIds });
       await persistMessage(run.conversationId, run.id, { role: 'assistant', content: msg });
     }
     return { run, output: msg };
@@ -135,24 +153,37 @@ export async function runAgent(input: RunAgentInput, providerOverride?: AiProvid
   const byName = new Map<string, AgentTool>(tools.map((t) => [t.def.name, t]));
 
   let messages: NeutralMessage[] = [];
+  let photos: MediaAsset[] = [];
   if (run.conversationId) {
     const history = await prisma.message.findMany({
       where: { conversationId: run.conversationId },
       orderBy: { createdAt: 'desc' },
       take: HISTORY_LIMIT,
+      include: { media: { orderBy: { position: 'asc' }, include: { asset: true } } },
     });
-    messages = trimHistory(history.reverse().map(toNeutral));
+    history.reverse();
+    photos = history.findLast((m) => m.media.length)?.media.map((x) => x.asset) ?? [];
+    const documents = await prisma.document.findMany({ where: { userId: user.id, id: { in: history.flatMap((m) => m.documentIds) } }, select: { id: true, name: true } });
+    const neutral = history.map((m) => toNeutral(m, documents));
+    // The last photos go on being seen while they are talked about, unless new ones come now.
+    if (photos.length && !input.mediaIds?.length) neutral[history.findLastIndex((m) => m.media.length)]!.images = await imagesForAi(photos.map((p) => p.id));
+    messages = trimHistory(neutral);
   }
-  const userMsg: NeutralMessage = { role: 'user', content: input.input };
-  messages.push(userMsg);
-  if (run.conversationId) await persistMessage(run.conversationId, run.id, userMsg);
+  const sent = await ownMedia(user.id, input.mediaIds ?? []);
+  if (sent.length) photos = sent;
+  const documents = await prisma.document.findMany({ where: { userId: user.id, id: { in: input.documentIds ?? [] } }, select: { id: true, name: true } });
+  messages.push({ role: 'user', content: withFiles(input.input, sent, documents), images: sent.length ? await imagesForAi(sent.map((p) => p.id)) : undefined });
+  if (run.conversationId) await persistMessage(run.conversationId, run.id, { role: 'user', content: input.input }, { media: sent.map((p) => p.id), documents: documents.map((d) => d.id) });
 
   const ctx: ToolContext = {
     user,
     runId: run.id,
+    conversationId: run.conversationId,
     depth,
+    personWords: input.personWords ?? input.input,
+    photos: photos.map((p) => p.id),
     delegate: async (spec, task) => {
-      const sub = await runAgent({ userId: user.id, input: task, trigger: 'delegation', specialist: spec, parentRunId: run.id, depth: depth + 1 }, providerOverride);
+      const sub = await runAgent({ userId: user.id, input: task, trigger: 'delegation', specialist: spec, parentRunId: run.id, depth: depth + 1, personWords: ctx.personWords }, providerOverride);
       return sub.output || '(el especialista no devolvió texto)';
     },
   };
@@ -267,7 +298,7 @@ async function executeToolCall(ctx: ToolContext, byName: Map<string, AgentTool>,
   }
 }
 
-async function persistMessage(conversationId: string, runId: string, m: NeutralMessage) {
+async function persistMessage(conversationId: string, runId: string, m: NeutralMessage, files: { media?: string[]; documents?: string[] } = {}) {
   const row = await prisma.message.create({
     data: {
       conversationId,
@@ -279,6 +310,8 @@ async function persistMessage(conversationId: string, runId: string, m: NeutralM
       toolName: m.toolName ?? null,
       providerPayload: m.providerPayload ? (m.providerPayload as Prisma.InputJsonValue) : Prisma.JsonNull,
       providerKind: m.providerKind ?? null,
+      documentIds: files.documents ?? [],
+      media: { create: (files.media ?? []).map((assetId, position) => ({ assetId, position })) },
     },
   });
   await prisma.conversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } });

@@ -97,3 +97,6 @@ export async function pairBrowser(app: FastifyInstance, auth: Record<string, str
   const keys = (await app.inject({ method: 'POST', url: '/api/extension/pair', remoteAddress: someAddress(), headers: { origin: EXTENSION_ORIGIN }, payload: { code, name: 'Chrome de prueba', version: '1.2.0' } })).json() as { access: string; refresh: string; deviceId: string };
   return { ...keys, headers: { authorization: `Bearer ${keys.access}`, origin: EXTENSION_ORIGIN } as Record<string, string> };
 }
+
+/** What a tool gets besides the person and the run, when it does not matter for the test. */
+export const NO_FILES = { conversationId: null, personWords: '', photos: [] };

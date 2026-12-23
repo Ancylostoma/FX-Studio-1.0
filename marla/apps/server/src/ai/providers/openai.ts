@@ -1,5 +1,5 @@
 import type { AiProvider, ChatRequest, ChatResponse, NeutralMessage, StopReason } from '../types.ts';
-import { ProviderError } from '../types.ts';
+import { cannotSee, ProviderError } from '../types.ts';
 import { fetchWithRetry } from '../../lib/http.ts';
 
 interface OaiToolCall {
@@ -8,10 +8,12 @@ interface OaiToolCall {
   function: { name: string; arguments: string };
 }
 
-export function toOpenAiMessages(system: string, messages: NeutralMessage[]) {
+export function toOpenAiMessages(system: string, messages: NeutralMessage[], sees = true) {
   const out: Array<Record<string, unknown>> = [{ role: 'system', content: system }];
   for (const m of messages) {
-    if (m.role === 'user') out.push({ role: 'user', content: m.content });
+    if (m.role === 'user' && m.images?.length)
+      out.push({ role: 'user', content: sees ? [...m.images.map((i) => ({ type: 'image_url', image_url: { url: `data:${i.mimeType};base64,${i.data}` } })), { type: 'text', text: m.content }] : cannotSee(m) });
+    else if (m.role === 'user') out.push({ role: 'user', content: m.content });
     else if (m.role === 'tool') out.push({ role: 'tool', tool_call_id: m.toolCallId, content: m.content });
     else {
       const msg: Record<string, unknown> = { role: 'assistant', content: m.content || null };
@@ -75,15 +77,23 @@ export class OpenAiCompatibleProvider implements AiProvider {
         function: { name: t.name, description: t.description, parameters: t.inputSchema },
       }));
     }
-    const res = await fetchWithRetry(`${this.baseUrl.replace(/\/$/, '')}/chat/completions`, {
-      method: 'POST',
-      headers: this.headers(),
-      body: JSON.stringify(body),
-      timeoutMs: 120000,
-      // A paid request whose connection broke may already be charged: repeating it would pay twice.
-      attempts: this.external ? 1 : 3,
-    });
-    const text = await res.text();
+    const send = () =>
+      fetchWithRetry(`${this.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+        method: 'POST',
+        headers: this.headers(),
+        body: JSON.stringify(body),
+        timeoutMs: 120000,
+        // A paid request whose connection broke may already be charged: repeating it would pay twice.
+        attempts: this.external ? 1 : 3,
+      });
+    let res = await send();
+    let text = await res.text();
+    // The model does not take pictures: it was refused before doing anything, and it goes again without them.
+    if ((res.status === 400 || res.status === 404 || res.status === 422) && req.messages.some((m) => m.images?.length)) {
+      body.messages = toOpenAiMessages(req.system + (req.context ?? ''), req.messages, false);
+      res = await send();
+      text = await res.text();
+    }
     if (!res.ok) throw new ProviderError(`Proveedor ${res.status}: ${text.slice(0, 300)}`, res.status);
     const data = JSON.parse(text) as {
       model?: string;

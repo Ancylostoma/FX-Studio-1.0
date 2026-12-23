@@ -16,8 +16,8 @@ import { publishEvent } from './events.ts';
 const NO_AUTOMATION: { sites: string[]; reason: string; byHand: string }[] = [
   {
     sites: ['facebook.com', 'fb.com', 'messenger.com', 'instagram.com', 'threads.com', 'threads.net', 'whatsapp.com', 'meta.com'],
-    reason: 'Meta no permite que un programa lea grupos, se una, comente o publique por ti, y cerró en 2024 la vía oficial para grupos.',
-    byHand: 'Tú abres la página y pulsas el botón final; Juanita prepara el texto, lee lo que tengas en pantalla cuando se lo pidas y lleva la cuenta.',
+    reason: 'Los encargos no trabajan solos en Facebook: Meta no permite que un programa lea grupos, se una o comente por ti, y cerró en 2024 la vía oficial para grupos.',
+    byHand: 'Publicar sí se puede, de una en una: prepara la publicación con sus fotos y pulsa «Publicar ahora». Para leer, Juanita mira lo que tengas en pantalla cuando se lo pidas.',
   },
   {
     sites: ['revolico.com'],

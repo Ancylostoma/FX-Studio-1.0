@@ -63,6 +63,8 @@ model User {
   sites         SitePermission[]
   authorizations Authorization[]
   suggestions   Suggestion[]
+  media         MediaAsset[]
+  publications  Publication[]
 }
 
 model Session {
@@ -190,8 +192,11 @@ model Message {
   toolCallId     String?
   toolName       String?
   runId          String?
+  /// Documents of the person that go with this message. Its photos are in MessageMedia.
+  documentIds    String[]     @default([])
   createdAt      DateTime     @default(now())
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  media          MessageMedia[]
 
   @@index([conversationId, createdAt])
 }
@@ -804,4 +809,116 @@ model Suggestion {
 
   @@unique([userId, dedupeKey])
   @@index([userId, status])
+}
+
+/// A photo of the person. Its bytes are in MediaBlob and only leave through their own session or a signed,
+/// temporary address. The same file sent twice is kept once.
+model MediaAsset {
+  id           String             @id @default(cuid())
+  userId       String
+  sha256       String
+  name         String
+  mimeType     String
+  size         Int
+  width        Int
+  height       Int
+  animated     Boolean            @default(false)
+  /// clean | not_scanned (there is no antivirus configured)
+  scan         String             @default("not_scanned")
+  /// Goes forward every time it is used. What a publication under way needs is never deleted.
+  expiresAt    DateTime
+  createdAt    DateTime           @default(now())
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  blobs        MediaBlob[]
+  messages     MessageMedia[]
+  publications PublicationMedia[]
+
+  @@unique([userId, sha256])
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+}
+
+/// original (untouched, only for its owner) | thumb | view (what the AI and the previews use). No location data in the last two.
+model MediaBlob {
+  assetId  String
+  variant  String
+  mimeType String
+  data     Bytes
+  asset    MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@id([assetId, variant])
+}
+
+model MessageMedia {
+  messageId String
+  assetId   String
+  position  Int
+  message   Message    @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  asset     MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, assetId])
+  @@index([assetId])
+}
+
+/// A text with photos for one place, from the draft to the check that it came out.
+model Publication {
+  id              String             @id @default(cuid())
+  userId          String
+  conversationId  String?
+  /// facebook_page | facebook_group | facebook_profile | other
+  destinationType String?
+  /// Id of the Page in Meta, or of the group in Juanita.
+  destinationId   String?
+  destinationName String?
+  destinationUrl  String?
+  connectorId     String?
+  text            String             @default("")
+  category        String?
+  /// See PUBLICATION_STATUSES in packages/shared.
+  status          String             @default("draft_created")
+  /// api | browser
+  way             String?
+  /// In the browser: prepare (leave it ready) | publish (press the button too, with approval)
+  mode            String?
+  approvalId      String?
+  /// Goes up with every change: approving something that is no longer on the screen is refused.
+  version         Int                @default(1)
+  attempts        Int                @default(0)
+  /// When the last attempt began, to look for its post before trying again.
+  attemptedAt     DateTime?
+  deviceId        String?
+  leaseUntil      DateTime?
+  postId          String?
+  postUrl         String?
+  /// api | screen | person: who saw it published. Null while nobody has.
+  verifiedBy      String?
+  error           String?
+  note            String?
+  createdBy       String             @default("user")
+  publishedAt     DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  user            User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  media           PublicationMedia[]
+
+  @@index([userId, updatedAt])
+  @@index([conversationId])
+  @@index([status, leaseUntil])
+}
+
+model PublicationMedia {
+  id            String      @id @default(cuid())
+  publicationId String
+  assetId       String
+  position      Int
+  caption       String?
+  altText       String?
+  /// The photo already in Meta: another attempt does not send it again.
+  remoteId      String?
+  error         String?
+  publication   Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  asset         MediaAsset  @relation(fields: [assetId], references: [id], onDelete: NoAction)
+
+  @@unique([publicationId, assetId])
+  @@index([assetId])
 }

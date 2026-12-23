@@ -8,7 +8,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { prisma } from '../../src/db.ts';
 import { validateMcpUrl } from '../../src/connectors/mcp.ts';
 import { buildTools } from '../../src/agent/tools.ts';
-import { createUser, makeApp, resetDb } from '../helpers.ts';
+import { createUser, makeApp, resetDb, NO_FILES } from '../helpers.ts';
 
 /** A real MCP server (official SDK, Streamable HTTP, stateless) requiring a bearer token. */
 const calls: Array<{ tool: string; args: unknown }> = [];
@@ -105,7 +105,7 @@ describe('MCP framework (official SDK client ↔ in-process MCP server)', () => 
     // Read tool runs directly against the MCP server.
     const readTool = built.find((t) => t.def.name.endsWith('search_notes'))!;
     expect(readTool.kind).toBe('read');
-    const out = await readTool.execute({ user: u, runId: 'r', depth: 0 }, { query: 'física' });
+    const out = await readTool.execute({ user: u, runId: 'r', depth: 0, ...NO_FILES }, { query: 'física' });
     expect(out).toContain('3 notas sobre física');
     expect(calls).toEqual([{ tool: 'search_notes', args: { query: 'física' } }]);
 
@@ -114,7 +114,7 @@ describe('MCP framework (official SDK client ↔ in-process MCP server)', () => 
     built = await buildTools(u);
     const actionTool = built.find((t) => t.def.name.endsWith('send_message'))!;
     expect(actionTool.kind).toBe('action');
-    const proposal = await actionTool.execute({ user: u, runId: 'r', depth: 0 }, { to: 'ana', text: 'hola' });
+    const proposal = await actionTool.execute({ user: u, runId: 'r', depth: 0, ...NO_FILES }, { to: 'ana', text: 'hola' });
     expect(proposal).toMatch(/aprobación/);
     expect(calls.filter((x) => x.tool === 'send_message')).toHaveLength(0);
     const approval = await prisma.approval.findFirstOrThrow({ where: { userId: user.id } });
@@ -135,7 +135,7 @@ describe('MCP framework (official SDK client ↔ in-process MCP server)', () => 
     await prisma.mcpTool.update({ where: { id: send.id }, data: { permission: 'action' } });
     const u = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
     const tool = (await buildTools(u)).find((t) => t.def.name.endsWith('send_message'))!;
-    await tool.execute({ user: u, runId: 'r', depth: 0 }, { to: 'x', text: 'y' });
+    await tool.execute({ user: u, runId: 'r', depth: 0, ...NO_FILES }, { to: 'x', text: 'y' });
     // The user downgrades the tool before approving.
     await prisma.mcpTool.update({ where: { id: send.id }, data: { permission: 'blocked' } });
     const approval = await prisma.approval.findFirstOrThrow({ where: { userId: user.id } });

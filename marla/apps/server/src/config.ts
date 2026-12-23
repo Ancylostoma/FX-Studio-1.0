@@ -38,6 +38,15 @@ const schema = z.object({
   /** JSON file that replaces the built-in price list of paid models (see src/ai/pricing.ts). */
   AI_PRICES_FILE: z.string().optional(),
   UPLOAD_MAX_MB: z.coerce.number().default(15),
+  /** Photos: the biggest file, the room of each person and how long an unused one is kept. */
+  MEDIA_MAX_MB: z.coerce.number().positive().default(25),
+  MEDIA_QUOTA_MB: z.coerce.number().positive().default(500),
+  MEDIA_KEEP_DAYS: z.coerce.number().int().positive().default(180),
+  /** Optional antivirus (clamd) that looks at every photo before it is kept. */
+  CLAMAV_HOST: z.string().optional(),
+  CLAMAV_PORT: z.coerce.number().int().default(3310),
+  /** Posts a day that Juanita will press "Publish" for in the person's browser. Facebook limits accounts that post a lot. */
+  BROWSER_POSTS_PER_DAY: z.coerce.number().int().min(0).default(20),
   LOG_LEVEL: z.string().default('info'),
 
   // Email notifications (optional)

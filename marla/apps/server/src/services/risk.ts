@@ -53,6 +53,9 @@ export function riskOf(action: string, payload: Record<string, unknown>): Risk {
     case 'facebook_page.reply':
     case 'github.comment':
       return 'execute';
+    // There is no official way behind it: the person sees and approves each one.
+    case 'facebook_browser.publish':
+      return 'sensitive';
     case 'custom_rest.request':
       return String(payload.method).toUpperCase() === 'DELETE' || isSensitiveLabel(String(payload.path).replace(/\W+/g, ' ')) ? 'sensitive' : 'execute';
     case 'mcp.call':

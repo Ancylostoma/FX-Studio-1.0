@@ -16,6 +16,8 @@ export interface ChatJob {
   userId: string;
   input: string;
   conversationId: string;
+  mediaIds?: string[];
+  documentIds?: string[];
 }
 
 let boss: Promise<PgBoss> | null = null;

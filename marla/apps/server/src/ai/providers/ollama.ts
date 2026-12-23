@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { AiProvider, ChatRequest, ChatResponse, NeutralMessage } from '../types.ts';
-import { ProviderError } from '../types.ts';
+import { cannotSee, ProviderError } from '../types.ts';
 import { fetchWithRetry } from '../../lib/http.ts';
 
-export function toOllamaMessages(system: string, messages: NeutralMessage[]) {
+export function toOllamaMessages(system: string, messages: NeutralMessage[], sees = false) {
   const out: Array<Record<string, unknown>> = [{ role: 'system', content: system }];
   for (const m of messages) {
-    if (m.role === 'user') out.push({ role: 'user', content: m.content });
+    if (m.role === 'user' && m.images?.length) out.push(sees ? { role: 'user', content: m.content, images: m.images.map((i) => i.data) } : { role: 'user', content: cannotSee(m) });
+    else if (m.role === 'user') out.push({ role: 'user', content: m.content });
     else if (m.role === 'tool') out.push({ role: 'tool', content: m.content, tool_name: m.toolName });
     else {
       out.push({
@@ -119,7 +120,7 @@ export class OllamaProvider implements AiProvider {
   async chat(req: ChatRequest): Promise<ChatResponse> {
     const body: Record<string, unknown> = {
       model: this.model,
-      messages: toOllamaMessages(req.system + (req.context ?? ''), req.messages),
+      messages: toOllamaMessages(req.system + (req.context ?? ''), req.messages, req.messages.some((m) => m.images?.length) && (await this.sees())),
       stream: !req.tools?.length,
       ...(req.json ? { format: req.json } : {}),
       ...(req.think === undefined ? {} : { think: req.think }),
@@ -165,6 +166,16 @@ export class OllamaProvider implements AiProvider {
       usage: { inputTokens: data.prompt_eval_count ?? 0, outputTokens: data.eval_count ?? 0 },
       model: data.model ?? this.model,
     };
+  }
+
+  /** Whether the installed model can look at pictures. Ollama says it in /api/show. */
+  private async sees(): Promise<boolean> {
+    try {
+      const res = await fetchWithRetry(`${this.baseUrl.replace(/\/$/, '')}/api/show`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: this.model }), timeoutMs: 5000, attempts: 1 });
+      return res.ok && Boolean(((await res.json()) as { capabilities?: string[] }).capabilities?.includes('vision'));
+    } catch {
+      return false;
+    }
   }
 
   async ping(timeoutMs: number): Promise<boolean> {

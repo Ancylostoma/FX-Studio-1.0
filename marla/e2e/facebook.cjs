@@ -1,8 +1,8 @@
 /**
  * The extension's panel next to Facebook, with the real Juanita and a model that is a test double.
  * Facebook is a stand-in served by this script: the browser cannot reach the real one. So this shows
- * that the extension reads, writes and keeps its hands off the buttons, not that Facebook's page is
- * still built as it expects. E2E_EDITOR takes a script that replaces the plain boxes with another editor.
+ * that the extension reads, answers and keeps its hands off the buttons, not that Facebook's page is
+ * still built as it expects. New posts are in composer.cjs. E2E_EDITOR takes a script that replaces the plain boxes with another editor.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -25,10 +25,9 @@ const FACEBOOK = `<!doctype html><html lang="es"><meta charset="utf-8"><title>(3
 ${post(1, 'Marta Prueba', '¿Alguien vende una bicicleta rueda 26?', '<div class="box" contenteditable="true" role="textbox" aria-label="Escribe un comentario público…"></div>')}
 ${post(2, 'Pedro Prueba', 'Se vende refrigerador en buen estado, 200 USD.')}<div style="height:1500px"></div>${post(3, 'Luis Prueba', 'Publicación lejana, fuera de la pantalla.')}</div></div>
 <div id="chat"><p>Ana: esto es un chat privado</p><div class="box" contenteditable="true" role="textbox" aria-label="Mensaje">chat privado a medias</div></div>
-<div role="dialog" hidden aria-label="Crear publicación"><p>Crear publicación</p><div class="box" contenteditable="true" role="textbox" aria-label="Escribe algo…"></div><button id="publish">Publicar</button></div>
 <script>window.published=0;window.faked=0;window.pastes=0;
 for(const t of ['click','keydown','keyup','scroll'])addEventListener(t,e=>{if(!e.isTrusted)faked++},true);
-document.getElementById('new').onclick=()=>document.querySelector('[role=dialog]').hidden=false;document.getElementById('publish').onclick=()=>published++;</script>
+document.getElementById('new').onclick=()=>published++;</script>
 <script>${EDITOR || `for(const b of document.querySelectorAll('.box'))b.addEventListener('paste',e=>{pastes++;e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))})`}</script></html>`;
 
 const GROUPS = `<!doctype html><html lang="es"><meta charset="utf-8"><title>bayamo - Resultados | Facebook</title><div role="main"><div role="feed">
@@ -55,7 +54,7 @@ run('Facebook panel test', async (dir, after) => {
   await app.getByText(/^Conectada\./).waitFor();
   await app.screenshot({ path: path.join(OUT, '13-facebook-connect.png') });
   await panel.getByText('Conectada', { exact: true }).waitFor();
-  await panel.getByText(`Web abierta: ${new URL(origin).host}`).waitFor();
+  await panel.getByText(/^Facebook: tu perfil\./).waitFor();
 
   // Reading: what is on the screen, and neither what is below nor the private chat.
   await panel.getByRole('button', { name: 'Revisar lo que veo' }).click();
@@ -64,30 +63,28 @@ run('Facebook panel test', async (dir, after) => {
   assert.match(seen, /Pedro Prueba/);
   assert.doesNotMatch(seen, /lejana|privado|Me gusta|^a b/m);
 
-  // Writing: only in a box that the person opened.
-  await panel.getByRole('button', { name: 'Escribir una publicación' }).click();
-  await panel.keyboard.type('vendo mi bicicleta');
-  assert.equal(await panel.getByLabel('Qué necesitas').inputValue(), 'Escríbeme una publicación: vendo mi bicicleta');
+  // Answering somebody: only the person knows whom, so it goes in the box that they opened, and they send it.
+  await panel.getByLabel('Qué necesitas').fill('Contéstale a Marta que vendo la mía');
   await panel.keyboard.press('Enter');
-  const draft = panel.getByRole('region', { name: 'Publicación' });
+  const draft = panel.getByRole('region', { name: 'Texto' });
   await draft.getByRole('button', { name: 'Escribir en Facebook' }).click();
-  await draft.getByText(/Primero haz clic en el cuadro/).waitFor();
-  await facebook.getByRole('button', { name: 'Escribe algo...' }).click();
+  await draft.getByText(/No sé a cuál de los cuadros abiertos va/).waitFor();
+  const box = facebook.getByRole('textbox', { name: 'Escribe un comentario público…' });
+  await box.click();
   await draft.getByRole('button', { name: 'Escribir en Facebook' }).click();
-  await draft.getByText('Escrito en «Escribe algo…».', { exact: false }).waitFor();
-  const box = facebook.getByRole('textbox', { name: 'Escribe algo…' });
+  await draft.getByText('Escrito en «Escribe un comentario público…».', { exact: false }).waitFor();
   assert.equal(flat(await box.innerText()), flat(TEXT));
 
   // Correcting: it sees what is in the box and replaces it, once.
   await draft.getByRole('textbox').fill('Texto corregido');
   await draft.getByRole('button', { name: 'Escribir en Facebook' }).click();
-  await facebook.waitForFunction(() => document.querySelector('[role=dialog] .box').innerText.trim() === 'Texto corregido');
+  await facebook.waitForFunction(() => document.querySelector('[aria-posinset] .box').innerText.trim() === 'Texto corregido');
   await panel.getByRole('button', { name: 'Mejorar lo que escribo' }).click();
-  await panel.getByRole('region', { name: 'Publicación' }).nth(1).waitFor();
+  await panel.getByRole('region', { name: 'Texto' }).nth(1).waitFor();
   assert.equal(flat(await panel.locator('details pre').nth(2).textContent()), 'En tu cuadro: Texto corregido', 'the posts of others stay out of it');
   await panel.getByText('No he visto a Marta.', { exact: true }).waitFor();
 
-  assert.deepEqual(await facebook.evaluate(() => [window.published, window.faked, scrollY]), [0, 0, 0], 'it must never click, press keys, scroll or publish');
+  assert.deepEqual(await facebook.evaluate(() => [window.published, window.faked, scrollY]), [0, 0, 0], 'reading and commenting never click, press keys, scroll or publish');
   await panel.screenshot({ path: path.join(OUT, '14-facebook-panel.png') });
   await facebook.screenshot({ path: path.join(OUT, '15-facebook-page.png') });
 

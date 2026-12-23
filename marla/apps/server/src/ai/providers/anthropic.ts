@@ -46,7 +46,8 @@ export function toAnthropicMessages(messages: NeutralMessage[]): Anthropic.Messa
     }
     flushResults();
     if (m.role === 'user') {
-      out.push({ role: 'user', content: m.content });
+      const images = (m.images ?? []).map((i): Anthropic.ImageBlockParam => ({ type: 'image', source: { type: 'base64', media_type: i.mimeType as 'image/jpeg', data: i.data } }));
+      out.push({ role: 'user', content: images.length ? [...images, { type: 'text', text: m.content }] : m.content });
     } else {
       if (m.providerKind === 'anthropic' && Array.isArray(m.providerPayload)) {
         const blocks = m.providerPayload as Anthropic.ContentBlockParam[];

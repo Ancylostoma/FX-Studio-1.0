@@ -21,8 +21,8 @@ import { customRestRequest } from '../connectors/customRest.ts';
  * - Approving executes exactly that payload once (atomic pending → executing transition).
  * - A previous approval never authorizes future actions. A bounded authorization (authorizations.ts) can
  *   approve the same action in the same place, within its limits, and never a sensitive one.
- * - What is done in the browser is only marked as approved here: the mission that asked for it does it,
- *   if the page still says the same, and writes the outcome (finishApproval).
+ * - What is done in the browser is only marked as approved here: the mission or the publication that asked
+ *   for it does it, if the page still says the same, and writes the outcome (finishApproval).
  * - Emergency STOP blocks execution.
  * =================================================================== */
 
@@ -44,10 +44,24 @@ export interface ProposeInput {
   permissions?: string[];
   missionId?: string;
   stepId?: string;
+  /** The person is pressing the button right now: no need to call them nor to use up an authorization. */
+  byPerson?: boolean;
 }
 
 /** Done in the browser by the mission that asked for it, once approved. */
 export const BROWSER_PRESS = 'browser.press';
+/** Published through the person's browser by the extension, once approved. */
+export const BROWSER_PUBLISH = 'facebook_browser.publish';
+const inBrowser = (action: string) => action === BROWSER_PRESS || action === BROWSER_PUBLISH;
+
+/** Whoever keeps the content of an action hears about what the person decides on it. */
+interface Follower {
+  approved?(a: Approval): Promise<void>;
+  rejected?(a: Approval): Promise<void>;
+  edited?(a: Approval): Promise<void>;
+}
+const followers = new Map<string, Follower>();
+export const followAction = (action: string, f: Follower) => void followers.set(action, f);
 
 type Executor = (payload: Record<string, unknown>, connector: ConnectorAccount | null) => Promise<unknown>;
 
@@ -60,17 +74,11 @@ export function knownActions() {
   return [...executors.keys()];
 }
 
-function requireConnector(c: ConnectorAccount | null, type: string): ConnectorAccount {
+export function requireConnector(c: ConnectorAccount | null, type: string): ConnectorAccount {
   if (!c || c.type !== type) throw new Error(`Esta acción necesita un conector ${type}`);
   return c;
 }
 
-registerActionExecutor('facebook_page.publish', async (p, c) => {
-  const g = graphClient(requireConnector(c, 'facebook_pages'));
-  const page = (await g.pages()).find((x) => x.id === p.pageId);
-  if (!page) throw new Error('La página ya no está disponible para esta cuenta');
-  return g.publishPagePost(page, String(p.message));
-});
 registerActionExecutor('facebook_page.reply', async (p, c) => {
   const g = graphClient(requireConnector(c, 'facebook_pages'));
   const page = (await g.pages()).find((x) => x.id === p.pageId);
@@ -103,7 +111,7 @@ function payloadHash(input: ProposeInput): string {
 
 /** Creates (or returns the identical pending) approval request. Never executes anything. */
 export async function proposeAction(input: ProposeInput): Promise<Approval> {
-  if (!executors.has(input.action) && input.action !== BROWSER_PRESS) throw new AppError(400, 'unknown_action', `Acción desconocida: ${input.action}`);
+  if (!executors.has(input.action) && !inBrowser(input.action)) throw new AppError(400, 'unknown_action', `Acción desconocida: ${input.action}`);
   const hash = payloadHash(input);
   const existing = await prisma.approval.findUnique({ where: { idempotencyKey: hash } });
   if (existing?.status === 'pending' && existing.missionId === (input.missionId ?? null)) return existing;
@@ -129,12 +137,13 @@ export async function proposeAction(input: ProposeInput): Promise<Approval> {
       expiresAt: new Date(Date.now() + (input.expiresInHours ?? 168) * 3600_000),
     },
   });
+  if (input.byPerson) return approval;
   const rule = await useAuthorization(approval);
   if (rule) {
     const where = { approvalId: approval.id, authorizationId: rule.id };
     await audit({ userId: input.userId, actor: 'agent', action: 'approval.by_authorization', approvalId: approval.id, connector: input.action, result: 'success', details: where });
     await recordActivity({ userId: input.userId, runId: input.runId, missionId: input.missionId, type: 'authorization.used', summary: `Con tu autorización (${rule.usedCount} de ${rule.maxCount}): ${approval.title}`, details: where });
-    return input.action === BROWSER_PRESS ? markApproved(approval) : execute(await claim(approval));
+    return inBrowser(input.action) ? markApproved(approval) : execute(await claim(approval));
   }
   await recordActivity({
     userId: input.userId,
@@ -181,6 +190,7 @@ export async function rejectApproval(userId: string, id: string, ip?: string) {
   await publishEvent(userId, { type: 'approval', approvalId: id, status: 'rejected' });
   await refreshRunStatus(id);
   const row = await prisma.approval.findUnique({ where: { id } });
+  if (row) await followers.get(row.action)?.rejected?.(row);
   if (row?.missionId) await wakeMission(row.missionId);
   return row;
 }
@@ -198,7 +208,10 @@ async function markApproved(approval: Approval): Promise<Approval> {
   if (r.count === 0) throw conflict('La solicitud ya no está pendiente');
   await publishEvent(approval.userId, { type: 'approval', approvalId: approval.id, status: 'approved' });
   if (approval.missionId) await wakeMission(approval.missionId);
-  return prisma.approval.findUniqueOrThrow({ where: { id: approval.id } });
+  const row = await prisma.approval.findUniqueOrThrow({ where: { id: approval.id } });
+  await followers.get(row.action)?.approved?.(row);
+  await refreshRunStatus(row.id);
+  return row;
 }
 
 /** The outcome of something that the browser did, or did not get to do. */
@@ -231,7 +244,9 @@ export async function editApproval(userId: string, id: string, version: number, 
   if (!r.count) throw conflict('La solicitud cambió o ya no está pendiente. Vuelve a mirarla.');
   await audit({ userId, actor: 'user', action: 'approval.edited', approvalId: id, result: 'success', details: { fields: Object.keys(fields) }, ip });
   await publishEvent(userId, { type: 'approval', approvalId: id, status: 'pending' });
-  return prisma.approval.findUniqueOrThrow({ where: { id } });
+  const row = await prisma.approval.findUniqueOrThrow({ where: { id } });
+  await followers.get(row.action)?.edited?.(row);
+  return row;
 }
 
 /** Approves and executes the exact stored payload, once. */
@@ -248,9 +263,9 @@ export async function approveAndExecute(userId: string, id: string, ip?: string,
     throw conflict('La solicitud caducó. Pide al asistente que la vuelva a proponer.');
   }
   if (version !== undefined && version !== approval.version) throw conflict('El contenido cambió desde que lo viste. Míralo otra vez antes de aprobar.');
-  const decided = approval.action === BROWSER_PRESS ? await markApproved(approval) : await claim(approval);
+  const decided = inBrowser(approval.action) ? await markApproved(approval) : await claim(approval);
   await audit({ userId, actor: 'user', action: 'approval.approved', approvalId: id, connector: approval.action, result: 'success', details: { version: approval.version }, ip });
-  return approval.action === BROWSER_PRESS ? decided : execute(decided);
+  return inBrowser(approval.action) ? decided : execute(decided);
 }
 
 /** Runs exactly what was stored. Only for approvals already claimed. */

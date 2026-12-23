@@ -43,6 +43,45 @@ export type SiteLevel = (typeof SITE_LEVELS)[number];
 export const SUGGESTION_TYPES = ['overdue_tasks', 'unanswered_questions', 'connector_down', 'ad_unpublished', 'group_to_join', 'group_stale', 'recurring_mission', 'mission_waiting', 'next_step'] as const;
 export type SuggestionType = (typeof SUGGESTION_TYPES)[number];
 
+/** The life of a publication with its photos. "published" is only written after seeing it, or the person's word. */
+export const PUBLICATION_STATUSES = [
+  'draft_created',
+  'media_uploading',
+  'media_ready',
+  'destination_checking',
+  'waiting_approval',
+  'ready_to_publish',
+  'publishing',
+  'published',
+  'partially_completed',
+  'failed',
+  'user_assistance_required',
+] as const;
+export type PublicationStatus = (typeof PUBLICATION_STATUSES)[number];
+/** While it is in one of these, its text and photos cannot change. */
+export const PUBLICATION_LOCKED: readonly PublicationStatus[] = ['ready_to_publish', 'publishing', 'published'];
+
+export const DESTINATION_TYPES = ['facebook_page', 'facebook_group', 'facebook_profile', 'other'] as const;
+export type DestinationType = (typeof DESTINATION_TYPES)[number];
+
+/** What has been checked, not assumed, about one destination. */
+export const CAPABILITIES = [
+  'api_publish_supported', // the official API accepts texts there with this account
+  'api_media_publish_supported', // … and photos
+  'authorized_browser_assistance', // through the person's own browser, with their approval each time
+  'user_assisted_only', // Juanita prepares it and the person puts it there
+  'permission_required', // it would work, but something has to be granted first
+  'unsupported',
+] as const;
+export type Capability = (typeof CAPABILITIES)[number];
+
+/** Chosen by the person or proposed by the AI. A bounded authorization can be limited to one of them. */
+export const CONTENT_CATEGORIES = ['promotion', 'news', 'event', 'question', 'greeting', 'other'] as const;
+export type ContentCategory = (typeof CONTENT_CATEGORIES)[number];
+
+export const MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as const;
+export const MAX_PHOTOS = 10;
+
 export const TASK_PRIORITIES = ['low', 'normal', 'high', 'urgent'] as const;
 export type TaskPriority = (typeof TASK_PRIORITIES)[number];
 
@@ -162,7 +201,8 @@ export type MarlaEvent =
   | { type: 'automation'; stopped: boolean }
   | { type: 'mission'; missionId: string; status: MissionStatus }
   | { type: 'browser'; change: 'job' | 'status' | 'permissions' }
-  | { type: 'suggestion' };
+  | { type: 'suggestion' }
+  | { type: 'publication'; publicationId: string; status: PublicationStatus };
 
 export interface ApiError {
   error: string;

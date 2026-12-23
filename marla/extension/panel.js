@@ -1,7 +1,9 @@
 /** Juanita's panel: the conversation about what is on the screen, and the way into missions, ideas and permissions. */
-import { call, Disconnected, handsOff, HOME, pair, read, write } from './api.js';
-import { activePage, control, refresh, start, stop as stopListening, whereAmI } from './control.js';
-import { $, el } from './ui.js';
+import { call, Disconnected, HOME, pair, read, write } from './api.js';
+import { control, refresh, start, stop as stopListening } from './control.js';
+import { activePage, diagnose, FACEBOOK, placeName } from './front.js';
+import { attached, newPublication } from './posts.js';
+import { $, button, el } from './ui.js';
 
 const log = $('log');
 const turns = [];
@@ -22,7 +24,7 @@ function showRead(page) {
   add(el('details', {}, el('summary', { text: what.length ? `He leído ${what.join(' y ')}` : 'No he visto ningún texto en pantalla' }), el('pre', { text: all || '(nada)' })));
 }
 
-function showDraft(draft) {
+function showDraft(draft, page) {
   const name = draft.label || 'Texto';
   const text = el('textarea', { value: draft.text, rows: Math.min(12, draft.text.split('\n').length + Math.ceil(draft.text.length / 45)), 'aria-label': name });
   const status = el('p', { className: 'small', role: 'status' });
@@ -35,7 +37,7 @@ function showDraft(draft) {
       try {
         const r = await activePage.facebook({ type: 'write', text: text.value });
         if (r.ok) say(true, `Escrito${r.where ? ` en «${r.where}»` : ''}. Revísalo y pulsa tú el botón de Facebook.`);
-        else if (r.reason === 'no_box') say(false, 'Primero haz clic en el cuadro de Facebook donde va: «Escribe algo…», «Comentar» o «Editar publicación». Después vuelve a pulsar aquí.');
+        else if (r.reason === 'no_box') say(false, 'No sé a cuál de los cuadros abiertos va: pulsa «Comentar», «Responder» o «Editar» en Facebook y vuelve a pulsar aquí. Si es una publicación nueva, usa «Usar como publicación».');
         else say(false, 'Facebook no ha aceptado el texto. Pulsa «Copiar» y pégalo con Ctrl+V.');
       } catch (err) {
         say(false, err.message);
@@ -44,8 +46,21 @@ function showDraft(draft) {
     },
   });
   const copy = el('button', { text: 'Copiar', onclick: () => navigator.clipboard.writeText(text.value).then(() => say(true, 'Copiado.'), () => say(false, 'No se pudo copiar.')) });
-  const warning = draft.notGiven?.length > 0 && el('p', { className: 'small bad', text: `Comprueba estos datos, porque no me los diste: ${draft.notGiven.join(', ')}` });
-  add(el('section', { className: 'draft', 'aria-label': name }, el('p', { text: name }), text, warning, el('div', { className: 'row' }, put, copy), status));
+  const post = draft.kind === 'text' && button('Usar como publicación', async () => void (await showPost({ ...draft, text: text.value }, page)));
+  add(el('section', { className: 'draft', 'aria-label': name }, el('p', { text: name }), text, warn(draft), el('div', { className: 'row' }, put, copy, post), status));
+}
+const warn = (draft) => draft.notGiven?.length > 0 && el('p', { className: 'small bad', text: `Comprueba estos datos, porque no me los diste: ${draft.notGiven.join(', ')}` });
+
+/** A new post: with its photos, its place and its own buttons. "Prepare" is done at once if the person asked for it. */
+async function showPost(draft, page, intent) {
+  const photos = attached.ready();
+  const card = await newPublication({ ...draft, place: page.at, photos }, { then: intent === 'prepare' ? 'prepare' : null });
+  // They belong to this publication now. The next one starts clean.
+  attached.clear();
+  $('attached-note').hidden = true;
+  const missing = warn(draft);
+  if (missing) card.querySelector('.photos').parentElement.before(missing);
+  add(card);
 }
 
 const controls = () => document.querySelectorAll('[data-ask], #form button');
@@ -58,21 +73,27 @@ async function ask(instruction, { mine = false, needsPage = false } = {}) {
   add(el('p', { className: 'msg person', text: instruction }));
   let waiting;
   try {
+    if (attached.busy()) throw new Error('Espera a que terminen de subir las fotos.');
+    const front = await diagnose();
     const page = await activePage.read().catch((err) => {
       if (needsPage) throw err;
       return { title: '', posts: [], selection: '', box: null };
     });
+    page.place = placeName(front.place);
     if (mine) {
       if (!page.box?.text) throw new Error('No veo ningún texto tuyo. Haz clic en el cuadro de Facebook donde estás escribiendo y vuelve a pulsar.');
       Object.assign(page, { posts: [], selection: '' });
     }
     showRead(page);
     waiting = add(el('p', { className: 'small', text: 'Pensando…' }));
-    const r = await call('assist', { body: { instruction, page, history: turns.slice(-8) }, timeout: 300_000 });
+    const r = await call('assist', { body: { instruction, page, photos: attached.ready().map((m) => m.id), history: turns.slice(-8) }, timeout: 300_000 });
     waiting.remove();
     add(el('p', { className: 'msg juanita', text: r.reply }));
-    r.drafts.forEach(showDraft);
-    add(el('button', { className: 'quiet small', text: 'Hacerlo como encargo', onclick: () => newMission(instruction) }));
+    for (const d of r.drafts) {
+      if (d.kind === 'post') await showPost(d, { at: front.place }, r.intent);
+      else showDraft(d, { at: front.place });
+    }
+    if (!r.drafts.some((d) => d.kind === 'post')) add(el('button', { className: 'quiet small', text: 'Hacerlo como encargo', onclick: () => newMission(instruction) }));
     turns.push({ who: 'person', text: instruction }, { who: 'juanita', text: [r.reply, ...r.drafts.map((d) => d.text)].join('\n\n').slice(0, 3000) });
   } catch (err) {
     waiting?.remove();
@@ -96,6 +117,20 @@ log.addEventListener('click', (e) => {
     $('ask').value = button.dataset.start;
     $('ask').focus();
   }
+});
+$('attach').onclick = () => attached.pick();
+$('attached').append(attached.node);
+// Photos that are pasted or dropped on the box are attached too.
+$('ask').addEventListener('paste', (e) => {
+  if (!e.clipboardData.files.length) return;
+  e.preventDefault();
+  void attached.add(e.clipboardData.files);
+});
+$('form').addEventListener('dragover', (e) => e.preventDefault());
+$('form').addEventListener('drop', (e) => {
+  if (!e.dataTransfer.files.length) return;
+  e.preventDefault();
+  void attached.add(e.dataTransfer.files);
 });
 $('form').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -140,7 +175,7 @@ $('open').onclick = () => chrome.tabs.create({ url: `${HOME}/#/control` });
 $('center').onclick = async () => chrome.tabs.create({ url: `${(await read('server')).server ?? HOME}/#/control` });
 $('disconnect').onclick = async () => {
   await call('disconnect', { body: {} }).catch(() => undefined);
-  await chrome.storage.local.remove(['refresh', 'access', 'accessUntil', 'deviceId', 'running', 'outbox', 'asked', 'stopped']);
+  await chrome.storage.local.remove(['refresh', 'access', 'accessUntil', 'deviceId', 'running', 'publishing', 'lastPublication', 'outbox', 'asked', 'stopped']);
 };
 $('pair').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -202,11 +237,27 @@ async function show() {
   }
   void showHere();
 }
-/** Which site is in front and what Juanita can do there, without guessing when Chrome does not say. */
+/** What is in front, what can be done there and, if nothing, exactly why, with the button that solves it. */
+let looking = 0;
 async function showHere() {
-  const site = await whereAmI().catch(() => null);
-  $('here').textContent = !site ? 'Web abierta: no la veo, no tengo permiso para ella' : `Web abierta: ${site}${handsOff(site) ? ' (aquí los botones los pulsas tú)' : ''}`;
+  const turn = ++looking;
   $('here').hidden = !connected;
+  if (!connected) return;
+  const d = await diagnose().catch((err) => ({ code: 'restricted', words: err.message }));
+  if (turn !== looking) return;
+  $('here-words').textContent = d.words;
+  $('here-words').className = `small ${d.code === 'ok' || d.code === 'loading' ? '' : 'warn'}`;
+  $('here-fix').hidden = !d.fix;
+  $('here-fix').textContent = d.fix === 'facebook' ? 'Dar permiso para Facebook' : 'Dar permiso';
+  $('here-fix').onclick = async () => {
+    if (d.fix === 'facebook') {
+      await chrome.permissions.request({ origins: [`${FACEBOOK}/*`] });
+      return showHere();
+    }
+    showTab('access');
+    $('site').value = d.site ?? '';
+    $('site').focus();
+  };
 }
 chrome.tabs.onActivated.addListener(() => void showHere());
 chrome.tabs.onUpdated.addListener((id, change) => change.status === 'complete' && void showHere());

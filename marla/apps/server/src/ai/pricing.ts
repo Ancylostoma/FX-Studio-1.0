@@ -48,7 +48,9 @@ export function costMicros(p: ModelPrice, u: TokenUsage): number {
  * gives fewer), written to the cache at its dearer price, and the longest answer allowed.
  */
 export function maxCostMicros(p: ModelPrice, req: ChatRequest, maxTokens: number): number {
-  const prompt = JSON.stringify([req.system, req.context, req.messages, req.tools, req.json]);
-  const tokens = Math.ceil(Buffer.byteLength(prompt) / 2) + 500;
+  // Pictures are charged by their size in pixels and not by their bytes: ours, of 1024 at most, under 1,600 tokens.
+  const pictures = req.messages.reduce((n, m) => n + (m.images?.length ?? 0), 0);
+  const prompt = JSON.stringify([req.system, req.context, req.messages.map(({ images: _i, ...m }) => m), req.tools, req.json]);
+  const tokens = Math.ceil(Buffer.byteLength(prompt) / 2) + 500 + pictures * 2000;
   return costMicros(p, { inputTokens: 0, cacheWriteTokens: tokens, outputTokens: maxTokens });
 }

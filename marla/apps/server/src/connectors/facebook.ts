@@ -12,8 +12,9 @@ import { credentialsOf, type ConnectorCheckResult } from './base.ts';
  *   (pages_show_list, pages_read_engagement, pages_manage_posts — require Meta App Review).
  * Groups: Meta removed the Groups API and the publish_to_groups / groups_access_member_info
  *   permissions in April 2024. There is NO official way to read or post in groups, so groups
- *   only support Mode B (user-assisted) and Mode C (authorized import). No scraping, no
- *   session reuse, no hidden endpoints.
+ *   only support Mode B (user-assisted), Mode C (authorized import) and publishing in the person's own
+ *   browser with their approval of each post (extension/composer.js). No scraping, no cookies taken out of
+ *   the browser, no hidden endpoints, and it stops at any check or warning that Facebook shows.
  * ==================================================================== */
 
 export const GROUP_CAPABILITIES = {
@@ -22,7 +23,12 @@ export const GROUP_CAPABILITIES = {
     reason:
       'Meta retiró la API de Grupos (publish_to_groups y groups_access_member_info) en abril de 2024. No existe integración oficial para grupos.',
   },
-  assisted: { available: true, reason: 'Pegas o compartes publicaciones que puedes ver y Juanita las analiza y redacta respuestas. Tú publicas manualmente.' },
+  assisted: { available: true, reason: 'Pegas o compartes publicaciones que puedes ver y Juanita las analiza y redacta respuestas.' },
+  browser: {
+    available: true,
+    reason:
+      'Con la extensión de Chrome, Juanita abre el cuadro del grupo en tu propio navegador, escribe, pone las fotos y pulsa «Publicar» cuando tú apruebas esa publicación. No es una vía oficial de Meta: Facebook puede limitar una cuenta que publica mucho o muy seguido.',
+  },
   import: { available: true, reason: 'Importas archivos que tienes derecho a procesar (exportación "Descarga tu información", CSV o texto).' },
 } as const;
 
@@ -40,6 +46,41 @@ export interface FbPage {
   tasks?: string[];
 }
 
+/** What Meta answered, in words that help. Codes: developers.facebook.com/docs/graph-api/guides/error-handling */
+export class GraphError extends HttpError {
+  constructor(
+    status: number,
+    public code: number | null,
+    said: string,
+  ) {
+    super(status, explain(code, said));
+  }
+}
+
+function explain(code: number | null, said: string): string {
+  if (code === 190 || code === 102) return 'La conexión con Meta ha caducado o se quitó. Vuelve a conectar «Páginas de Facebook» en Aplicaciones conectadas.';
+  if (code === 10 || (code !== null && code >= 200 && code <= 299)) return `Meta no da permiso para esto con tu cuenta o tu aplicación (${said}).`;
+  if (code === 506) return 'Meta dice que esta publicación es igual a la última. Cambia algo del texto antes de repetirla.';
+  if (code === 368) return `Meta ha bloqueado esta acción por ahora (${said}). No insistas: espera y revisa los avisos de tu Página.`;
+  if (code !== null && [4, 17, 32, 341, 613].includes(code)) return 'Meta pide ir más despacio: se ha llegado a su límite de uso. Prueba dentro de un rato.';
+  return `Meta respondió: ${said}`;
+}
+
+export interface PhotoFile {
+  name: string;
+  mimeType: string;
+  data: Buffer;
+}
+
+export interface PagePost {
+  id: string;
+  message?: string;
+  created_time?: string;
+  permalink_url?: string;
+  /** How many photos Meta shows in it, when it says so. */
+  photos?: number;
+}
+
 export class GraphClient {
   constructor(
     private userToken: string,
@@ -51,11 +92,21 @@ export class GraphClient {
     for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
     const res = await fetchWithRetry(url.toString(), {
       ...init,
-      headers: { authorization: `Bearer ${token}`, ...(init.body ? { 'content-type': 'application/json' } : {}) },
+      headers: { authorization: `Bearer ${token}`, ...(typeof init.body === 'string' ? { 'content-type': 'application/json' } : {}) },
+      // What writes is never repeated by itself: a lost answer does not mean that it was not published.
+      ...(init.method === 'POST' ? { attempts: 1, timeoutMs: 90_000 } : {}),
       fetchImpl: this.fetchImpl,
     });
     const text = await res.text();
-    if (!res.ok) throw new HttpError(res.status, `Meta Graph ${res.status} en ${path}`, redactString(text.slice(0, 300)));
+    if (!res.ok) {
+      let e: { code?: number; message?: string; error_user_msg?: string } = {};
+      try {
+        e = (JSON.parse(text) as { error?: typeof e }).error ?? {};
+      } catch {
+        /* not the JSON of the API */
+      }
+      throw new GraphError(res.status, e.code ?? null, redactString(e.error_user_msg ?? e.message ?? `error ${res.status}`).slice(0, 300));
+    }
     return JSON.parse(text) as T;
   }
 
@@ -84,9 +135,52 @@ export class GraphClient {
     return data.data ?? [];
   }
 
+  /** What the person granted to the app: it can be less than what was asked for. */
+  async permissions(): Promise<string[]> {
+    const data = await this.call<{ data: { permission: string; status: string }[] }>('/me/permissions', this.userToken);
+    return (data.data ?? []).filter((p) => p.status === 'granted').map((p) => p.permission);
+  }
+
+  /** External action — only invoked by the approval executor. Leaves a photo in Meta without publishing it. */
+  async uploadPagePhoto(page: FbPage, photo: PhotoFile, words: { caption?: string | null; altText?: string | null }): Promise<string> {
+    const send = (altText?: string | null) => {
+      const form = new FormData();
+      form.set('published', 'false');
+      if (words.caption) form.set('caption', words.caption);
+      if (altText) form.set('alt_text_custom', altText);
+      form.set('source', new Blob([new Uint8Array(photo.data)], { type: photo.mimeType }), photo.name);
+      return this.call<{ id: string }>(`/${page.id}/photos`, page.access_token, { method: 'POST', body: form });
+    };
+    try {
+      return (await send(words.altText)).id;
+    } catch (err) {
+      // Nothing was kept when Meta refuses a parameter: it goes again without the description.
+      if (words.altText && err instanceof GraphError && err.code === 100 && /alt_text/i.test(err.message)) return (await send()).id;
+      throw err;
+    }
+  }
+
   /** External action — only invoked by the approval executor. */
-  async publishPagePost(page: FbPage, message: string) {
-    return this.call<{ id: string }>(`/${page.id}/feed`, page.access_token, { method: 'POST', body: JSON.stringify({ message }) });
+  async publishPagePost(page: FbPage, message: string, photoIds: string[] = []) {
+    let body: string | URLSearchParams = JSON.stringify({ message });
+    if (photoIds.length) {
+      body = new URLSearchParams(message ? { message } : {});
+      for (const [i, id] of photoIds.entries()) body.set(`attached_media[${i}]`, JSON.stringify({ media_fbid: id }));
+    }
+    return this.call<{ id: string }>(`/${page.id}/feed`, page.access_token, { method: 'POST', body });
+  }
+
+  /** Reads a post back, to say that it came out only when Meta shows it. */
+  async post(page: FbPage, postId: string): Promise<PagePost> {
+    const fields = 'id,message,created_time,permalink_url';
+    type Raw = PagePost & { attachments?: { data?: { media_type?: string; subattachments?: { data?: unknown[] } }[] } };
+    const read = (f: string) => this.call<Raw>(`/${postId}`, page.access_token, {}, { fields: f });
+    const { attachments, ...post } = await read(`${fields},attachments{media_type,subattachments}`).catch((err) => {
+      if (err instanceof GraphError && err.code === 100) return read(fields);
+      throw err;
+    });
+    const first = attachments?.data?.[0];
+    return { ...post, ...(attachments ? { photos: first ? (first.subattachments?.data?.length ?? 1) : 0 } : {}) };
   }
 
   /** External action — only invoked by the approval executor. */

@@ -11,8 +11,12 @@ function forPanel(raw) {
   if (!raw.includes('en Facebook o en otra web')) return null;
   const read = /Marta Prueba/.test(raw) ? 'Marta pregunta por bicicletas.' : 'No he visto a Marta.';
   const extra = [/Publicaci[oó]n lejana/, /chat privado/].some((re) => re.test(raw)) ? ' He visto de más.' : '';
-  const drafts = /Escr[ií]beme|Mejora/.test(raw.slice(raw.lastIndexOf('Lo que pide ahora'))) ? [{ label: 'Publicación', text: 'Vendo mi bicicleta por 120 USD. 🚲\n\n- Rueda 26\n- Con casco\n\n¿Te interesa?' }] : [];
-  return JSON.stringify({ reply: read + extra, drafts });
+  const asked = raw.slice(raw.lastIndexOf('Lo que pide ahora'));
+  const kind = /Mejora/.test(asked) ? 'text' : /Contéstale/.test(asked) ? 'comment' : /ublica/.test(asked) ? 'post' : null;
+  // Pictures arrive as pictures: the answer says how many it was really given.
+  const pictures = raw.match(/"media_type":"image\/|"image_url":/g)?.length ?? 0;
+  const text = 'Vendo mi bicicleta por 120 USD. 🚲\n\n- Rueda 26\n- Con casco\n\n¿Te interesa?';
+  return JSON.stringify({ reply: `${read}${extra}${pictures ? ` Veo ${pictures} fotos.` : ''}`, drafts: kind ? [{ kind, category: 'promotion', label: 'Texto', text }] : [] });
 }
 
 const textOf = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((b) => b.text ?? '').join('\n') : '');
