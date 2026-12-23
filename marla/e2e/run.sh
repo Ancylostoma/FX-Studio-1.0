@@ -34,9 +34,10 @@ server() {
 
 for _ in $(seq 1 60); do curl -sf "http://localhost:$PORT/api/health" >/dev/null && break; sleep 0.5; done
 E2E_BASE_URL="http://localhost:$PORT" node e2e/smoke.cjs
-# Browsers with the extension, one for each thing it helps with. The last one works for the same person as
-# the second, so it goes after it.
+# Browsers with the extension, one for each thing it helps with. The last three work for the same person, so
+# they go one after another.
 node e2e/extension.cjs & EXT_PID=$!
 E2E_BASE_URL="http://localhost:$PORT" node e2e/facebook.cjs
+E2E_BASE_URL="http://localhost:$PORT" node e2e/composer.cjs
 E2E_BASE_URL="http://localhost:$PORT" node e2e/agent.cjs
 wait "$EXT_PID"

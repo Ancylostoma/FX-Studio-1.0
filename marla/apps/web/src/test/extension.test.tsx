@@ -22,7 +22,7 @@ describe('Facebook panel of the Chrome extension', () => {
   });
 
   it('gives it a one-time code, and says that it is connected only when the extension answers', async () => {
-    document.documentElement.dataset.marlaExtension = '1.2.0';
+    document.documentElement.dataset.marlaExtension = '1.3.0';
     mockFetch(routes);
     const answers = [{ ok: false, error: 'El código no vale o caducó.' }, { ok: true }];
     const post = vi.spyOn(window, 'postMessage').mockImplementation(() => {

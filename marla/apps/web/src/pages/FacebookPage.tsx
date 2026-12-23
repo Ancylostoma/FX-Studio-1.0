@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, ClipboardCopy, ExternalLink, FileUp, MessageSquareReply, Plus, Sparkles, Trash2, Users, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ClipboardCopy, ExternalLink, FileUp, Megaphone, MessageSquareReply, Plus, Sparkles, Trash2, Users, XCircle } from 'lucide-react';
 import { api, errMsg } from '../lib/api.ts';
 import { ConnectBrowser } from '../components/browser.tsx';
 import { isNative } from '../lib/platform.ts';
@@ -295,6 +295,11 @@ function GroupView({ group, onDelete }: { group: Group; onDelete: () => void }) 
         title={group.name}
         actions={
           <>
+            {group.membership === 'member' && (
+              <Link to={`/publications?new=facebook_group:${group.id}`} className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-700">
+                <Megaphone className="h-4 w-4" /> {t('pub.new')}
+              </Link>
+            )}
             <a href={group.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-brand-600 hover:underline">
               <ExternalLink className="h-4 w-4" /> {t('fb.openGroup')}
             </a>

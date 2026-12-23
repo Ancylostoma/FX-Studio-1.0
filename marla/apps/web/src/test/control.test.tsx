@@ -97,7 +97,7 @@ describe('control center', () => {
   });
 
   it('says what it does not know about the browser instead of guessing', async () => {
-    show({ devices: [{ id: 'd1', name: 'Chrome en Windows', version: '1.2.0', online: true, paused: false, lastSeenAt: now, currentSite: null }], sites: [{ id: 'p1', site: 'tienda.com', level: 'read', account: null, expiresAt: null, inChrome: false }] });
+    show({ devices: [{ id: 'd1', name: 'Chrome en Windows', version: '1.3.0', online: true, paused: false, lastSeenAt: now, currentSite: null }], sites: [{ id: 'p1', site: 'tienda.com', level: 'read', account: null, expiresAt: null, inChrome: false }] });
     expect(await screen.findByText(/La web abierta no se ve/)).toBeTruthy();
     expect(screen.getByText(/Falta el permiso de Chrome/)).toBeTruthy();
     expect(screen.getByText('0.50 de 9.50 USD')).toBeTruthy();

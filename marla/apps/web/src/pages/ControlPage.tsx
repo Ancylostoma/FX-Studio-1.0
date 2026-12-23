@@ -304,6 +304,9 @@ function Authorizations({ d }: { d: ControlOverview }) {
             <p className="text-xs text-slate-500">
               {t('ctl.used', { used: a.usedCount, max: a.maxCount, day: a.perDay })} <When date={a.expiresAt} relative={false} />
               {a.conditions.contains && ` · «${a.conditions.contains}»`}
+              {a.conditions.category && ` · ${t(`pub.category.${a.conditions.category}`)}`}
+              {a.conditions.maxPhotos !== undefined && ` · ${t('ctl.photos', { n: a.conditions.maxPhotos })}`}
+              {a.conditions.fromHour !== undefined && ` · ${a.conditions.fromHour}:00–${a.conditions.toHour ?? 24}:00`}
             </p>
             <Button size="sm" className="mt-1" disabled={act.isPending} onClick={() => act.mutate({ path: `authorizations/${a.id}`, method: 'DELETE' })}>
               {t('ctl.remove')}

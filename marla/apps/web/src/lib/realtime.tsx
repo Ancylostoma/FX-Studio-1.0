@@ -41,8 +41,15 @@ export function RealtimeProvider({ children, enabled }: { children: ReactNode; e
           void qc.invalidateQueries({ queryKey: ['drafts'] });
           void qc.invalidateQueries({ queryKey: ['control'] });
           break;
-        case 'mission':
+        case 'publication':
+          void qc.invalidateQueries({ queryKey: ['publication', e.publicationId] });
+          void qc.invalidateQueries({ queryKey: ['publications'] });
+          break;
         case 'browser':
+          void qc.invalidateQueries({ queryKey: ['control'] });
+          void qc.invalidateQueries({ queryKey: ['publication-check'] }); // the computer came, or went
+          break;
+        case 'mission':
         case 'suggestion':
           void qc.invalidateQueries({ queryKey: ['control'] });
           break;

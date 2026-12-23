@@ -112,11 +112,32 @@ const step = async (name, fn) => {
       await page.getByRole('button', { name: 'Escribir el anuncio' }).click();
       await page.getByRole('region', { name: 'Revolico' }).waitFor();
       if ((await page.getByLabel('Descripción').inputValue()).split('\n').length !== 3) throw new Error('the description lost its lines');
+      await page.getByText('Hacerlo a mano').click();
       await page.getByRole('link', { name: 'Vecinos del barrio' }).waitFor();
       if (await page.getByRole('link', { name: 'Ventas de la zona' }).count()) throw new Error('offers a group they are not in');
       await page.getByLabel('Ya lo publiqué en Revolico').click();
       await page.waitForFunction(() => document.querySelector('section[aria-label="Revolico"] input[type=checkbox]')?.checked);
       await page.screenshot({ path: path.join(OUT, '03b-ads.png'), fullPage: true });
+    });
+
+    await step('publications: the text of the ad, a photo and a group; without the extension it says so', async () => {
+      await page.getByRole('button', { name: 'Preparar publicación' }).click();
+      const post = page.getByRole('region', { name: 'Publicación' });
+      if (!(await post.getByLabel('Editar publicación').inputValue()).includes('120 USD')) throw new Error('the text did not arrive');
+      const places = await post.getByLabel('Dónde').innerText();
+      if (!places.includes('Vecinos del barrio') || places.includes('Ventas de la zona')) throw new Error(`the places are wrong: ${places}`);
+      await post.getByLabel('Dónde').selectOption({ label: 'Vecinos del barrio' });
+      const chooser = page.waitForEvent('filechooser');
+      await post.getByRole('button', { name: 'Adjuntar fotografías' }).click();
+      await (await chooser).setFiles([{ name: 'bici.gif', mimeType: 'image/gif', buffer: Buffer.from('R0lGODlhAQABAIAAAP8AAP///yH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64') }]);
+      await page.getByText('Borrador con fotos').first().waitFor();
+      await post.getByText(/falta conectar la extensión de Chrome/).waitFor();
+      if (await post.getByRole('button', { name: 'Publicar ahora' }).count()) throw new Error('offers to publish without a way to do it');
+      const photo = await post.locator('img').first().getAttribute('src');
+      const open = await fetch(`${BASE}${photo}`);
+      const guessed = await fetch(`${BASE}${photo.replace(/s=[^&]+/, 's=x')}`);
+      if (!open.ok || guessed.ok) throw new Error(`photo addresses: signed ${open.status}, guessed ${guessed.status}`);
+      await page.screenshot({ path: path.join(OUT, '03c-publication.png'), fullPage: true });
     });
 
     await step('academic: Canvas demo data is clearly labelled and the dashboard loads', async () => {

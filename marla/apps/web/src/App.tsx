@@ -20,6 +20,7 @@ const NotificationsPage = lazy(() => import('./pages/NotificationsPage.tsx'));
 const ActivityPage = lazy(() => import('./pages/ActivityPage.tsx'));
 const AiPage = lazy(() => import('./pages/AiPage.tsx'));
 const AdsPage = lazy(() => import('./pages/AdsPage.tsx'));
+const PublicationsPage = lazy(() => import('./pages/PublicationsPage.tsx'));
 const ApprovalPage = lazy(() => import('./pages/ApprovalPage.tsx'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage.tsx'));
 
@@ -55,6 +56,7 @@ export function App() {
             <Route path="tasks" element={<TasksPage />} />
             <Route path="facebook" element={<FacebookPage />} />
             <Route path="ads" element={<AdsPage />} />
+            <Route path="publications" element={<PublicationsPage />} />
             <Route path="academic" element={<AcademicPage />} />
             <Route path="connectors" element={<ConnectorsPage />} />
             <Route path="schedules" element={<SchedulesPage />} />

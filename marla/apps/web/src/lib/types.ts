@@ -1,4 +1,4 @@
-import type { ApprovalStatus, MissionStatus, SiteLevel, StepKind, SuggestionType, TaskStatus } from '@marla/shared';
+import type { ApprovalStatus, Capability, ContentCategory, DestinationType, MissionStatus, PublicationStatus, SiteLevel, StepKind, SuggestionType, TaskStatus } from '@marla/shared';
 
 export interface User {
   id: string;
@@ -129,7 +129,7 @@ export interface Authorization {
   maxCount: number;
   perDay: number;
   expiresAt: string;
-  conditions: { contains?: string };
+  conditions: { contains?: string; category?: ContentCategory; maxPhotos?: number; fromHour?: number; toHour?: number };
 }
 export interface BrowserDevice {
   id: string;
@@ -347,6 +347,76 @@ export interface Message {
   toolName: string | null;
   runId: string | null;
   createdAt: string;
+  /** What the person attached to it. */
+  media?: Media[];
+  documents?: { id: string; name: string }[];
+}
+
+/** A private photo. Its addresses are signed and stop working after a while. */
+export interface Media {
+  id: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  width: number;
+  height: number;
+  animated: boolean;
+  scanned: boolean;
+  createdAt: string;
+  thumbUrl: string;
+  viewUrl: string;
+}
+export interface PublicationPhoto extends Media {
+  caption: string | null;
+  altText: string | null;
+  /** The site already has it. */
+  uploaded: boolean;
+  error: string | null;
+  warnings: string[];
+}
+export interface Destination {
+  type: DestinationType;
+  id: string | null;
+  name: string | null;
+  url: string | null;
+  connectorId: string | null;
+}
+export interface DestinationCheck {
+  capabilities: Capability[];
+  way: 'api' | 'browser' | 'by_hand';
+  ready: boolean;
+  reason: string;
+  fix: 'connect_page' | 'page_actions' | 'connect_extension' | 'update_extension' | 'open_computer' | 'resume_browser' | null;
+  needsComputer: boolean;
+  media: boolean;
+}
+export interface Publication {
+  id: string;
+  version: number;
+  status: PublicationStatus;
+  text: string;
+  category: ContentCategory | null;
+  way: string | null;
+  mode: string | null;
+  destination: Destination | null;
+  media: PublicationPhoto[];
+  check: DestinationCheck | null;
+  approvalId: string | null;
+  conversationId: string | null;
+  attemptedAt: string | null;
+  publishedAt: string | null;
+  postUrl: string | null;
+  verifiedBy: 'api' | 'screen' | 'person' | null;
+  note: string | null;
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface Destinations {
+  pages: Destination[];
+  groups: Destination[];
+  profile: Destination;
+  errors: string[];
 }
 
 export interface Memory {

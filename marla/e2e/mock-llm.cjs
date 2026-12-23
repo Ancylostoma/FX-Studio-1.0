@@ -125,6 +125,15 @@ http
           ],
         });
       }
+      // From the chat with photos: it asks for the publication, and says how many pictures it was really given.
+      const asked = textOf(last.content);
+      const group = /en el grupo ([^:]+): ([\s\S]+?)(?:\n\n\[|$)/.exec(asked);
+      if (last.role === 'user' && hasTools && group) {
+        const text = `${group[2].trim()} (veo ${last.content.filter?.((b) => b.type === 'image_url').length ?? 0} fotos)`;
+        const args = JSON.stringify({ text, intent: 'publish', category: 'promotion', destination: { type: 'facebook_group', name: group[1] } });
+        return send({ ...base, choices: [{ finish_reason: 'tool_calls', message: { role: 'assistant', content: null, tool_calls: [{ id: 'call_p', type: 'function', function: { name: 'prepare_publication', arguments: args } }] } }] });
+      }
+      if (last.role === 'tool' && /publicationId/.test(asked)) return send({ ...base, choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: asked.slice(asked.indexOf('Espera'), 400) } }] });
       if (/anuncios clasificados/.test(String(body.messages[0]?.content))) {
         // Raw line breaks inside the string, as small local models write them.
         const ad = '{"title":"Bicicleta de montaña rueda 26","description":"Frenos nuevos y casco incluido.\n- Rueda 26\n- Un rayón en el cuadro","category":"Bicicletas","facebook":"🚲 Vendo mi bicicleta por 120 USD. ¿Te interesa?"}';

@@ -44,7 +44,7 @@ describe('ads page', () => {
     });
     const user = userEvent.setup();
     renderWithProviders(<AdsPage />);
-    expect(screen.getByText(/Juanita escribe, revisa y prepara; tú publicas/)).toBeTruthy();
+    expect(screen.getByText(/publica en Facebook con tu visto bueno/)).toBeTruthy();
     await user.type(screen.getByLabelText('¿Qué vendes u ofreces?'), 'Bicicleta');
     await user.type(screen.getByLabelText('Precio'), '120 USD');
     await user.click(screen.getByRole('button', { name: 'Escribir el anuncio' }));

@@ -11,6 +11,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
+const { chromium, devices } = require('playwright');
 const { copyExtension, html, launch, openPanel, run, serve, signIn, workerOf } = require('./browser.cjs');
 
 const BASE = process.env.E2E_BASE_URL || 'http://localhost:8790';
@@ -287,6 +288,46 @@ run('Facebook composer test', async (dir, after) => {
   await says(stop, /Lo paraste antes de publicar/);
   assert.deepEqual(await done(), [], `nothing comes out after STOP; the card says: ${flat(await stop.innerText())}`);
   await panel.getByRole('button', { name: 'Reanudar' }).click();
+
+  /* From the phone: the photos in the chat, the approval there, and the computer publishes it. */
+  step('From the phone');
+  await at('/groups/ventas');
+  await app.goto(`${BASE}/#/facebook`);
+  await app.getByLabel('Nombre').fill('Ventas de prueba');
+  await app.getByLabel(/Enlace del grupo|URL del grupo/).fill('https://www.facebook.com/groups/ventas');
+  await app.getByRole('button', { name: 'Registrar grupo' }).click();
+  await app.getByRole('link', { name: 'Preparar publicación' }).waitFor();
+  const mobile = await chromium.launch();
+  after(() => mobile.close());
+  const phone = await (await mobile.newContext({ ...devices['Pixel 7'], locale: 'es-ES' })).newPage();
+  phone.setDefaultTimeout(15_000);
+  await signIn(phone, BASE);
+  await phone.goto(`${BASE}/#/assistant`);
+  await phone.getByRole('button', { name: 'Nueva conversación' }).first().click();
+  const gallery = phone.waitForEvent('filechooser');
+  await phone.getByRole('button', { name: 'Adjuntar fotografías' }).click();
+  await (await gallery).setFiles([file('silla.png', 180, 120, 60), file('mesa.png', 90, 60, 40), file('sobra.png', 0, 0, 0)]);
+  await phone.getByText('Subida').nth(2).waitFor();
+  await phone.getByRole('button', { name: 'Quitar sobra.png' }).click();
+  await phone.getByRole('button', { name: 'Mover mesa.png antes' }).click();
+  await phone.screenshot({ path: path.join(OUT, '20-phone-attached.png') });
+  await phone.getByRole('textbox').fill('Publica en el grupo Ventas de prueba: Vendo mesa y silla');
+  await phone.getByRole('button', { name: 'Enviar' }).click();
+  const asking = phone.getByRole('region', { name: 'Publicación' });
+  await asking.getByText('Espera tu visto bueno').waitFor();
+  await asking.getByText(/Se publica en tu navegador/).waitFor();
+  assert.equal(await asking.getByLabel('Editar publicación').inputValue(), 'Vendo mesa y silla (veo 2 fotos)');
+  assert.deepEqual(await done(), [], 'nothing goes out before the approval');
+  await phone.screenshot({ path: path.join(OUT, '21-phone-approval.png') });
+  await asking.getByRole('button', { name: 'Publicar ahora' }).click();
+  await facebook.bringToFront();
+  await phone.getByText('Juanita la vio publicada en Facebook.').waitFor({ timeout: 45_000 });
+  assert.deepEqual((await done()).map((x) => [flat(x.text), x.photos]), [['Vendo mesa y silla (veo 2 fotos)', ['mesa.png', 'silla.png']]]);
+  await phone.screenshot({ path: path.join(OUT, '22-phone-published.png') });
+  await phone.goto(`${BASE}/#/publications`);
+  await phone.getByRole('tab', { name: 'Publicadas' }).click();
+  await phone.getByRole('button', { name: /Vendo mesa y silla/ }).waitFor();
+  await mobile.close();
 
   /* A page without permission, and no permission at all. */
   step('A page without permission');

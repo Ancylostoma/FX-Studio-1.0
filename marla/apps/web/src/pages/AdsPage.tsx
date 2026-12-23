@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ClipboardCopy, ExternalLink, Image, MessageSquareReply, MousePointerClick, RotateCcw, Sparkles, Tag, Trash2 } from 'lucide-react';
+import { ClipboardCopy, ExternalLink, Image, Megaphone, MessageSquareReply, MousePointerClick, RotateCcw, Sparkles, Tag, Trash2 } from 'lucide-react';
 import { api, errMsg } from '../lib/api.ts';
 import { adForExtension, hasExtension, sendToExtension } from '../lib/extension.ts';
 import { useI18n } from '../i18n/index.tsx';
-import type { Ad, Connector, Conversation } from '../lib/types.ts';
+import type { Ad, Connector, Conversation, Publication } from '../lib/types.ts';
 import { Badge, Button, Card, EmptyState, ErrorState, Field, Notice, PageHeader, Spinner, Tabs } from '../components/ui.tsx';
 
 const REVOLICO = 'https://www.revolico.com/';
@@ -195,6 +195,14 @@ function AdCard({ ad, groups, canva, message }: { ad: Ad; groups: { id: string; 
       void nav(`/assistant/${id}`);
     },
   });
+  /** The text goes to a publication, where the photos and the place are added and it comes out with one button. */
+  const prepare = useMutation({
+    mutationFn: () => api<Publication>('/api/publications', { body: { text: facebookText, category: 'promotion' } }),
+    onSuccess: (p) => {
+      void qc.invalidateQueries({ queryKey: ['publications'] });
+      void nav(`/publications?id=${p.id}`);
+    },
+  });
   const fill = useMutation({ mutationFn: () => sendToExtension(adForExtension({ ...ad, title, description })) });
   const done = (site: 'revolico' | 'facebook', at: string | null) => (
     <label className="flex items-center gap-2 text-sm">
@@ -202,7 +210,7 @@ function AdCard({ ad, groups, canva, message }: { ad: Ad; groups: { id: string; 
       {t(site === 'revolico' ? 'ads.doneRevolico' : 'ads.doneFacebook')}
     </label>
   );
-  const error = save.error ?? publish.error ?? del.error ?? picture.error;
+  const error = save.error ?? publish.error ?? del.error ?? picture.error ?? prepare.error;
 
   return (
     <Card
@@ -252,14 +260,22 @@ function AdCard({ ad, groups, canva, message }: { ad: Ad; groups: { id: string; 
         <section className="flex flex-col gap-2 border-t border-slate-200 pt-3 dark:border-slate-800" aria-label="Facebook">
           <h3 className="font-medium">Facebook</h3>
           <Field label={t('ads.facebookText')}>{(id) => <textarea id={id} rows={6} className="w-full" value={facebookText} onChange={(e) => setFacebookText(e.target.value)} />}</Field>
-          <div className="flex flex-wrap items-center gap-2">
-            <CopyButton text={facebookText} label={t('ads.copyText')} />
-            {(groups.length ? groups : [{ id: 'all', name: t('ads.openGroups'), url: FACEBOOK }]).map((g) => (
-              <a key={g.id} href={g.url} target="_blank" rel="noopener noreferrer" className={linkClass}>
-                <ExternalLink className="h-3.5 w-3.5" /> {g.name}
-              </a>
-            ))}
+          <div>
+            <Button variant="primary" loading={prepare.isPending} disabled={!facebookText.trim()} onClick={() => prepare.mutate()} icon={<Megaphone className="h-4 w-4" />}>
+              {t('pub.new')}
+            </Button>
           </div>
+          <details className="text-sm">
+            <summary className="cursor-pointer">{t('ads.byHand')}</summary>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <CopyButton text={facebookText} label={t('ads.copyText')} />
+              {(groups.length ? groups : [{ id: 'all', name: t('ads.openGroups'), url: FACEBOOK }]).map((g) => (
+                <a key={g.id} href={g.url} target="_blank" rel="noopener noreferrer" className={linkClass}>
+                  <ExternalLink className="h-3.5 w-3.5" /> {g.name}
+                </a>
+              ))}
+            </div>
+          </details>
           {done('facebook', ad.facebookAt)}
         </section>
         {dirty && (

@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, ChevronDown, ChevronRight, Mic, MicOff, Pencil, Plus, Send, Square, Trash2, User as UserIcon, Wrench } from 'lucide-react';
+import { Bot, ChevronDown, ChevronRight, FileText, Mic, MicOff, Paperclip, Pencil, Plus, Send, Square, Trash2, User as UserIcon, Wrench, X } from 'lucide-react';
 import { api, errMsg } from '../lib/api.ts';
 import { useI18n } from '../i18n/index.tsx';
 import { createRecognizer, speechSupported } from '../lib/speech.ts';
-import type { Activity, Approval, Conversation, Message, Provider, Run } from '../lib/types.ts';
+import { FILE_ACCEPT, sendFile } from '../lib/media.ts';
+import type { Activity, Approval, Conversation, Message, Provider, Publication, Run } from '../lib/types.ts';
 import { Button, EmptyState, ErrorState, Notice, Spinner } from '../components/ui.tsx';
 import { ApprovalCard } from '../components/approval.tsx';
+import { PhotoButtons, PhotoStrip, PhotoTray, usePhotos } from '../components/photos.tsx';
+import { publicationIdOf, PublicationCard } from '../components/publication.tsx';
 import { ActivityItem, ApprovalRow, ProvenanceLegend, ProvenanceText, StatusBadge, When } from '../components/common.tsx';
 
 interface ConversationDetail {
@@ -16,6 +19,8 @@ interface ConversationDetail {
   runs: Run[];
   /** Actions of this conversation waiting for the person, or being executed. */
   approvals?: Approval[];
+  /** What Juanita prepared here to be published. */
+  publications?: Publication[];
 }
 
 const ACTIVE = ['pending', 'running'];
@@ -117,6 +122,8 @@ function ChatView({ id }: { id: string }) {
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const recRef = useRef<ReturnType<typeof createRecognizer>>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const photos = usePhotos();
+  const files = useFiles();
 
   const conv = useQuery({
     queryKey: ['conversation', id],
@@ -128,9 +135,11 @@ function ChatView({ id }: { id: string }) {
   const latestRun = conv.data?.runs[0];
 
   const send = useMutation({
-    mutationFn: (content: string) => api<{ runId: string }>(`/api/conversations/${id}/messages`, { body: { content } }),
+    mutationFn: (content: string) => api<{ runId: string }>(`/api/conversations/${id}/messages`, { body: { content, mediaIds: photos.ready.map((x) => x.media!.id), documentIds: files.ready.map((f) => f.id) } }),
     onSuccess: () => {
       setText('');
+      photos.reset();
+      files.clear();
       void qc.invalidateQueries({ queryKey: ['conversation', id] });
       void qc.invalidateQueries({ queryKey: ['conversations'] });
     },
@@ -140,16 +149,21 @@ function ChatView({ id }: { id: string }) {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['conversation', id] }),
   });
 
+  const lastPost = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: 'end' });
-  }, [conv.data?.messages.length, conv.data?.approvals?.length, activeRun?.status]);
+    // A publication is read from its beginning: what goes out, before the button.
+    if (lastPost.current) lastPost.current.scrollIntoView({ block: 'start' });
+    else bottomRef.current?.scrollIntoView({ block: 'end' });
+  }, [conv.data?.messages.length, conv.data?.approvals?.length, conv.data?.publications?.length, activeRun?.status]);
 
   useEffect(() => () => recRef.current?.stop(), []);
 
+  const uploading = photos.busy || files.busy;
+  const nothing = !text.trim() && !photos.ready.length && !files.ready.length;
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
     const content = text.trim();
-    if (!content || send.isPending || (activeRun && ACTIVE.includes(activeRun.status))) return;
+    if (nothing || uploading || send.isPending || (activeRun && ACTIVE.includes(activeRun.status))) return;
     recRef.current?.stop();
     send.mutate(content);
   };
@@ -190,14 +204,24 @@ function ChatView({ id }: { id: string }) {
 
   if (conv.isLoading) return <Spinner />;
   if (conv.isError) return <ErrorState error={conv.error} onRetry={() => void conv.refetch()} />;
-  const { messages, approvals = [] } = conv.data!;
+  const { messages, publications = [] } = conv.data!;
+  // The request to publish is answered on the publication itself, with its photos.
+  const approvals = (conv.data!.approvals ?? []).filter((a) => !publications.some((p) => p.id === publicationIdOf(a)));
+  const onDrop = (e: DragEvent) => {
+    if (!e.dataTransfer.files.length) return;
+    e.preventDefault();
+    photos.add(e.dataTransfer.files);
+    files.add([...e.dataTransfer.files].filter((f) => !f.type.startsWith('image/')));
+  };
   const working = activeRun && ACTIVE.includes(activeRun.status);
 
   return (
     <>
       <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-2 dark:border-slate-800">
         <h1 className="truncate font-semibold">{conv.data!.conversation.title}</h1>
-        <ProvenanceLegend />
+        <div className="hidden sm:block">
+          <ProvenanceLegend />
+        </div>
       </div>
       <div className="flex-1 overflow-y-auto px-3 py-4 sm:px-5" aria-live="polite">
         {messages.length === 0 && <p className="mx-auto max-w-md text-center text-sm text-slate-500">{t('assistant.empty')}</p>}
@@ -211,11 +235,26 @@ function ChatView({ id }: { id: string }) {
         {approvals.map((a) => (
           <ApprovalCard key={a.id} a={a} />
         ))}
+        {[...publications].reverse().map((p, i) => (
+          <div key={p.id} ref={i === publications.length - 1 ? lastPost : undefined} className="mt-3">
+            <PublicationCard first={p} approval={conv.data!.approvals?.find((a) => publicationIdOf(a) === p.id)} />
+          </div>
+        ))}
         <div ref={bottomRef} />
       </div>
-      <form onSubmit={submit} className="border-t border-slate-200 p-3 dark:border-slate-800">
-        {send.isError && <p role="alert" className="mb-2 text-sm text-red-600">{errMsg(send.error)}</p>}
-        {voiceError && <p role="alert" className="mb-2 text-sm text-amber-700">{voiceError}</p>}
+      <form onSubmit={submit} onDragOver={(e) => e.preventDefault()} onDrop={onDrop} className="flex flex-col gap-2 border-t border-slate-200 p-3 dark:border-slate-800">
+        {send.isError && <p role="alert" className="text-sm text-red-600">{errMsg(send.error)}</p>}
+        {voiceError && <p role="alert" className="text-sm text-amber-700">{voiceError}</p>}
+        <PhotoTray photos={photos} />
+        <FileChips files={files} />
+        <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label={t('assistant.attachments')}>
+          <PhotoButtons photos={photos} disabled={send.isPending} compact />
+          {files.input}
+          <Button size="sm" variant="ghost" disabled={send.isPending} onClick={files.pick} icon={<Paperclip className="h-4 w-4" />}>
+            {t('assistant.file')}
+          </Button>
+          {uploading && <span role="status" className="text-xs text-slate-500">{t('photo.wait')}</span>}
+        </div>
         <div className="flex items-end gap-2">
           <label htmlFor="chat-input" className="sr-only">
             {t('assistant.placeholder')}
@@ -226,6 +265,11 @@ function ChatView({ id }: { id: string }) {
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={onKey}
+            onPaste={(e) => {
+              if (![...e.clipboardData.files].some((f) => f.type.startsWith('image/'))) return;
+              e.preventDefault();
+              photos.add(e.clipboardData.files);
+            }}
             placeholder={t('assistant.placeholder')}
             className="max-h-48 min-h-[2.75rem] flex-1 resize-y"
           />
@@ -242,13 +286,87 @@ function ChatView({ id }: { id: string }) {
               {t('assistant.cancel')}
             </Button>
           ) : (
-            <Button type="submit" variant="primary" loading={send.isPending} disabled={!text.trim()} icon={<Send className="h-4 w-4" />}>
+            <Button type="submit" variant="primary" loading={send.isPending} disabled={nothing || uploading} aria-label={t('assistant.send')} icon={<Send className="h-4 w-4" />}>
               <span className="hidden sm:inline">{t('assistant.send')}</span>
             </Button>
           )}
         </div>
       </form>
     </>
+  );
+}
+
+interface Attached {
+  key: number;
+  name: string;
+  id?: string;
+  part: number;
+  error?: string;
+  stop: AbortController;
+}
+const MAX_FILES = 5;
+
+/** Documents that go with the next message. They stay in "Documentos y archivos". */
+function useFiles() {
+  const { t } = useI18n();
+  const [items, setItems] = useState<Attached[]>([]);
+  const ref = useRef<HTMLInputElement>(null);
+  const next = useRef(0);
+  const patch = (key: number, p: Partial<Attached>) => setItems((list) => list.map((x) => (x.key === key ? { ...x, ...p } : x)));
+  const add = (files: Iterable<File>) => {
+    for (const file of [...files].slice(0, MAX_FILES - items.length)) {
+      const item: Attached = { key: ++next.current, name: file.name, part: 0, stop: new AbortController() };
+      setItems((list) => [...list, item]);
+      sendFile<{ id: string }>('/api/documents', file, (part) => patch(item.key, { part }), item.stop.signal).then(
+        (d) => patch(item.key, { id: d.id, part: 1 }),
+        (err) => err.name !== 'AbortError' && patch(item.key, { error: errMsg(err) }),
+      );
+    }
+  };
+  return {
+    items,
+    add,
+    ready: items.filter((x): x is Attached & { id: string } => Boolean(x.id)),
+    busy: items.some((x) => !x.id && !x.error),
+    remove: (key: number) => {
+      items.find((x) => x.key === key)?.stop.abort();
+      setItems((list) => list.filter((x) => x.key !== key));
+    },
+    clear: () => setItems([]),
+    pick: () => ref.current?.click(),
+    input: (
+      <input
+        ref={ref}
+        type="file"
+        accept={FILE_ACCEPT}
+        multiple
+        hidden
+        aria-label={t('assistant.fileChoose')}
+        onChange={(e) => {
+          add(e.target.files ?? []);
+          e.target.value = '';
+        }}
+      />
+    ),
+  };
+}
+
+function FileChips({ files }: { files: ReturnType<typeof useFiles> }) {
+  const { t } = useI18n();
+  if (!files.items.length) return null;
+  return (
+    <ul className="flex flex-wrap gap-2">
+      {files.items.map((f) => (
+        <li key={f.key} className={`flex items-center gap-2 rounded-lg border px-2 py-1 text-xs ${f.error ? 'border-red-400 text-red-600' : 'border-slate-300 dark:border-slate-700'}`}>
+          <FileText className="h-3.5 w-3.5" aria-hidden />
+          <span className="max-w-48 truncate">{f.name}</span>
+          {f.error ? <span role="alert">{f.error}</span> : !f.id && <span>{Math.round(f.part * 100)} %</span>}
+          <button type="button" aria-label={t(f.id || f.error ? 'photo.remove' : 'photo.cancel', { name: f.name })} onClick={() => files.remove(f.key)}>
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -275,6 +393,12 @@ function MessageItem({ m }: { m: Message }) {
       </div>
       <div className={`max-w-[85%] rounded-2xl px-4 py-2 ${isUser ? 'bg-brand-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}`}>
         <span className="sr-only">{isUser ? 'Tú' : 'Juanita'}: </span>
+        {!!m.media?.length && <div className="mb-1"><PhotoStrip media={m.media} /></div>}
+        {m.documents?.map((d) => (
+          <p key={d.id} className="mb-1 flex items-center gap-1 text-xs">
+            <FileText className="h-3.5 w-3.5" aria-hidden /> {d.name}
+          </p>
+        ))}
         {isUser ? <div className="text-sm whitespace-pre-wrap">{m.content}</div> : m.content ? <ProvenanceText text={m.content} /> : null}
         {m.toolCalls && m.toolCalls.length > 0 && (
           <div className="mt-1 flex flex-col gap-1">

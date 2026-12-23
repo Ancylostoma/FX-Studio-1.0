@@ -5,8 +5,10 @@ import { Check, Pencil, ShieldCheck, X } from 'lucide-react';
 import { api, errMsg } from '../lib/api.ts';
 import { useI18n } from '../i18n/index.tsx';
 import type { Approval } from '../lib/types.ts';
-import { Button, Field } from './ui.tsx';
 import { ApprovalStatusBadge, KV } from './common.tsx';
+import { LimitsForm, type Limits } from './limits.tsx';
+import { publicationIdOf, PublicationOf } from './publication.tsx';
+import { Button, Field } from './ui.tsx';
 
 interface Part {
   key: string;
@@ -31,24 +33,19 @@ export function ApprovalDecision({ a }: { a: Approval }) {
   const qc = useQueryClient();
   const parts = contents(a.payload);
   const [edits, setEdits] = useState<Record<string, string> | null>(null);
-  const [limits, setLimits] = useState({ maxCount: 5, perDay: 1, days: 7, contains: '' });
   const changed = Object.fromEntries(parts.filter((p) => edits && edits[p.key] !== undefined && edits[p.key] !== p.value).map((p) => [p.key, edits![p.key]!]));
   const onSettled = () => {
     for (const key of ['approval', 'approvals', 'conversation', 'run', 'dashboard', 'drafts', 'control']) void qc.invalidateQueries({ queryKey: [key] });
   };
   /** What is approved is always the version on the screen: if it was corrected, the corrected one. */
   const approve = useMutation({
-    mutationFn: async (how: 'approve' | 'authorize') => {
+    mutationFn: async (limits: Limits | null) => {
       const version = Object.keys(changed).length ? (await api<Approval>(`/api/control/approvals/${a.id}`, { method: 'PATCH', body: { version: a.version, fields: changed } })).version : a.version;
-      const { contains, ...rest } = limits;
-      return api(`/api/control/approvals/${a.id}/${how}`, { body: how === 'approve' ? { version } : { version, ...rest, conditions: contains.trim() ? { contains: contains.trim() } : {} } });
+      return api(`/api/control/approvals/${a.id}/${limits ? 'authorize' : 'approve'}`, { body: { version, ...limits } });
     },
     onSettled,
   });
   const reject = useMutation({ mutationFn: () => api(`/api/control/approvals/${a.id}/reject`, { method: 'POST' }), onSettled });
-  const number = (key: 'maxCount' | 'perDay' | 'days', max: number, label: string) => (
-    <Field label={label}>{(id) => <input id={id} type="number" min={1} max={max} className="w-24" value={limits[key]} onChange={(e) => setLimits({ ...limits, [key]: Number(e.target.value) })} />}</Field>
-  );
 
   return (
     <div className="flex flex-col gap-3">
@@ -65,7 +62,7 @@ export function ApprovalDecision({ a }: { a: Approval }) {
         ),
       )}
       <div className="flex flex-wrap gap-2">
-        <Button variant="success" loading={approve.isPending} disabled={reject.isPending} onClick={() => approve.mutate('approve')} icon={<Check className="h-4 w-4" />}>
+        <Button variant="success" loading={approve.isPending} disabled={reject.isPending} onClick={() => approve.mutate(null)} icon={<Check className="h-4 w-4" />}>
           {t('appr.approve')}
         </Button>
         {parts.length > 0 && !edits && (
@@ -77,31 +74,7 @@ export function ApprovalDecision({ a }: { a: Approval }) {
           {t('appr.reject')}
         </Button>
       </div>
-      {a.risk === 'sensitive' ? (
-        <p className="text-xs text-slate-600 dark:text-slate-300">{t('appr.sensitive')}</p>
-      ) : (
-        <details className="text-sm">
-          <summary className="cursor-pointer">{t('appr.limits')}</summary>
-          <form
-            className="mt-2 flex flex-col gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              approve.mutate('authorize');
-            }}
-          >
-            <p className="text-xs text-slate-600 dark:text-slate-300">{t('appr.limitsWhat')}</p>
-            <div className="flex flex-wrap gap-3">
-              {number('maxCount', 200, t('appr.maxCount'))}
-              {number('perDay', 200, t('appr.perDay'))}
-              {number('days', 90, t('appr.days'))}
-            </div>
-            <Field label={t('appr.contains')}>{(id) => <input id={id} maxLength={200} value={limits.contains} onChange={(e) => setLimits({ ...limits, contains: e.target.value })} />}</Field>
-            <Button type="submit" loading={approve.isPending} disabled={reject.isPending}>
-              {t('appr.authorize')}
-            </Button>
-          </form>
-        </details>
-      )}
+      {a.risk === 'sensitive' ? <p className="text-xs text-slate-600 dark:text-slate-300">{t('appr.sensitive')}</p> : <LimitsForm disabled={approve.isPending || reject.isPending} onSubmit={(limits) => approve.mutate(limits)} />}
       {approve.isPending && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">{t('appr.running')}</p>}
       {(approve.isError || reject.isError) && <p role="alert" className="text-sm text-red-600">{errMsg(approve.error ?? reject.error)}</p>}
     </div>
@@ -127,6 +100,12 @@ export function ApprovalFacts({ a }: { a: Approval }) {
 
 /** An action waiting for the person's decision, offered inside the conversation or the mission that asked for it. */
 export function ApprovalCard({ a, facts }: { a: Approval; facts?: boolean }) {
+  // A publication shows its photos, its place and its own buttons, the same everywhere.
+  if (publicationIdOf(a)) return <div className="mt-3"><PublicationOf approval={a} instead={<PlainCard a={a} facts={facts} />} /></div>;
+  return <PlainCard a={a} facts={facts} />;
+}
+
+function PlainCard({ a, facts }: { a: Approval; facts?: boolean }) {
   const { t } = useI18n();
   return (
     <section aria-label={a.title} className="mt-3 rounded-xl border-2 border-amber-400 bg-amber-50 p-3 dark:border-amber-600 dark:bg-slate-800">

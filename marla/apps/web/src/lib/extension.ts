@@ -5,10 +5,10 @@ export const extensionVersion = () => document.documentElement.dataset.marlaExte
 /** The only address where the extension shows itself. From any other one it is connected with a code. */
 export const EXTENSION_HOME = 'http://localhost:8787';
 export const hasExtension = () => Boolean(extensionVersion());
-/** Before 1.2 it had a single key for everything: Juanita no longer gives those. */
+/** Before 1.3 it cannot open Facebook's box, write in it and add the photos. */
 export const extensionIsOld = () => {
   const [major = 0, minor = 0] = (extensionVersion() ?? '').split('.').map(Number);
-  return hasExtension() && major * 100 + minor < 102;
+  return hasExtension() && major * 100 + minor < 103;
 };
 
 export interface AdForExtension {
@@ -50,3 +50,6 @@ export const sendToExtension = async (ad: AdForExtension) => (await send({ type:
 
 /** Gives the extension a one-time code, that it exchanges for its own keys. */
 export const connectExtension = (code: string) => send({ type: 'marla:connect', code }, 'marla:connected', 25_000);
+
+/** Something was approved for this browser: the extension looks now instead of in half a minute. In another device, nobody answers. */
+export const wakeExtension = () => window.postMessage({ type: 'marla:work' }, window.location.origin);
