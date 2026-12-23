@@ -1,0 +1,96 @@
+import type { SiteLevel } from '@marla/shared';
+import { SITE_LEVELS } from '@marla/shared';
+import type { SitePermission } from '../generated/prisma/client.ts';
+import { config } from '../config.ts';
+import { prisma } from '../db.ts';
+import { AppError, badRequest } from '../lib/errors.ts';
+import { audit, recordActivity } from './audit.ts';
+import { publishEvent } from './events.ts';
+
+/* Where Juanita may work with the browser, and how far.
+ *
+ * Two keys are needed on every site: the person's permission in Juanita (kept here, with a level) and
+ * Chrome's own permission for the extension. Neither covers any other site. */
+
+/** Sites where Juanita never works by itself, whatever the person authorizes. */
+const NO_AUTOMATION: { sites: string[]; reason: string; byHand: string }[] = [
+  {
+    sites: ['facebook.com', 'fb.com', 'messenger.com', 'instagram.com', 'threads.com', 'threads.net', 'whatsapp.com', 'meta.com'],
+    reason: 'Meta no permite que un programa lea grupos, se una, comente o publique por ti, y cerró en 2024 la vía oficial para grupos.',
+    byHand: 'Tú abres la página y pulsas el botón final; Juanita prepara el texto, lee lo que tengas en pantalla cuando se lo pidas y lleva la cuenta.',
+  },
+  {
+    sites: ['revolico.com'],
+    reason: 'Las normas de Revolico prohíben publicar, renovar y recopilar anuncios de forma automática.',
+    byHand: 'Juanita escribe el anuncio y rellena el formulario que abras; tú revisas y pulsas publicar.',
+  },
+  {
+    sites: ['accounts.google.com', 'login.microsoftonline.com', 'appleid.apple.com', 'paypal.com', 'stripe.com', 'binance.com', 'coinbase.com'],
+    reason: 'Es un sitio de identidad o de dinero.',
+    byHand: 'Hazlo tú directamente en su página.',
+  },
+];
+
+const isLocal = (host: string) => /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
+
+/** "https://www.tienda.com/x" → "tienda.com". Null when it is not a page where Juanita can work. */
+export function siteOf(url: string): string | null {
+  try {
+    const u = new URL(url);
+    if (u.username || u.password) return null;
+    if (u.protocol !== 'https:' && !(u.protocol === 'http:' && isLocal(u.host) && config.BROWSER_ALLOW_LOCALHOST)) return null;
+    if (isLocal(u.host) ? !config.BROWSER_ALLOW_LOCALHOST : !u.hostname.includes('.') || /^[\d.]+$/.test(u.hostname)) return null;
+    return u.host.replace(/^www\./, '').toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/** Why Juanita does not automate a site, or null if the person can authorize it. */
+export function noAutomation(site: string) {
+  return NO_AUTOMATION.find((g) => g.sites.some((s) => site === s || site.endsWith(`.${s}`))) ?? null;
+}
+
+export const levelAllows = (given: string, needed: SiteLevel) => SITE_LEVELS.indexOf(given as SiteLevel) >= SITE_LEVELS.indexOf(needed);
+
+/** The origins that Chrome has to grant for a site. */
+export const originsOf = (site: string) => (isLocal(site) ? [`http://${site}/*`] : [`https://${site}/*`, `https://www.${site}/*`]);
+
+export async function sitePermission(userId: string, site: string): Promise<SitePermission | null> {
+  const p = await prisma.sitePermission.findUnique({ where: { userId_site: { userId, site } } });
+  return p && (!p.expiresAt || p.expiresAt > new Date()) ? p : null;
+}
+
+/** Accepts "tienda.com" or a full address. */
+export async function allowSite(userId: string, input: { site: string; level: SiteLevel; account?: string; days?: number }, ip?: string) {
+  const typed = input.site.trim();
+  const site = siteOf(/^https?:\/\//i.test(typed) ? typed : `${isLocal(typed) ? 'http' : 'https'}://${typed}`);
+  if (!site) throw badRequest('Escribe la dirección de una página web segura, por ejemplo tienda.com.');
+  const no = noAutomation(site);
+  if (no) throw new AppError(403, 'site_not_automatable', `En ${site} Juanita no puede trabajar sola. ${no.reason} ${no.byHand}`);
+  const data = { level: input.level, account: input.account?.trim() || null, expiresAt: input.days ? new Date(Date.now() + input.days * 86400_000) : null };
+  const row = await prisma.sitePermission.upsert({ where: { userId_site: { userId, site } }, create: { userId, site, ...data }, update: data });
+  await audit({ userId, actor: 'user', action: 'site.allowed', result: 'success', details: { site, level: input.level }, ip });
+  await recordActivity({ userId, type: 'browser.permission', summary: `Diste permiso en ${site}: ${LEVEL_NAMES[input.level]}` });
+  await publishEvent(userId, { type: 'browser', change: 'permissions' });
+  return row;
+}
+
+export const LEVEL_NAMES: Record<SiteLevel, string> = {
+  read: 'solo leer',
+  prepare: 'leer y rellenar formularios, sin enviarlos',
+  execute: 'leer, rellenar y pulsar botones con tu aprobación',
+};
+
+export async function revokeSite(userId: string, id: string, ip?: string) {
+  const row = await prisma.sitePermission.findFirst({ where: { id, userId } });
+  if (!row) return null;
+  await prisma.sitePermission.delete({ where: { id } });
+  // What was already agreed for this site goes with it.
+  await prisma.authorization.updateMany({ where: { userId, service: row.site, revokedAt: null }, data: { revokedAt: new Date() } });
+  await prisma.browserJob.updateMany({ where: { userId, site: row.site, status: 'queued' }, data: { status: 'cancelled', error: 'Quitaste el permiso', finishedAt: new Date() } });
+  await audit({ userId, actor: 'user', action: 'site.revoked', result: 'success', details: { site: row.site }, ip });
+  await recordActivity({ userId, type: 'browser.permission', summary: `Quitaste el permiso en ${row.site}` });
+  await publishEvent(userId, { type: 'browser', change: 'permissions' });
+  return row;
+}

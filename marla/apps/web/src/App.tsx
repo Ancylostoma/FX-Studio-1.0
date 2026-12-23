@@ -9,6 +9,7 @@ import { AuthPage } from './pages/AuthPage.tsx';
 import { HomePage } from './pages/HomePage.tsx';
 
 const AssistantPage = lazy(() => import('./pages/AssistantPage.tsx'));
+const ControlPage = lazy(() => import('./pages/ControlPage.tsx'));
 const TasksPage = lazy(() => import('./pages/TasksPage.tsx'));
 const FacebookPage = lazy(() => import('./pages/FacebookPage.tsx'));
 const AcademicPage = lazy(() => import('./pages/AcademicPage.tsx'));
@@ -49,6 +50,8 @@ export function App() {
             <Route index element={<HomePage />} />
             <Route path="assistant" element={<AssistantPage />} />
             <Route path="assistant/:conversationId" element={<AssistantPage />} />
+            <Route path="control" element={<ControlPage />} />
+            <Route path="control/:missionId" element={<ControlPage />} />
             <Route path="tasks" element={<TasksPage />} />
             <Route path="facebook" element={<FacebookPage />} />
             <Route path="ads" element={<AdsPage />} />

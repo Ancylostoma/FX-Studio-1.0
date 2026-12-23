@@ -1,0 +1,99 @@
+import { z } from 'zod';
+import type { Approval, Authorization } from '../generated/prisma/client.ts';
+import { asObject, prisma } from '../db.ts';
+import { AppError, notFound } from '../lib/errors.ts';
+import { audit, recordActivity } from './audit.ts';
+import { publishEvent } from './events.ts';
+import { scopeOf } from './risk.ts';
+
+/* Approval given in advance, with limits. It covers one action, on one account, in one place, a number of
+ * times in total and per day, until a date. Anything that differs in one of those asks again.
+ * Deleting, paying, sharing or changing permissions can never be authorized in advance. */
+
+export const MAX_DAYS = 90;
+export const MAX_COUNT = 200;
+
+export const conditionsInput = z.object({
+  /** The content must include this text. */
+  contains: z.string().trim().max(200).optional(),
+  maxLength: z.number().int().min(1).max(20000).optional(),
+  /** Only between these hours of the person's day (from included, to excluded). */
+  fromHour: z.number().int().min(0).max(23).optional(),
+  toHour: z.number().int().min(1).max(24).optional(),
+});
+export type Conditions = z.infer<typeof conditionsInput>;
+
+export const authorizationInput = z.object({
+  maxCount: z.number().int().min(1).max(MAX_COUNT),
+  perDay: z.number().int().min(1).max(MAX_COUNT),
+  days: z.number().int().min(1).max(MAX_DAYS),
+  conditions: conditionsInput.default({}),
+});
+
+/** Every text that would leave Juanita with this action, to check the conditions against it. */
+function contentOf(payload: unknown): string {
+  const out: string[] = [];
+  const walk = (v: unknown) => {
+    if (typeof v === 'string') out.push(v);
+    else if (v && typeof v === 'object') Object.values(v).forEach(walk);
+  };
+  walk(payload);
+  return out.join('\n');
+}
+
+export function meets(c: Conditions, payload: Record<string, unknown>, timezone: string, now = new Date()): boolean {
+  const content = payload.form ? contentOf((payload.form as { value?: string }[]).map((f) => f.value)) : contentOf(payload.message ?? payload.body ?? payload.arguments ?? payload);
+  if (c.contains && !content.toLowerCase().includes(c.contains.toLowerCase())) return false;
+  if (c.maxLength && content.length > c.maxLength) return false;
+  if (c.fromHour !== undefined || c.toHour !== undefined) {
+    const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: timezone }).format(now));
+    if (hour < (c.fromHour ?? 0) || hour >= (c.toHour ?? 24)) return false;
+  }
+  return true;
+}
+
+/** Turns one approval card into a rule for the same action in the same place. */
+export async function authorizeLike(userId: string, approval: Approval, input: z.infer<typeof authorizationInput>, ip?: string): Promise<Authorization> {
+  if (approval.risk === 'sensitive') throw new AppError(403, 'always_individual', 'Borrar, pagar, compartir o cambiar permisos se aprueba siempre de una en una.');
+  const scope = scopeOf(approval);
+  const row = await prisma.authorization.create({
+    data: { userId, ...scope, account: approval.targetAccount, title: approval.title, maxCount: input.maxCount, perDay: Math.min(input.perDay, input.maxCount), conditions: input.conditions, expiresAt: new Date(Date.now() + input.days * 86400_000) },
+  });
+  await audit({ userId, actor: 'user', action: 'authorization.created', approvalId: approval.id, result: 'success', details: { ...scope, account: row.account, maxCount: row.maxCount, perDay: row.perDay, expiresAt: row.expiresAt }, ip });
+  await recordActivity({ userId, type: 'authorization.created', summary: `Autorización con límites: ${row.title} (hasta ${row.maxCount} veces, ${row.perDay} al día, ${input.days} días)` });
+  await publishEvent(userId, { type: 'browser', change: 'permissions' });
+  return row;
+}
+
+/** Uses one turn of a rule that covers exactly this action, or returns null. Two at once cannot pass the limit. */
+export async function useAuthorization(approval: Approval, now = new Date()): Promise<Authorization | null> {
+  if (approval.risk === 'sensitive') return null;
+  const scope = scopeOf(approval);
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: approval.userId } });
+  if (user.automationStopped) return null;
+  return prisma.$transaction(async (tx) => {
+    const ids = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "Authorization"
+      WHERE "userId" = ${approval.userId} AND "service" = ${scope.service} AND "action" = ${scope.action} AND "target" = ${scope.target} AND "account" = ${approval.targetAccount}
+        AND "revokedAt" IS NULL AND "expiresAt" > ${now} AND "usedCount" < "maxCount"
+      ORDER BY "createdAt" FOR UPDATE`;
+    for (const { id } of ids) {
+      const rule = await tx.authorization.findUniqueOrThrow({ where: { id } });
+      if (!meets(asObject<Conditions>(rule.conditions), asObject<Record<string, unknown>>(approval.payload), user.timezone, now)) continue;
+      const today = await tx.approval.count({ where: { authorizationId: id, decidedAt: { gt: new Date(now.getTime() - 86400_000) } } });
+      if (today >= rule.perDay) continue;
+      const claimed = await tx.approval.updateMany({ where: { id: approval.id, status: 'pending' }, data: { authorizationId: id, decidedAt: now } });
+      if (!claimed.count) return null;
+      return tx.authorization.update({ where: { id }, data: { usedCount: { increment: 1 }, lastUsedAt: now } });
+    }
+    return null;
+  });
+}
+
+export async function revokeAuthorization(userId: string, id: string, ip?: string) {
+  const r = await prisma.authorization.updateMany({ where: { id, userId, revokedAt: null }, data: { revokedAt: new Date() } });
+  if (!r.count) throw notFound('Autorización');
+  await audit({ userId, actor: 'user', action: 'authorization.revoked', result: 'success', details: { id }, ip });
+  await recordActivity({ userId, type: 'authorization.revoked', summary: 'Quitaste una autorización' });
+  await publishEvent(userId, { type: 'browser', change: 'permissions' });
+}

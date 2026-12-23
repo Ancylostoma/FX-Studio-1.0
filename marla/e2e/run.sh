@@ -12,7 +12,7 @@ export MOCK_LLM_PORT=8799
 
 psql "$E2E_PG_ADMIN_URL" -qc "CREATE DATABASE \"$DB\""
 cleanup() {
-  kill "${LLM_PID:-}" "${API_PID:-}" 2>/dev/null || true
+  kill "${LLM_PID:-}" "${API_PID:-}" "${WORKER_PID:-}" 2>/dev/null || true
   wait 2>/dev/null || true
   psql "$E2E_PG_ADMIN_URL" -qc "DROP DATABASE IF EXISTS \"$DB\"" || true
 }
@@ -20,19 +20,23 @@ trap cleanup EXIT
 
 (cd apps/server && DATABASE_URL="$DB_URL" npx prisma migrate deploy >/dev/null)
 node e2e/mock-llm.cjs & LLM_PID=$!
-(
+server() {
   cd apps/server
   exec env NODE_ENV=production PORT=$PORT DATABASE_URL="$DB_URL" \
     MARLA_ENCRYPTION_KEY="$(node -e "console.log(Buffer.alloc(32,9).toString('base64'))")" \
     PUBLIC_API_URL="http://localhost:$PORT" PUBLIC_WEB_URL="http://localhost:$PORT" \
     ANTHROPIC_BASE_URL="http://localhost:$MOCK_LLM_PORT" \
-    SERVE_WEB_DIST=../web/dist AGENT_EXECUTION=inline LOG_LEVEL=warn ALLOW_REGISTRATION=false \
-    node dist/index.js
-) & API_PID=$!
+    SERVE_WEB_DIST=../web/dist AGENT_EXECUTION=inline BROWSER_ALLOW_LOCALHOST=true LOG_LEVEL=warn ALLOW_REGISTRATION=false \
+    node "dist/$1.js"
+}
+(server index) & API_PID=$!
+(server worker) & WORKER_PID=$!
 
 for _ in $(seq 1 60); do curl -sf "http://localhost:$PORT/api/health" >/dev/null && break; sleep 0.5; done
 E2E_BASE_URL="http://localhost:$PORT" node e2e/smoke.cjs
-# Two browsers with the extension, one for each site it helps with.
+# Browsers with the extension, one for each thing it helps with. The last one works for the same person as
+# the second, so it goes after it.
 node e2e/extension.cjs & EXT_PID=$!
 E2E_BASE_URL="http://localhost:$PORT" node e2e/facebook.cjs
+E2E_BASE_URL="http://localhost:$PORT" node e2e/agent.cjs
 wait "$EXT_PID"

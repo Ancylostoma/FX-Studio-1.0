@@ -1,11 +1,14 @@
 import { createHash } from 'node:crypto';
 import type { Approval, ConnectorAccount } from '../generated/prisma/client.ts';
 import { prisma, Prisma } from '../db.ts';
-import { AppError, conflict, errorMessage, notFound } from '../lib/errors.ts';
+import { AppError, badRequest, conflict, errorMessage, notFound } from '../lib/errors.ts';
 import { redactString } from '../lib/redact.ts';
 import { audit, recordActivity } from './audit.ts';
 import { publishEvent } from './events.ts';
 import { notify } from './notifications.ts';
+import { useAuthorization } from './authorizations.ts';
+import { riskOf } from './risk.ts';
+import { wakeMission } from './missions/wake.ts';
 import { graphClient } from '../connectors/facebook.ts';
 import { githubClient } from '../connectors/github.ts';
 import { callApprovedMcpTool, resultLinks, type McpCallResult } from '../connectors/mcp.ts';
@@ -16,7 +19,10 @@ import { customRestRequest } from '../connectors/customRest.ts';
  * Human approval engine.
  * - The agent can only PROPOSE external actions. Each proposal stores the exact payload.
  * - Approving executes exactly that payload once (atomic pending → executing transition).
- * - A previous approval never authorizes future actions.
+ * - A previous approval never authorizes future actions. A bounded authorization (authorizations.ts) can
+ *   approve the same action in the same place, within its limits, and never a sensitive one.
+ * - What is done in the browser is only marked as approved here: the mission that asked for it does it,
+ *   if the page still says the same, and writes the outcome (finishApproval).
  * - Emergency STOP blocks execution.
  * =================================================================== */
 
@@ -31,7 +37,17 @@ export interface ProposeInput {
   payload: Record<string, unknown>;
   consequences: string;
   expiresInHours?: number;
+  why?: string;
+  /** Whether the service has an official way of doing it, and whether the outcome can be checked. */
+  supported?: boolean;
+  verifiable?: boolean;
+  permissions?: string[];
+  missionId?: string;
+  stepId?: string;
 }
+
+/** Done in the browser by the mission that asked for it, once approved. */
+export const BROWSER_PRESS = 'browser.press';
 
 type Executor = (payload: Record<string, unknown>, connector: ConnectorAccount | null) => Promise<unknown>;
 
@@ -87,10 +103,10 @@ function payloadHash(input: ProposeInput): string {
 
 /** Creates (or returns the identical pending) approval request. Never executes anything. */
 export async function proposeAction(input: ProposeInput): Promise<Approval> {
-  if (!executors.has(input.action)) throw new AppError(400, 'unknown_action', `Acción desconocida: ${input.action}`);
+  if (!executors.has(input.action) && input.action !== BROWSER_PRESS) throw new AppError(400, 'unknown_action', `Acción desconocida: ${input.action}`);
   const hash = payloadHash(input);
   const existing = await prisma.approval.findUnique({ where: { idempotencyKey: hash } });
-  if (existing?.status === 'pending') return existing;
+  if (existing?.status === 'pending' && existing.missionId === (input.missionId ?? null)) return existing;
   const approval = await prisma.approval.create({
     data: {
       userId: input.userId,
@@ -102,13 +118,28 @@ export async function proposeAction(input: ProposeInput): Promise<Approval> {
       destination: input.destination,
       payload: input.payload as Prisma.InputJsonValue,
       consequences: input.consequences,
+      why: input.why?.slice(0, 500) ?? null,
+      risk: riskOf(input.action, input.payload),
+      supported: input.supported ?? true,
+      verifiable: input.verifiable ?? true,
+      permissions: input.permissions ?? [],
+      missionId: input.missionId ?? null,
+      stepId: input.stepId ?? null,
       idempotencyKey: existing ? `${hash}:${Date.now()}` : hash,
       expiresAt: new Date(Date.now() + (input.expiresInHours ?? 168) * 3600_000),
     },
   });
+  const rule = await useAuthorization(approval);
+  if (rule) {
+    const where = { approvalId: approval.id, authorizationId: rule.id };
+    await audit({ userId: input.userId, actor: 'agent', action: 'approval.by_authorization', approvalId: approval.id, connector: input.action, result: 'success', details: where });
+    await recordActivity({ userId: input.userId, runId: input.runId, missionId: input.missionId, type: 'authorization.used', summary: `Con tu autorización (${rule.usedCount} de ${rule.maxCount}): ${approval.title}`, details: where });
+    return input.action === BROWSER_PRESS ? markApproved(approval) : execute(await claim(approval));
+  }
   await recordActivity({
     userId: input.userId,
     runId: input.runId,
+    missionId: input.missionId,
     type: 'approval.created',
     summary: `Necesita tu aprobación: ${approval.title}`,
     connector: input.action.split('.')[0],
@@ -120,7 +151,7 @@ export async function proposeAction(input: ProposeInput): Promise<Approval> {
     kind: 'approval',
     title: 'Acción pendiente de aprobación',
     body: `${approval.title} → ${approval.destination}`,
-    link: `/approvals/${approval.id}`,
+    link: input.missionId ? `/control/${input.missionId}` : `/approvals/${approval.id}`,
     important: true,
     dedupeKey: `approval:${approval.id}`,
   });
@@ -149,11 +180,62 @@ export async function rejectApproval(userId: string, id: string, ip?: string) {
   await syncDraftWithApproval(id, 'rejected');
   await publishEvent(userId, { type: 'approval', approvalId: id, status: 'rejected' });
   await refreshRunStatus(id);
-  return prisma.approval.findUnique({ where: { id } });
+  const row = await prisma.approval.findUnique({ where: { id } });
+  if (row?.missionId) await wakeMission(row.missionId);
+  return row;
+}
+
+/** Atomic pending → executing: guarantees a single execution even with concurrent clicks. */
+async function claim(approval: Approval): Promise<Approval> {
+  const claimed = await prisma.approval.updateMany({ where: { id: approval.id, status: 'pending', version: approval.version }, data: { status: 'executing', decidedAt: new Date() } });
+  if (claimed.count === 0) throw conflict('La solicitud ya no está pendiente');
+  return prisma.approval.findUniqueOrThrow({ where: { id: approval.id } });
+}
+
+/** What happens in the browser cannot be done from here: the mission goes on with it. */
+async function markApproved(approval: Approval): Promise<Approval> {
+  const r = await prisma.approval.updateMany({ where: { id: approval.id, status: 'pending', version: approval.version }, data: { status: 'approved', decidedAt: new Date() } });
+  if (r.count === 0) throw conflict('La solicitud ya no está pendiente');
+  await publishEvent(approval.userId, { type: 'approval', approvalId: approval.id, status: 'approved' });
+  if (approval.missionId) await wakeMission(approval.missionId);
+  return prisma.approval.findUniqueOrThrow({ where: { id: approval.id } });
+}
+
+/** The outcome of something that the browser did, or did not get to do. */
+export async function finishApproval(id: string, outcome: { status: 'executed' | 'failed' | 'expired'; result?: unknown; error?: string }) {
+  const a = await prisma.approval.update({
+    where: { id },
+    data: { status: outcome.status, error: outcome.error ?? null, ...(outcome.status === 'executed' ? { executedAt: new Date(), result: (outcome.result ?? {}) as Prisma.InputJsonValue } : {}) },
+  });
+  await audit({ userId: a.userId, actor: 'system', action: `action.${a.action}`, approvalId: id, connector: 'browser', result: outcome.status === 'executed' ? 'success' : 'failure', details: { destination: a.destination, error: outcome.error } });
+  await publishEvent(a.userId, { type: 'approval', approvalId: id, status: outcome.status });
+  return a;
+}
+
+const EDITABLE = ['message', 'body', 'content', 'text', 'comment', 'title', 'brief'];
+
+/** The person corrects the content before approving. What they approve is the corrected version. */
+export async function editApproval(userId: string, id: string, version: number, fields: Record<string, string>, ip?: string) {
+  const a = await prisma.approval.findFirst({ where: { id, userId } });
+  if (!a) throw notFound('Solicitud de aprobación');
+  const payload = structuredClone(a.payload) as Record<string, unknown>;
+  const args = payload.arguments as Record<string, unknown> | undefined;
+  for (const [key, value] of Object.entries(fields)) {
+    const field = Array.isArray(payload.form) ? (payload.form as { ref: string; value: string; edited?: boolean }[]).find((f) => f.ref === key) : undefined;
+    if (field) Object.assign(field, { value, edited: true });
+    else if (EDITABLE.includes(key) && typeof payload[key] === 'string') payload[key] = value;
+    else if (EDITABLE.includes(key) && args && typeof args[key] === 'string') args[key] = value;
+    else throw badRequest(`"${key}" no se puede cambiar`);
+  }
+  const r = await prisma.approval.updateMany({ where: { id, status: 'pending', version }, data: { payload: payload as Prisma.InputJsonValue, version: { increment: 1 } } });
+  if (!r.count) throw conflict('La solicitud cambió o ya no está pendiente. Vuelve a mirarla.');
+  await audit({ userId, actor: 'user', action: 'approval.edited', approvalId: id, result: 'success', details: { fields: Object.keys(fields) }, ip });
+  await publishEvent(userId, { type: 'approval', approvalId: id, status: 'pending' });
+  return prisma.approval.findUniqueOrThrow({ where: { id } });
 }
 
 /** Approves and executes the exact stored payload, once. */
-export async function approveAndExecute(userId: string, id: string, ip?: string) {
+export async function approveAndExecute(userId: string, id: string, ip?: string, version?: number) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (user?.automationStopped) {
     await audit({ userId, actor: 'user', action: 'approval.blocked_by_stop', approvalId: id, result: 'denied', ip });
@@ -165,14 +247,15 @@ export async function approveAndExecute(userId: string, id: string, ip?: string)
     await prisma.approval.update({ where: { id }, data: { status: 'expired' } });
     throw conflict('La solicitud caducó. Pide al asistente que la vuelva a proponer.');
   }
-  // Atomic transition guarantees a single execution even with concurrent clicks.
-  const claimed = await prisma.approval.updateMany({
-    where: { id, userId, status: 'pending' },
-    data: { status: 'executing', decidedAt: new Date() },
-  });
-  if (claimed.count === 0) throw conflict('La solicitud ya no está pendiente');
-  await audit({ userId, actor: 'user', action: 'approval.approved', approvalId: id, connector: approval.action, result: 'success', ip });
+  if (version !== undefined && version !== approval.version) throw conflict('El contenido cambió desde que lo viste. Míralo otra vez antes de aprobar.');
+  const decided = approval.action === BROWSER_PRESS ? await markApproved(approval) : await claim(approval);
+  await audit({ userId, actor: 'user', action: 'approval.approved', approvalId: id, connector: approval.action, result: 'success', details: { version: approval.version }, ip });
+  return approval.action === BROWSER_PRESS ? decided : execute(decided);
+}
 
+/** Runs exactly what was stored. Only for approvals already claimed. */
+async function execute(approval: Approval): Promise<Approval> {
+  const { id, userId } = approval;
   const connector = approval.connectorId
     ? await prisma.connectorAccount.findFirst({ where: { id: approval.connectorId, userId } })
     : null;
@@ -189,6 +272,7 @@ export async function approveAndExecute(userId: string, id: string, ip?: string)
     if (approval.action === 'mcp.call') await reportToConversation(approval, successText(approval, result as McpCallResult & { links: string[] }));
     await publishEvent(userId, { type: 'approval', approvalId: id, status: 'executed' });
     await refreshRunStatus(id);
+    if (approval.missionId) await wakeMission(approval.missionId);
     return done;
   } catch (err) {
     const msg = redactString(errorMessage(err)).slice(0, 500);
@@ -199,6 +283,7 @@ export async function approveAndExecute(userId: string, id: string, ip?: string)
     await notify({ userId, kind: 'error', title: 'Una acción aprobada falló', body: `${approval.title}: ${msg}`, important: true });
     await publishEvent(userId, { type: 'approval', approvalId: id, status: 'failed' });
     await refreshRunStatus(id);
+    if (approval.missionId) await wakeMission(approval.missionId);
     return failed;
   }
 }

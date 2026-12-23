@@ -85,3 +85,15 @@ export function sendJson(res: http.ServerResponse, status: number, data: unknown
   res.writeHead(status, { 'content-type': 'application/json', ...headers });
   res.end(JSON.stringify(data));
 }
+
+export const EXTENSION_ORIGIN = `chrome-extension://${'a'.repeat(32)}`;
+
+/** The limits of requests per minute count by address, and the tests make many in a few seconds. */
+export const someAddress = () => `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 250) + 1).join('.')}`;
+
+/** Connects a pretend browser the way the real extension does. */
+export async function pairBrowser(app: FastifyInstance, auth: Record<string, string>) {
+  const { code } = (await app.inject({ method: 'POST', url: '/api/extension/code', headers: auth })).json();
+  const keys = (await app.inject({ method: 'POST', url: '/api/extension/pair', remoteAddress: someAddress(), headers: { origin: EXTENSION_ORIGIN }, payload: { code, name: 'Chrome de prueba', version: '1.2.0' } })).json() as { access: string; refresh: string; deviceId: string };
+  return { ...keys, headers: { authorization: `Bearer ${keys.access}`, origin: EXTENSION_ORIGIN } as Record<string, string> };
+}

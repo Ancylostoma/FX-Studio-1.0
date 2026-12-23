@@ -12,3 +12,4 @@ process.env.LOG_LEVEL = 'silent';
 process.env.PUBLIC_API_URL = 'http://localhost:8787';
 process.env.PUBLIC_WEB_URL = 'http://localhost:5173';
 process.env.ALLOW_REGISTRATION = 'false';
+process.env.BROWSER_ALLOW_LOCALHOST = 'true';

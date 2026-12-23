@@ -19,7 +19,7 @@ afterEach(() => {
 const now = '2026-01-01T00:00:00Z';
 const approval = (over: object = {}) => ({
   id: 'a1', status: 'pending', action: 'mcp.call', title: 'Crear un diseño nuevo en Canva', targetAccount: 'Canva', destination: 'https://mcp.canva.com/mcp', consequences: 'Canva generará un diseño nuevo.',
-  payload: { tool: 'create-design', arguments: { brief: 'Cartel de cumpleaños' } }, result: null, error: null, expiresAt: null, createdAt: now, decidedAt: null, executedAt: null, connectorId: 'c1', runId: 'r1', ...over,
+  payload: { tool: 'create-design', arguments: { brief: 'Cartel de cumpleaños' } }, result: null, error: null, expiresAt: null, createdAt: now, decidedAt: null, executedAt: null, connectorId: 'c1', runId: 'r1', version: 1, ...over,
 });
 const msg = (id: string, role: string, content: string) => ({ id, role, content, toolCalls: null, toolName: null, runId: 'r1', createdAt: now });
 
@@ -35,7 +35,7 @@ describe('approving from the chat', () => {
         runs: [],
         approvals: approved ? [] : [approval()],
       }),
-      'POST /api/approvals/a1/approve': () => {
+      'POST /api/control/approvals/a1/approve': () => {
         approved = true;
         return approval({ status: 'executed' });
       },
@@ -51,6 +51,6 @@ describe('approving from the chat', () => {
     await userEvent.click(within(card).getByRole('button', { name: 'Aprobar y ejecutar' }));
     await screen.findByRole('link', { name: 'https://www.canva.com/design/DAF1/edit' });
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Crear un diseño nuevo en Canva' })).toBeNull());
-    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual([{ version: 1 }]);
   });
 });

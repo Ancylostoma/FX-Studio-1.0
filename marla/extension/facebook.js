@@ -1,7 +1,7 @@
 /**
  * Runs on Facebook, with the person's own session. It does nothing until they press a button in
- * Juanita's panel. Then it can do two things: read the text that is on the screen at that moment, or
- * write a text in the box that they opened.
+ * Juanita's panel. Then it can do three things: read the text that is on the screen at that moment, read
+ * the names and links of the groups that are on the screen, or write a text in the box that they opened.
  *
  * It never scrolls, opens pages, clicks or presses keys, and it never reads passwords, cookies or private
  * chats. Publishing, commenting and saving are Facebook's own buttons, and the person presses them.
@@ -10,7 +10,7 @@ const POST_MAX = 3000;
 const POSTS_MAX = 20;
 const EDITABLE = '[contenteditable="true"], textarea';
 /** Lines with nothing but names of buttons, how long ago it was, or loose letters. */
-const NOISE = /^((me gusta|comentar|compartir|responder|enviar|seguir|like|comment|share|reply|send|follow|·|\d+ ?(min|h|d|sem)|\S)(\s+|$))+$/iu;
+const NOISE = /^((me gusta|comentar|compartir|responder|enviar|seguir|unirte|unirse|visitar|like|comment|share|reply|send|follow|join|visit|·|\d+ ?(min|h|d|sem)|\S)(\s+|$))+$/iu;
 
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 /** Facebook may draw emojis and line breaks its own way: only letters and numbers are compared. */
@@ -71,6 +71,25 @@ function read() {
   };
 }
 
+/** The groups that the person has in front: name, address and what Facebook says under them. */
+function readGroups() {
+  const root = openDialog() ?? document.querySelector('[role="main"]') ?? document.body;
+  const found = new Map();
+  for (const a of root.querySelectorAll('a[href*="/groups/"]')) {
+    const id = /\/groups\/([\w.-]+)/.exec(a.getAttribute('href'))?.[1];
+    if (!id || ['feed', 'discover', 'joins', 'create', 'search', 'notifications'].includes(id) || !onScreen(a)) continue;
+    const name = clean(a.innerText).split('\n')[0] || a.getAttribute('aria-label') || '';
+    const known = found.get(id);
+    if (known && known.title.length >= name.length) continue;
+    // The card is the biggest block around the link that speaks of this group and no other.
+    let card = a;
+    while (card.parentElement && card.parentElement !== root && [...card.parentElement.querySelectorAll('a[href*="/groups/"]')].every((o) => o.getAttribute('href').includes(`/groups/${id}`))) card = card.parentElement;
+    const note = clean(card.innerText).split('\n').filter((l) => l !== name).join(' · ').slice(0, 200);
+    found.set(id, { title: name.slice(0, 150), url: `https://www.facebook.com/groups/${id}`, note });
+  }
+  return [...found.values()].filter((g) => g.title).slice(0, 60);
+}
+
 /** Replaces what is in the box, in the way that Facebook's editor accepts: as if the person pasted it. */
 async function write(text) {
   const box = findBox();
@@ -101,7 +120,9 @@ async function write(text) {
 
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   if (sender.id !== chrome.runtime.id) return;
+  if (msg?.type === 'where') respond({ url: location.href });
   if (msg?.type === 'read') respond(read());
+  if (msg?.type === 'groups') respond({ items: readGroups() });
   if (msg?.type === 'write') {
     write(String(msg.text)).then(respond);
     return true; // the answer comes later

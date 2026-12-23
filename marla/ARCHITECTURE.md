@@ -31,7 +31,7 @@ La misma imagen Docker ejecuta la API (que también sirve la web compilada) y el
 
 ## Datos (PostgreSQL)
 
-Modelos principales: `User`, `Session`, `AiProviderConfig` (credencial cifrada), `AiBudget`, `AiUsage`, `SystemMetric`, `SystemStatus`, `Project`, `Task`, `Conversation`, `Message`, `AgentRun`, `Memory`, `ActivityEvent`, `Approval`, `AuditLog`, `Schedule`, `JobRun`, `Notification`, `PushDevice`, `ConnectorAccount` (credenciales cifradas), `McpTool` (permiso por herramienta), `ConnectorSnapshot`, `OAuthState`, `Briefing`, `FacebookGroup`, `FacebookItem`, `Draft` y `Document`.
+Modelos principales: `User`, `Session`, `AiProviderConfig` (credencial cifrada), `AiBudget`, `AiUsage`, `SystemMetric`, `SystemStatus`, `Project`, `Task`, `Conversation`, `Message`, `AgentRun`, `Memory`, `ActivityEvent`, `Approval`, `AuditLog`, `Schedule`, `JobRun`, `Notification`, `PushDevice`, `ConnectorAccount` (credenciales cifradas), `McpTool` (permiso por herramienta), `ConnectorSnapshot`, `OAuthState`, `Briefing`, `FacebookGroup`, `FacebookItem`, `Draft` y `Document`. Para los encargos: `Mission`, `MissionStep`, `BrowserDevice`, `PairingCode`, `RequestNonce`, `BrowserJob`, `SitePermission`, `Authorization` y `Suggestion`.
 
 Las migraciones se aplican con `prisma migrate deploy`, que no es destructivo. El contenedor lo hace al arrancar si `RUN_MIGRATIONS=true`.
 
@@ -39,7 +39,7 @@ Las migraciones se aplican con `prisma migrate deploy`, que no es destructivo. E
 
 - **Web:** cookie httpOnly `marla_session` + token CSRF de doble envío.
 - **Android:** `Authorization: Bearer` con el token guardado en el almacén seguro de Android. SSE se consume con `fetch` en streaming para poder enviar la cabecera.
-- **Extensión de Chrome:** `Authorization: Bearer` con una llave propia, válida solo en `/api/extension/*`.
+- **Extensión de Chrome:** un `BrowserDevice` por navegador, conectado con un código de un solo uso. `Authorization: Bearer` con una llave de 15 minutos, válida solo en `/api/extension/*`, y otra que cambia en cada renovación.
 - El cliente indica `client: 'web' | 'mobile'` al iniciar sesión; solo el móvil recibe el token en el cuerpo de la respuesta.
 
 ## Scheduler (el servidor manda, no el teléfono)
@@ -50,7 +50,7 @@ Las migraciones se aplican con `prisma migrate deploy`, que no es destructivo. E
 4. El `JobRun` se encola en pg-boss, en la misma base de datos, con `singletonKey = jobRun.id` (deduplicación) y se ejecuta con 3 intentos y backoff exponencial. Al reiniciar, el worker reencola lo pendiente y marca como fallidos los trabajos atascados.
 5. Los resultados generan actividad, notificaciones (in-app, push y correo según preferencias) y, si procede, aprobaciones.
 
-Tipos: `daily_briefing`, `weekly_report`, `connector_check` (detecta cambios: es el mecanismo "por evento"), `deadline_monitor` y `agent_prompt`. Las programaciones pueden asociarse a una cuenta de conector o a un proyecto.
+Tipos: `daily_briefing`, `weekly_report`, `connector_check` (detecta cambios: es el mecanismo "por evento"), `deadline_monitor`, `agent_prompt` y `mission` (repite un encargo). Las programaciones pueden asociarse a una cuenta de conector o a un proyecto.
 
 ## Agente
 
@@ -60,6 +60,12 @@ Tipos: `daily_briefing`, `weekly_report`, `connector_check` (detecta cambios: es
 - El prompt del sistema obliga a marcar la procedencia: `[Verificado]`, `[Dado por ti]`, `[Suposición]` y `[Sugerencia]`. La interfaz las muestra como insignias.
 - Antes de llamar a un proveedor externo se comprueba el consentimiento de IA del usuario y el permiso `ai` de cada conector cuyos datos entrarían en el contexto.
 - El STOP global pausa las ejecuciones y programaciones, y el bucle comprueba el estado entre iteraciones.
+
+## Encargos y navegador
+
+`services/missions/` lleva los encargos de varios pasos: `plan.ts` (el modelo propone, el servidor recorta a una lista cerrada de pasos), `run.ts` (estados, turnos con arrendamiento, reintentos), `steps.ts` y `browse.ts` (un paso en una web, una acción por turno). Los adelanta el worker: al momento por la cola, y cada minuto los que esperan. La API nunca los ejecuta, así que **hace falta el worker** también en desarrollo.
+
+Las acciones en una web son filas de `BrowserJob` que la extensión recoge en `POST /api/extension/work` y cuyo resultado devuelve en `/jobs/:id/result`. Los controles (`/api/control/*` para la web y Android, `/api/extension/control/*` para el panel) son las mismas rutas. Diseño, recuperación ante fallos y límites: [docs/BROWSER_AGENT.md](docs/BROWSER_AGENT.md).
 
 ## Proveedores de IA
 
@@ -79,11 +85,11 @@ Interfaz común `complete()` con herramientas:
 
 ## Tiempo real
 
-`GET /api/events` (SSE) emite eventos tipados (`notification`, `activity`, `run`, `message`, `approval`, `automation`) publicados por la API y el worker con `LISTEN/NOTIFY` de PostgreSQL. El cliente invalida las consultas de TanStack Query al recibirlos.
+`GET /api/events` (SSE) emite eventos tipados (`notification`, `activity`, `run`, `message`, `approval`, `automation`, `mission`, `browser`, `suggestion`) publicados por la API y el worker con `LISTEN/NOTIFY` de PostgreSQL. El cliente invalida las consultas de TanStack Query al recibirlos.
 
 ## Frontend
 
-13 secciones: Inicio/Briefing, Asistente, Tareas, Comunidades de Facebook, Anuncios, Académico (Canvas), Aplicaciones conectadas, Revisiones programadas, Documentos, Notificaciones, Historial de actividad, Centro de IA, y Ajustes y seguridad. Además están las pantallas de aprobación y de inicio de sesión. Incluye estados de carga, vacío y error, navegación por teclado, `aria-*`, modo oscuro según el sistema y diseño adaptable (cajón de navegación en el móvil). La PWA cachea solo los recursos estáticos (nunca `/api`).
+14 secciones: Inicio/Briefing, Asistente, Centro de control, Tareas, Comunidades de Facebook, Anuncios, Académico (Canvas), Aplicaciones conectadas, Revisiones programadas, Documentos, Notificaciones, Historial de actividad, Centro de IA, y Ajustes y seguridad. Además están las pantallas de aprobación y de inicio de sesión. Incluye estados de carga, vacío y error, navegación por teclado, `aria-*`, modo oscuro según el sistema y diseño adaptable (cajón de navegación en el móvil). La PWA cachea solo los recursos estáticos (nunca `/api`).
 
 ## Despliegue
 

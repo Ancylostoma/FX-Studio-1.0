@@ -4,12 +4,10 @@
  * that the extension reads, writes and keeps its hands off the buttons, not that Facebook's page is
  * still built as it expects. E2E_EDITOR takes a script that replaces the plain boxes with another editor.
  */
-const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const http = require('node:http');
-const os = require('node:os');
 const path = require('node:path');
+const { copyExtension, html, launch, openPanel, run, serve, signIn } = require('./browser.cjs');
 
 const BASE = process.env.E2E_BASE_URL || 'http://localhost:8790';
 const OUT = process.env.E2E_OUT || path.join(__dirname, 'output');
@@ -33,94 +31,87 @@ for(const t of ['click','keydown','keyup','scroll'])addEventListener(t,e=>{if(!e
 document.getElementById('new').onclick=()=>document.querySelector('[role=dialog]').hidden=false;document.getElementById('publish').onclick=()=>published++;</script>
 <script>${EDITOR || `for(const b of document.querySelectorAll('.box'))b.addEventListener('paste',e=>{pastes++;e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))})`}</script></html>`;
 
-(async () => {
+const GROUPS = `<!doctype html><html lang="es"><meta charset="utf-8"><title>bayamo - Resultados | Facebook</title><div role="main"><div role="feed">
+${[['ventasbayamo', 'Compra y venta Bayamo', 'Público · 12 mil miembros'], ['445566', 'Clasificados Granma', 'Privado · 3 mil miembros']]
+  .map(([id, name, about]) => `<div><a href="/groups/${id}/?ref=x"><img alt=""></a><a href="/groups/${id}/">${name}</a><p>${about}</p><button onclick="joined++">Unirte</button></div>`)
+  .join('')}</div></div><script>window.joined=0</script></html>`;
+
+run('Facebook panel test', async (dir, after) => {
   fs.mkdirSync(OUT, { recursive: true });
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'marla-fb-'));
-  const server = http.createServer((req, res) => res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(FACEBOOK));
-  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
-  const origin = `http://127.0.0.1:${server.address().port}`;
+  const { origin, close } = await serve((req, res) => html(res, req.url.startsWith('/search') ? GROUPS : FACEBOOK));
+  after(close);
+  const ext = copyExtension(dir, { 'http://localhost:8787': BASE, 'https://www.facebook.com': origin });
+  const ctx = await launch(dir, ext, { width: 760, height: 720 });
+  after(() => ctx.close());
+  const app = await ctx.newPage();
+  await signIn(app, BASE);
+  const facebook = await ctx.newPage();
+  await facebook.goto(origin);
+  const panel = await openPanel(ctx, origin);
+  await panel.getByRole('button', { name: 'Abrir Juanita' }).waitFor();
 
-  // The same files as the real extension, pointed at the test server and at the stand-in.
-  const ext = path.join(dir, 'extension');
-  fs.cpSync(path.join(__dirname, '..', 'extension'), ext, { recursive: true });
-  for (const f of ['manifest.json', 'background.js', 'panel.js']) {
-    const file = path.join(ext, f);
-    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll('http://localhost:8787', BASE).replaceAll('https://www.facebook.com', origin));
-  }
-  const ctx = await chromium.launchPersistentContext(path.join(dir, 'profile'), {
-    channel: 'chromium',
-    args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost', '--no-proxy-server'],
-    viewport: { width: 760, height: 720 },
-    locale: 'es-ES',
-  });
-  ctx.setDefaultTimeout(10_000);
-  try {
-    const worker = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
-    const app = await ctx.newPage();
-    await app.goto(BASE);
-    await app.getByLabel(/Correo/).fill('ana@example.com');
-    await app.getByLabel(/Contraseña/).fill(process.env.E2E_PASSWORD || 'contraseña-muy-segura-1');
-    await app.getByRole('button', { name: /Entrar|Iniciar sesión/ }).click();
-    await app.getByRole('heading', { level: 1 }).waitFor();
+  await app.goto(`${BASE}/#/facebook`);
+  await app.getByRole('button', { name: 'Conectar la extensión' }).click();
+  await app.getByText(/^Conectada\./).waitFor();
+  await app.screenshot({ path: path.join(OUT, '13-facebook-connect.png') });
+  await panel.getByText('Conectada', { exact: true }).waitFor();
+  await panel.getByText(`Web abierta: ${new URL(origin).host}`).waitFor();
 
-    const facebook = await ctx.newPage();
-    await facebook.goto(origin);
-    // The panel in a tab of its own, told which tab is the one next to it: a side panel cannot be driven from here.
-    const tabId = await worker.evaluate((url) => chrome.tabs.query({}).then((all) => all.find((t) => t.active && !t.url?.startsWith(url))?.id), BASE);
-    const panel = await ctx.newPage();
-    await panel.setViewportSize({ width: 380, height: 720 });
-    await panel.goto(`chrome-extension://${new URL(worker.url()).host}/panel.html`);
-    await panel.evaluate((id) => (chrome.tabs.query = async () => [{ id }]), tabId);
-    await panel.getByRole('button', { name: 'Abrir Juanita' }).waitFor();
+  // Reading: what is on the screen, and neither what is below nor the private chat.
+  await panel.getByRole('button', { name: 'Revisar lo que veo' }).click();
+  await panel.getByText('Marta pregunta por bicicletas.', { exact: true }).waitFor();
+  const seen = await panel.locator('details pre').textContent();
+  assert.match(seen, /Pedro Prueba/);
+  assert.doesNotMatch(seen, /lejana|privado|Me gusta|^a b/m);
 
-    await app.goto(`${BASE}/#/facebook`);
-    await app.getByRole('button', { name: 'Conectar la extensión' }).click();
-    await app.getByText(/^Conectada\./).waitFor();
-    await app.screenshot({ path: path.join(OUT, '13-facebook-connect.png') });
+  // Writing: only in a box that the person opened.
+  await panel.getByRole('button', { name: 'Escribir una publicación' }).click();
+  await panel.keyboard.type('vendo mi bicicleta');
+  assert.equal(await panel.getByLabel('Qué necesitas').inputValue(), 'Escríbeme una publicación: vendo mi bicicleta');
+  await panel.keyboard.press('Enter');
+  const draft = panel.getByRole('region', { name: 'Publicación' });
+  await draft.getByRole('button', { name: 'Escribir en Facebook' }).click();
+  await draft.getByText(/Primero haz clic en el cuadro/).waitFor();
+  await facebook.getByRole('button', { name: 'Escribe algo...' }).click();
+  await draft.getByRole('button', { name: 'Escribir en Facebook' }).click();
+  await draft.getByText('Escrito en «Escribe algo…».', { exact: false }).waitFor();
+  const box = facebook.getByRole('textbox', { name: 'Escribe algo…' });
+  assert.equal(flat(await box.innerText()), flat(TEXT));
 
-    // Reading: what is on the screen, and neither what is below nor the private chat.
-    await panel.getByRole('button', { name: 'Revisar lo que veo' }).click();
-    await panel.getByText('Marta pregunta por bicicletas.', { exact: true }).waitFor();
-    const seen = await panel.locator('details pre').textContent();
-    assert.match(seen, /Pedro Prueba/);
-    assert.doesNotMatch(seen, /lejana|privado|Me gusta|^a b/m);
+  // Correcting: it sees what is in the box and replaces it, once.
+  await draft.getByRole('textbox').fill('Texto corregido');
+  await draft.getByRole('button', { name: 'Escribir en Facebook' }).click();
+  await facebook.waitForFunction(() => document.querySelector('[role=dialog] .box').innerText.trim() === 'Texto corregido');
+  await panel.getByRole('button', { name: 'Mejorar lo que escribo' }).click();
+  await panel.getByRole('region', { name: 'Publicación' }).nth(1).waitFor();
+  assert.equal(flat(await panel.locator('details pre').nth(2).textContent()), 'En tu cuadro: Texto corregido', 'the posts of others stay out of it');
+  await panel.getByText('No he visto a Marta.', { exact: true }).waitFor();
 
-    // Writing: only in a box that the person opened.
-    await panel.getByRole('button', { name: 'Escribir una publicación' }).click();
-    await panel.keyboard.type('vendo mi bicicleta');
-    assert.equal(await panel.getByLabel('Qué necesitas').inputValue(), 'Escríbeme una publicación: vendo mi bicicleta');
-    await panel.keyboard.press('Enter');
-    const draft = panel.getByRole('region', { name: 'Publicación' });
-    await draft.getByRole('button', { name: 'Escribir en Facebook' }).click();
-    await draft.getByText(/Primero haz clic en el cuadro/).waitFor();
-    await facebook.getByRole('button', { name: 'Escribe algo...' }).click();
-    await draft.getByRole('button', { name: 'Escribir en Facebook' }).click();
-    await draft.getByText('Escrito en «Escribe algo…».', { exact: false }).waitFor();
-    const box = facebook.getByRole('textbox', { name: 'Escribe algo…' });
-    assert.equal(flat(await box.innerText()), flat(TEXT));
+  assert.deepEqual(await facebook.evaluate(() => [window.published, window.faked, scrollY]), [0, 0, 0], 'it must never click, press keys, scroll or publish');
+  await panel.screenshot({ path: path.join(OUT, '14-facebook-panel.png') });
+  await facebook.screenshot({ path: path.join(OUT, '15-facebook-page.png') });
 
-    // Correcting: it sees what is in the box and replaces it, once.
-    await draft.getByRole('textbox').fill('Texto corregido');
-    await draft.getByRole('button', { name: 'Escribir en Facebook' }).click();
-    await facebook.waitForFunction(() => document.querySelector('[role=dialog] .box').innerText.trim() === 'Texto corregido');
-    await panel.getByRole('button', { name: 'Mejorar lo que escribo' }).click();
-    await panel.getByRole('region', { name: 'Publicación' }).nth(1).waitFor();
-    assert.equal(flat(await panel.locator('details pre').nth(2).textContent()), 'En tu cuadro: Texto corregido', 'the posts of others stay out of it');
-    await panel.getByText('No he visto a Marta.', { exact: true }).waitFor();
 
-    assert.deepEqual(await facebook.evaluate(() => [window.published, window.faked, scrollY]), [0, 0, 0], 'it must never click, press keys, scroll or publish');
-    await panel.screenshot({ path: path.join(OUT, '14-facebook-panel.png') });
-    await facebook.screenshot({ path: path.join(OUT, '15-facebook-page.png') });
+  // Looking for groups: the person opens the search and reads it to Juanita, who compares and makes the list.
+  await panel.getByRole('tab', { name: /Encargos/ }).click();
+  await panel.getByLabel('¿Qué te encargo?').fill('Busca grupos de compraventa de Bayamo y hazme una lista para unirme');
+  await panel.getByRole('button', { name: 'Preparar el plan' }).click();
+  const mission = panel.getByRole('region', { name: 'Grupos de Bayamo' });
+  await mission.getByText('Unirme sola a los grupos').waitFor();
+  await mission.getByRole('button', { name: 'Empezar' }).click();
+  await facebook.goto(`${origin}/search/groups/?q=bayamo`);
+  await mission.getByRole('button', { name: 'Leer lo que veo' }).click();
+  await mission.getByText('Llevo 2 grupos.', { exact: false }).waitFor();
+  assert.equal(await mission.getByText('Unirte').count(), 0, 'the name of a button is not a fact about the group');
+  await panel.screenshot({ path: path.join(OUT, '16-facebook-groups.png') });
+  await mission.getByRole('button', { name: 'Ya está' }).click();
+  await panel.getByText('Terminados').click();
+  await panel.locator('#past').getByRole('region', { name: 'Grupos de Bayamo' }).getByRole('link', { name: 'Compra y venta Bayamo' }).first().waitFor();
+  await app.reload();
+  await app.getByText('Compra y venta Bayamo').first().waitFor();
+  assert.equal(await facebook.evaluate(() => window.joined), 0, 'only the person joins');
 
-    await panel.getByRole('button', { name: 'Desconectar' }).click();
-    await panel.getByRole('button', { name: 'Abrir Juanita' }).waitFor();
-    console.log('Facebook panel test passed');
-  } finally {
-    await ctx.close();
-    server.close();
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-})().catch((e) => {
-  console.error(e);
-  process.exit(1);
+  await panel.getByRole('tab', { name: 'Permisos' }).click();
+  await panel.getByRole('button', { name: 'Desconectar' }).click();
+  await panel.getByRole('button', { name: 'Abrir Juanita' }).waitFor();
 });

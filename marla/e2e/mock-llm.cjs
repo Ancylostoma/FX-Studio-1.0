@@ -8,11 +8,53 @@ const http = require('node:http');
 
 /** The panel next to Facebook asks for JSON. It answers with what it was given, so the test sees that it arrived. */
 function forPanel(raw) {
-  if (!raw.includes('mientras usa Facebook en su navegador')) return null;
+  if (!raw.includes('en Facebook o en otra web')) return null;
   const read = /Marta Prueba/.test(raw) ? 'Marta pregunta por bicicletas.' : 'No he visto a Marta.';
   const extra = [/Publicaci[oó]n lejana/, /chat privado/].some((re) => re.test(raw)) ? ' He visto de más.' : '';
   const drafts = /Escr[ií]beme|Mejora/.test(raw.slice(raw.lastIndexOf('Lo que pide ahora'))) ? [{ label: 'Publicación', text: 'Vendo mi bicicleta por 120 USD. 🚲\n\n- Rueda 26\n- Con casco\n\n¿Te interesa?' }] : [];
   return JSON.stringify({ reply: read + extra, drafts });
+}
+
+const textOf = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((b) => b.text ?? '').join('\n') : '');
+
+/** Missions: a plan taken from what was asked, and one thing at a time taken from the page that it was given. */
+function forMissions(body) {
+  const system = `${textOf(body.system)}${body.messages.filter((m) => m.role === 'system').map((m) => textOf(m.content)).join('')}`;
+  const ask = textOf(body.messages.findLast((m) => m.role === 'user')?.content);
+  const url = /https?:\/\/\S+/.exec(ask.slice(ask.lastIndexOf('Encargo')))?.[0];
+  const step = (kind, title, over) => ({ kind, title, instructions: title, url: '', level: '', sources: [], connector: '', topics: [], place: '', save_as: '', ...over });
+  const plan = (title, steps, unsupported = []) => JSON.stringify({ title, understanding: `Quieres: ${title}.`, steps, unsupported });
+  if (system.includes('planificadora de Juanita')) {
+    if (/Bayamo/.test(ask))
+      return plan(
+        'Grupos de Bayamo',
+        [step('by_hand', 'Buscar los grupos', { url: 'https://www.facebook.com/search/groups/?q=bayamo' }), step('compare_groups', 'Comparar con los que tienes', { topics: ['compraventa', 'clasificados'], place: 'Bayamo' }), step('save', 'Guardar la lista', { save_as: 'groups' })],
+        [{ what: 'Unirme sola a los grupos', why: 'Facebook no lo permite.', instead: 'Lo pulsas tú.' }],
+      );
+    if (/Escríbeles/.test(ask)) return plan('Preguntar a la tienda', [step('browse', 'Escribir a la tienda', { url, level: 'execute' })]);
+    return plan('Lavadoras de la tienda', [step('browse', 'Buscar las lavadoras', { url, level: 'read' }), step('think', 'Ordenarlas por precio')]);
+  }
+  if (system.includes('Manejas el navegador de Juanita')) {
+    const act = (o) => JSON.stringify({ do: '', ref: '', value: '', note: '', why: '', text: '', items: [], proof: '', ...o });
+    const ref = (role, name) => new RegExp(`(e\\d+) ${role} «${name}»(?: = «([^»]*)»)?`).exec(ask);
+    if (/Escríbeles/.test(ask)) {
+      if (/Hemos recibido tu mensaje/.test(ask)) return act({ do: 'finish', text: 'El mensaje está enviado.', proof: 'Hemos recibido tu mensaje' });
+      for (const [name, value] of [['Nombre', 'Ana'], ['Mensaje', '¿Tienen lavadoras?']]) {
+        const box = ref('cuadro', name);
+        if (box && !box[2]) return act({ do: 'write', ref: box[1], value });
+      }
+      return act({ do: 'press', ref: ref('botón', 'Enviar mensaje')?.[1], why: 'Para que la tienda reciba tu pregunta' });
+    }
+    const link = ref('enlace', 'Lavadoras');
+    const found = [...ask.matchAll(/Lavadora (\w+): (\d+) USD/g)];
+    if (found.length) return act({ do: 'finish', text: `Hay ${found.length} lavadoras.`, items: found.map((f) => ({ title: `Lavadora ${f[1]}`, note: `${f[2]} USD`, url: '' })) });
+    return act(link ? { do: 'follow', ref: link[1] } : { do: 'give_up', why: 'No veo lavadoras.' });
+  }
+  if (system.includes('Haces una parte de un encargo')) {
+    const items = [...new Set(ask.match(/Lavadora \w+[^\n]*?\d+ USD/g) ?? [])];
+    return JSON.stringify({ text: `De más barata a más cara:\n${items.join('\n') || 'no había datos'}`, items: [], next: ['Preguntar a la tienda si hacen entregas'] });
+  }
+  return null;
 }
 
 /** The rules of the real API that Juanita must respect, and prices that can be checked by hand. */
@@ -31,7 +73,7 @@ function anthropic(body, req, res) {
   const content =
     body.tools && !answered && /tarea/i.test(JSON.stringify(body.messages[lastUser]))
       ? [{ type: 'thinking', thinking: '', signature: 'sig' }, { type: 'tool_use', id: `toolu_${body.messages.length}`, name: 'create_task', input: { title: 'Llamar al dentista' } }]
-      : [{ type: 'thinking', thinking: '', signature: 'sig' }, { type: 'text', text: forPanel(JSON.stringify(body)) ?? (answered ? '[Verificado] Apunté la tarea del dentista.' : 'listo') }];
+      : [{ type: 'thinking', thinking: '', signature: 'sig' }, { type: 'text', text: forMissions(body) ?? forPanel(JSON.stringify(body)) ?? (answered ? '[Verificado] Apunté la tarea del dentista.' : 'listo') }];
   send(200, {
     id: 'msg_e2e',
     type: 'message',
@@ -85,6 +127,7 @@ http
         return send({ ...base, choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: ad } }] });
       }
       const text =
+        forMissions(body) ??
         forPanel(raw) ??
         (last.role === 'tool'
           ? '[Verificado] Creé la tarea "Estudiar para el examen de prueba". [Sugerencia] Empieza hoy con 30 minutos.'

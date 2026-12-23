@@ -1,9 +1,8 @@
 import type { FastifyInstance } from 'fastify';
-import { corsOrigins } from '../config.ts';
 import { prisma } from '../db.ts';
 import { notFound } from '../lib/errors.ts';
 import { approveAndExecute, rejectApproval } from '../services/approvals.ts';
-import { onUserEvent } from '../services/events.ts';
+import { streamEvents } from '../http/sse.ts';
 import { requireAuth } from '../http/auth.ts';
 
 /** Approvals, activity timeline, audit log, notifications and the realtime SSE stream. */
@@ -26,7 +25,7 @@ export async function oversightRoutes(app: FastifyInstance) {
   });
 
   app.post<{ Params: { id: string } }>('/api/approvals/:id/approve', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) =>
-    approveAndExecute(req.user!.id, req.params.id, req.ip),
+    approveAndExecute(req.user!.id, req.params.id, req.ip, (req.body as { version?: number } | null)?.version),
   );
 
   app.post<{ Params: { id: string } }>('/api/approvals/:id/reject', async (req) => rejectApproval(req.user!.id, req.params.id, req.ip));
@@ -74,25 +73,5 @@ export async function oversightRoutes(app: FastifyInstance) {
   });
 
   /* ------------------------ Server-Sent Events ------------------------ */
-  app.get('/api/events', async (req, reply) => {
-    reply.hijack();
-    const res = reply.raw;
-    res.writeHead(200, {
-      'content-type': 'text/event-stream',
-      'cache-control': 'no-cache, no-transform',
-      connection: 'keep-alive',
-      'x-accel-buffering': 'no',
-      // Hijacked responses bypass @fastify/cors: only echo allow-listed origins (never arbitrary ones).
-      ...(req.headers.origin && corsOrigins.includes(req.headers.origin)
-        ? { 'access-control-allow-origin': req.headers.origin, 'access-control-allow-credentials': 'true', vary: 'Origin' }
-        : {}),
-    });
-    res.write(`event: ready\ndata: {}\n\n`);
-    const off = onUserEvent(req.user!.id, (e) => res.write(`data: ${JSON.stringify(e)}\n\n`));
-    const ping = setInterval(() => res.write(`: ping\n\n`), 25_000);
-    req.raw.on('close', () => {
-      clearInterval(ping);
-      off();
-    });
-  });
+  app.get('/api/events', streamEvents);
 }

@@ -154,6 +154,15 @@ describe('job execution', () => {
     expect((await pendingSchedules()).filter((id) => id === orphan.id)).toHaveLength(1);
   });
 
+  it('does not leave the ones that do not fit at first for later', async () => {
+    onTestFinished(closeQueues); // its workers would take the jobs of the next test
+    const ids = Array.from({ length: 9 }, () => randomUUID());
+    await Promise.all(ids.map(enqueueSchedule));
+    const seen: string[] = [];
+    await workSchedules(async (id) => void seen.push(id));
+    await vi.waitFor(() => expect(seen).toEqual(expect.arrayContaining(ids)), { timeout: 8000 });
+  });
+
   it('runs a queued job at once, never twice at a time, and retries it when it fails', async () => {
     const [once, fails, last] = [randomUUID(), randomUUID(), randomUUID()]; // the queue outlives test runs
     const seen: string[] = [];

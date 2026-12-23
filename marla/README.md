@@ -24,6 +24,7 @@ Asistente personal de IA, autoalojado y extensible: conversa, planifica, gestion
 - **Revisiones programadas** (briefing diario, informe semanal, revisión de conectores, vigilancia de fechas límite, instrucción personalizada al agente) cada 1/2/4/6/12 h, diarias, semanales o cron; con zona horaria, claves de idempotencia, reintentos con backoff y recuperación tras reinicio.
 - **Aprobaciones**: toda acción externa muestra acción, cuenta, contenido exacto, destino y consecuencias; una aprobación vale **una sola vez** y caduca. Registro de auditoría y **botón STOP** que detiene toda la automatización.
 - **Facebook Community Manager honesto**: Páginas vía Graph API oficial; Grupos en modo asistido (pegas el contenido) o importación autorizada, porque la API de Grupos se retiró en abril de 2024. Nunca se muestra un grupo como "conectado". Ayuda a encontrar grupos y prepara las respuestas a las preguntas de entrada; **entrar lo haces tú**.
+- **Encargos en el navegador** (extensión de Chrome): le pides algo de varios pasos, te enseña el plan, trabaja en las webs que autorices en una pestaña aparte y **te pregunta antes de pulsar**. Si cierras Chrome, espera y sigue después. Se maneja desde el panel lateral, la web o Android (*Centro de control*). No actúa sola en Facebook ni en Revolico, porque sus normas lo prohíben. Ver [docs/BROWSER_AGENT.md](docs/BROWSER_AGENT.md).
 - **Juanita al lado de Facebook** (extensión de Chrome): lee lo que tienes en pantalla cuando se lo pides y escribe publicaciones, respuestas y correcciones en el cuadro que abras. **Publicar lo pulsas tú.** Ver [CONNECTORS.md](CONNECTORS.md#extensión-de-chrome-carpeta-extension).
 - **Anuncios (Revolico y grupos de Facebook)**: redacta el anuncio con los datos que das, propone respuestas a compradores, revisa anuncios ajenos y puede pedir un cartel a Canva. La extensión de Chrome rellena el formulario de Revolico. **Publicas tú**: ambos sitios prohíben la publicación automática. Ver [CONNECTORS.md](CONNECTORS.md#anuncios-revolico-y-grupos-de-facebook).
 - **Canvas LMS**: cursos, tareas, entregas próximas, anuncios, módulos, plan de estudio. **Nunca entrega tareas ni exámenes.** (Canvas LMS ≠ Canva.)
@@ -144,6 +145,7 @@ cd marla && npm run build && bash e2e/run.sh
 - [PROJECT_BLUEPRINT.md](PROJECT_BLUEPRINT.md): visión, alcance y principios.
 - [ARCHITECTURE.md](ARCHITECTURE.md): componentes, datos, scheduler, agente, flujo de aprobaciones.
 - [docs/SERVIDOR.md](docs/SERVIDOR.md): costes, instalación en un servidor, copias y recuperación.
+- [docs/BROWSER_AGENT.md](docs/BROWSER_AGENT.md): encargos en el navegador, permisos, recuperación, límites y qué se probó con qué.
 - [CONNECTORS.md](CONNECTORS.md): estado real de cada conector y cómo autorizarlo.
 - [SECURITY.md](SECURITY.md): modelo de amenazas, controles y hallazgos abiertos.
 - [ROADMAP.md](ROADMAP.md): fases, qué está hecho y qué falta.

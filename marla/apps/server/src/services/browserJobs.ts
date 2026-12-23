@@ -1,0 +1,169 @@
+import { z } from 'zod';
+import type { BrowserDevice, BrowserJob, Prisma } from '../generated/prisma/client.ts';
+import { prisma, isUniqueViolation } from '../db.ts';
+import { AppError, notFound } from '../lib/errors.ts';
+import { recordActivity } from './audit.ts';
+import { onUserEvent, publishEvent } from './events.ts';
+import { originsOf } from './sites.ts';
+import { wakeMission } from './missions/wake.ts';
+
+/* What Juanita asks the browser to do, one thing at a time. The extension takes a job, does it and
+ * reports. Opening and writing can be repeated if the browser goes away halfway; pressing a button
+ * cannot: nobody knows whether it was pressed, so it is never tried twice. */
+
+const LEASE_MS = 120_000;
+const TRIES = 3;
+
+const clip = (n: number) => z.string().transform((s) => s.slice(0, n));
+const element = z.object({
+  ref: z.string().max(12),
+  role: z.enum(['link', 'button', 'box', 'choice', 'check']),
+  name: clip(160),
+  value: clip(500).optional(),
+  href: clip(1000).optional(),
+  options: z.array(clip(80)).max(30).optional(),
+  /** Which form of the page it belongs to. */
+  form: z.string().max(12).optional(),
+});
+export const pageInput = z.object({
+  url: z.string().max(2000),
+  title: clip(300),
+  /** Why Juanita must not go on alone: a check for humans, a sign-in, a payment, a refusal… */
+  barrier: z.enum(['captcha', 'login', 'payment', 'blocked', 'elsewhere', 'error']).nullish(),
+  detail: clip(300).nullish(),
+  text: clip(9000),
+  elements: z.array(element).max(160),
+});
+export type Page = z.infer<typeof pageInput>;
+export type PageElement = z.infer<typeof element>;
+
+export const jobResult = z.object({
+  ok: z.boolean(),
+  /** stale: the page is no longer open. changed: it does not say what was approved. uncertain: interrupted while pressing. */
+  problem: z.enum(['stale', 'changed', 'uncertain', 'no_permission', 'refused', 'error']).nullish(),
+  detail: clip(500).nullish(),
+  page: pageInput.nullish(),
+  /** Read back from the box after writing in it. */
+  value: clip(5000).nullish(),
+});
+export type JobResult = z.infer<typeof jobResult>;
+
+export interface NewJob {
+  userId: string;
+  missionId: string;
+  stepId: string;
+  kind: 'open' | 'fill' | 'press';
+  site: string;
+  payload: Record<string, unknown>;
+  key: string;
+  deviceId?: string;
+}
+
+export async function createJob(j: NewJob): Promise<BrowserJob> {
+  const { key, payload, ...rest } = j;
+  try {
+    const job = await prisma.browserJob.create({ data: { ...rest, payload: payload as Prisma.InputJsonValue, idempotencyKey: key } });
+    await publishEvent(j.userId, { type: 'browser', change: 'job' });
+    return job;
+  } catch (err) {
+    if (isUniqueViolation(err)) return prisma.browserJob.findUniqueOrThrow({ where: { idempotencyKey: key } });
+    throw err;
+  }
+}
+
+/** The next thing for this browser: only on sites where Chrome gave it permission. */
+export async function claimJob(device: BrowserDevice): Promise<BrowserJob | null> {
+  const waiting = await prisma.browserJob.findMany({ where: { userId: device.userId, status: 'queued', OR: [{ deviceId: null }, { deviceId: device.id }] }, orderBy: { createdAt: 'asc' }, take: 10 });
+  for (const job of waiting) {
+    if (!originsOf(job.site).some((o) => device.grantedOrigins.includes(o))) continue;
+    const r = await prisma.browserJob.updateMany({ where: { id: job.id, status: 'queued' }, data: { status: 'leased', deviceId: device.id, leaseUntil: new Date(Date.now() + LEASE_MS), attempts: { increment: 1 } } });
+    if (r.count) return prisma.browserJob.findUniqueOrThrow({ where: { id: job.id } });
+  }
+  return null;
+}
+
+/**
+ * Work that was handed to this browser and never got there: its worker stopped, or the connection dropped,
+ * while it waited. The browser says which was the last one it received, and it takes one at a time, so any
+ * other can be given again without doing it twice, even pressing a button.
+ */
+export const giveBack = (device: BrowserDevice, last?: string) =>
+  prisma.browserJob.updateMany({ where: { deviceId: device.id, status: 'leased', ...(last ? { id: { not: last } } : {}) }, data: { status: 'queued', leaseUntil: null, attempts: { decrement: 1 } } });
+
+/** Waits a little for a job while a mission is under way, so that each step does not take half a minute. */
+export async function waitForJob(device: BrowserDevice, seconds: number, gone: () => boolean): Promise<BrowserJob | null> {
+  const until = Date.now() + seconds * 1000;
+  let over = false;
+  for (;;) {
+    if (gone()) return null;
+    const job = await claimJob(device);
+    const left = until - Date.now();
+    if (job || left <= 0 || over) return job;
+    await new Promise<void>((resolve) => {
+      const finish = () => {
+        clearTimeout(timer);
+        off();
+        resolve();
+      };
+      const off = onUserEvent(device.userId, (e) => {
+        // A mission that ended or waits for the person: the browser must say so now, not when the time is up.
+        over ||= e.type === 'automation' || (e.type === 'mission' && !['planning', 'ready', 'running', 'verifying'].includes(e.status));
+        if (over || (e.type === 'browser' && e.change === 'job')) finish();
+      });
+      const timer = setTimeout(finish, Math.min(left, 5000));
+    });
+  }
+}
+
+const VERB = { open: 'Abrí', fill: 'Escribí en', press: 'Pulsé un botón en' } as const;
+
+export async function finishJob(device: BrowserDevice, id: string, result: JobResult) {
+  const job = await prisma.browserJob.findFirst({ where: { id, userId: device.userId, deviceId: device.id } });
+  if (!job) throw notFound('Trabajo');
+  if (['done', 'failed'].includes(job.status)) return { ok: true, repeated: true }; // the first report counts
+  if (job.status === 'cancelled') {
+    // It was stopped while the browser was at it. If the button was already pressed, the person must know.
+    if (result.ok && job.kind === 'press' && !job.result) {
+      await prisma.browserJob.update({ where: { id }, data: { result: { ok: true } } });
+      await recordActivity({ userId: job.userId, missionId: job.missionId, type: 'browser.done', summary: `Cuando paraste, ya había pulsado el botón en ${job.site}`, connector: 'browser' });
+    }
+    return { ok: true, cancelled: true };
+  }
+  if (job.status === 'queued') throw new AppError(409, 'not_yours', 'Este trabajo ya no es de este navegador');
+  const uncertain = !result.ok && result.problem === 'uncertain';
+  const r = await prisma.browserJob.updateMany({
+    where: { id, status: job.status },
+    data: { status: result.ok ? 'done' : uncertain ? 'uncertain' : 'failed', result: result as Prisma.InputJsonValue, error: result.ok ? null : (result.detail ?? result.problem ?? 'error'), finishedAt: new Date(), leaseUntil: null },
+  });
+  if (r.count) {
+    await recordActivity({
+      userId: job.userId,
+      missionId: job.missionId,
+      type: result.ok ? 'browser.done' : 'browser.failed',
+      summary: result.ok ? `${VERB[job.kind as keyof typeof VERB]} ${job.site}${result.page?.title ? `: ${result.page.title}` : ''}` : `No salió en ${job.site}: ${result.detail ?? result.problem}`,
+      connector: 'browser',
+      dataAccessed: result.page?.url ?? null,
+    });
+    await wakeMission(job.missionId);
+  }
+  return { ok: true };
+}
+
+/** A browser that took a job and went silent: closed, asleep or without connection. */
+export async function recoverJobs(now = new Date()) {
+  const lost = await prisma.browserJob.findMany({ where: { status: 'leased', leaseUntil: { lt: now } } });
+  for (const job of lost) {
+    const data =
+      job.kind === 'press'
+        ? { status: 'uncertain', error: 'El navegador se fue justo al pulsar', finishedAt: now }
+        : job.attempts < TRIES
+          ? { status: 'queued', deviceId: job.kind === 'open' ? null : job.deviceId }
+          : { status: 'failed', error: 'El navegador no respondió', finishedAt: now };
+    const r = await prisma.browserJob.updateMany({ where: { id: job.id, status: 'leased' }, data: { ...data, leaseUntil: null } });
+    if (r.count) await wakeMission(job.missionId);
+  }
+  return lost.length;
+}
+
+export const cancelJobs = (where: { userId?: string; missionId?: string }, reason: string) =>
+  prisma.browserJob.updateMany({ where: { ...where, status: { in: ['queued', 'leased'] } }, data: { status: 'cancelled', error: reason, finishedAt: new Date(), leaseUntil: null } });

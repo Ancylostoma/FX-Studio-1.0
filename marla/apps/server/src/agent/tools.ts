@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { User } from '../generated/prisma/client.ts';
+import type { Approval, User } from '../generated/prisma/client.ts';
 import { prisma, asObject } from '../db.ts';
 import type { ToolDef, JsonSchema } from '../ai/types.ts';
 import { permissionsOf } from '../connectors/base.ts';
@@ -12,6 +12,7 @@ import { customRestRequest } from '../connectors/customRest.ts';
 import { proposeAction } from '../services/approvals.ts';
 import { recordActivity } from '../services/audit.ts';
 import { adInput, notGiven, startAd, writeAd } from '../services/ads.ts';
+import { createMission } from '../services/missions/index.ts';
 import { SPECIALISTS } from './prompts.ts';
 import { TASK_PRIORITIES, TASK_STATUSES } from '@marla/shared';
 
@@ -38,8 +39,12 @@ export interface AgentTool {
   execute(ctx: ToolContext, input: Record<string, unknown>): Promise<string>;
 }
 
-const proposedText = (id: string) =>
-  `Acción propuesta y pendiente de aprobación (id ${id}). NO se ha ejecutado todavía. La persona la aprueba con el botón "Aprobar y ejecutar" que Juanita le muestra: dile que lo pulse. No le preguntes si la apruebas tú ni la propongas otra vez.`;
+const proposedText = ({ id, status, error }: Approval) =>
+  status === 'executed'
+    ? `Hecho, con una autorización que la persona dio de antemano (id ${id}).`
+    : status === 'failed'
+      ? `Estaba autorizado de antemano, pero falló: ${error}`
+      : `Acción propuesta y pendiente de aprobación (id ${id}). NO se ha ejecutado todavía. La persona la aprueba con el botón "Aprobar y ejecutar" que Juanita le muestra: dile que lo pulse. No le preguntes si la apruebas tú ni la propongas otra vez.`;
 
 const obj = (properties: Record<string, unknown>, required: string[] = []): JsonSchema => ({
   type: 'object',
@@ -351,6 +356,21 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
   });
 
   tools.push({
+    kind: 'internal',
+    def: {
+      name: 'start_mission',
+      description:
+        'Prepara un encargo de varios pasos que Juanita hará en segundo plano: trabajar en una web con el navegador, comparar grupos de Facebook, reunir datos de varios sitios. Úsala cuando haga falta el navegador o más de lo que puedes hacer en esta conversación. Solo prepara el plan: la persona lo ve y lo acepta en el Centro de control.',
+      inputSchema: obj({ goal: { type: 'string', description: 'Lo que la persona quiere, completo y con sus propias palabras: direcciones, lugar, temas, fechas' } }, ['goal']),
+    },
+    async execute(ctx, input) {
+      const { goal } = parse(z.object({ goal: z.string().trim().min(5).max(4000) }), input);
+      const m = await createMission(ctx.user.id, { goal, origin: 'chat', key: `run:${ctx.runId}:${goal.slice(0, 40)}` });
+      return `Encargo creado (id ${m.id}). Todavía no ha empezado: estoy preparando el plan y la persona tiene que aceptarlo en Centro de control. Díselo.`;
+    },
+  });
+
+  tools.push({
     kind: 'read',
     def: { name: 'list_connectors', description: 'Lista los conectores configurados, su estado y permisos.', inputSchema: obj({}) },
     async execute(ctx) {
@@ -494,7 +514,7 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
               payload: { tool: t.name, arguments: args },
               consequences: texts?.consequences ?? t.description ?? 'Ejecuta una herramienta con efectos externos en el servidor MCP.',
             });
-            return proposedText(a.id);
+            return proposedText(a);
           }
           const r = await callMcpTool(c, t.name, args);
           return `${r.isError ? 'ERROR: ' : ''}${r.text}`;
@@ -543,7 +563,7 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
         payload,
         consequences: p.consequences,
       });
-      return proposedText(a.id);
+      return proposedText(a);
     },
   });
 

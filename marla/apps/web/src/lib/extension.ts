@@ -1,6 +1,13 @@
 /** Juanita's Chrome extension: a panel next to Facebook, and ads for the Revolico form. See /extension. */
 
-export const hasExtension = () => Boolean(document.documentElement.dataset.marlaExtension);
+/** The version installed in this browser, or null. */
+export const extensionVersion = () => document.documentElement.dataset.marlaExtension ?? null;
+export const hasExtension = () => Boolean(extensionVersion());
+/** Before 1.2 it had a single key for everything: Juanita no longer gives those. */
+export const extensionIsOld = () => {
+  const [major = 0, minor = 0] = (extensionVersion() ?? '').split('.').map(Number);
+  return hasExtension() && major * 100 + minor < 102;
+};
 
 export interface AdForExtension {
   title: string;
@@ -17,25 +24,27 @@ export function adForExtension(ad: { title: string; description: string; categor
   return { title: ad.title, description: ad.description, category: ad.category ?? '', price: line(ad.details, 'Precio'), contact: line(ad.details, 'Contacto') };
 }
 
-/** Sends something to the extension. Resolves to false if nobody answers. */
-function send(message: { type: string } & Record<string, unknown>, answer: string, timeoutMs = 3000): Promise<boolean> {
+type Answer = { ok: boolean; error?: string };
+
+/** Sends something to the extension. `ok` is false, without an error, if nobody answers. */
+function send(message: { type: string } & Record<string, unknown>, answer: string, timeoutMs = 3000): Promise<Answer> {
   return new Promise((resolve) => {
-    const finish = (ok: boolean) => {
+    const finish = (ok: Answer) => {
       clearTimeout(timer);
       window.removeEventListener('message', onMessage);
       resolve(ok);
     };
     const onMessage = (e: MessageEvent) => {
-      if (e.source === window && e.data?.type === answer) finish(Boolean(e.data.ok));
+      if (e.source === window && e.data?.type === answer) finish({ ok: Boolean(e.data.ok), error: e.data.error });
     };
-    const timer = setTimeout(() => finish(false), timeoutMs);
+    const timer = setTimeout(() => finish({ ok: false }), timeoutMs);
     window.addEventListener('message', onMessage);
     window.postMessage(message, window.location.origin);
   });
 }
 
 /** Hands the ad to the extension, which opens Revolico. */
-export const sendToExtension = (ad: AdForExtension) => send({ type: 'marla:ad', ad }, 'marla:ad-sent');
+export const sendToExtension = async (ad: AdForExtension) => (await send({ type: 'marla:ad', ad }, 'marla:ad-sent')).ok;
 
-/** Gives the extension its own key. Versions without the Facebook panel do not answer. */
-export const connectExtension = (token: string) => send({ type: 'marla:connect', token }, 'marla:connected');
+/** Gives the extension a one-time code, that it exchanges for its own keys. */
+export const connectExtension = (code: string) => send({ type: 'marla:connect', code }, 'marla:connected', 25_000);

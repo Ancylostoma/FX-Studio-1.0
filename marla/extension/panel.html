@@ -9,37 +9,104 @@
   <body>
     <header>
       <img src="icon.png" alt="" width="28" height="28" />
-      <h1>Juanita</h1>
-      <button id="disconnect" class="quiet" hidden>Desconectar</button>
+      <div class="grow">
+        <h1>Juanita</h1>
+        <p id="state" class="small" role="status"></p>
+        <p id="here" class="small" hidden></p>
+      </div>
+      <button id="stop" class="stop" hidden>Parar todo</button>
     </header>
 
     <section id="setup" hidden>
-      <p>Para empezar, conecta esta extensión con tu Juanita.</p>
+      <p>Para empezar, conecta este navegador con tu Juanita.</p>
       <ol>
-        <li>Pulsa el botón de abajo. Se abrirá Juanita.</li>
-        <li>En «Juanita dentro de Facebook», pulsa «Conectar la extensión».</li>
-        <li>Vuelve a Facebook.</li>
+        <li>Pulsa «Abrir Juanita».</li>
+        <li>En «Centro de control», pulsa «Conectar la extensión».</li>
       </ol>
       <button id="open" class="go">Abrir Juanita</button>
+      <details>
+        <summary>Mi Juanita está en otra dirección</summary>
+        <form id="pair" class="card">
+          <label class="field"><span>Dirección de tu Juanita</span><input id="address" type="url" placeholder="https://…" autocomplete="off" /></label>
+          <label class="field"><span>Código que te da Juanita (Centro de control → «Conectar con un código»)</span><input id="code" autocomplete="off" required /></label>
+          <button class="go">Conectar</button>
+          <p id="pair-status" class="small" role="status"></p>
+        </form>
+      </details>
     </section>
 
-    <main id="chat" hidden>
-      <div id="log" role="log" aria-label="Conversación">
-        <div class="hint">
-          <p>Abre en Facebook lo que quieras revisar y elige:</p>
-          <button data-ask="Revisa lo que hay en pantalla: qué es importante, qué preguntas puedo contestar y si algo parece una estafa.">Revisar lo que veo</button>
-          <button data-start="Escríbeme una publicación: ">Escribir una publicación</button>
-          <button data-mine data-ask="Mejora el texto que estoy escribiendo, sin cambiar lo que digo.">Mejorar lo que escribo</button>
-          <p class="small">También puedes marcar un texto con el ratón y pedirme algo sobre él.</p>
-        </div>
+    <div id="connected" hidden>
+      <div id="stopped" class="banner bad" hidden>
+        <span>Todo está parado. No hago nada hasta que lo reanudes.</span>
+        <button id="go-on">Reanudar</button>
       </div>
-      <form id="form">
-        <label for="ask" class="sr">Qué necesitas</label>
-        <textarea id="ask" rows="3" maxlength="4000" placeholder="Pídeme lo que necesites…" required></textarea>
-        <button class="go">Enviar</button>
-      </form>
-      <p class="small foot">Leo la pantalla solo cuando pulsas un botón. Publicar, comentar y guardar los pulsas tú en Facebook.</p>
-    </main>
-    <script src="panel.js"></script>
+      <div id="tabs" role="tablist" aria-label="Partes del panel">
+        <button role="tab" id="tab-chat" aria-controls="chat">Hablar</button>
+        <button role="tab" id="tab-missions" aria-controls="missions">Encargos<span class="count" hidden></span></button>
+        <button role="tab" id="tab-ideas" aria-controls="ideas">Ideas<span class="count" hidden></span></button>
+        <button role="tab" id="tab-access" aria-controls="access">Permisos</button>
+      </div>
+
+      <main id="chat" role="tabpanel" aria-labelledby="tab-chat">
+        <div id="log" role="log" aria-label="Conversación">
+          <div class="hint">
+            <p>Abre en Facebook lo que quieras revisar y elige:</p>
+            <button data-ask="Revisa lo que hay en pantalla: qué es importante, qué preguntas puedo contestar y si algo parece una estafa.">Revisar lo que veo</button>
+            <button data-start="Escríbeme una publicación: ">Escribir una publicación</button>
+            <button data-mine data-ask="Mejora el texto que estoy escribiendo, sin cambiar lo que digo.">Mejorar lo que escribo</button>
+            <p class="small">También puedes marcar un texto con el ratón y pedirme algo sobre él. Para cosas de varios pasos, usa «Encargos».</p>
+          </div>
+        </div>
+        <form id="form">
+          <label for="ask" class="sr">Qué necesitas</label>
+          <textarea id="ask" rows="3" maxlength="4000" placeholder="Pídeme lo que necesites…" required></textarea>
+          <button class="go">Enviar</button>
+        </form>
+        <p class="small foot">Leo la pantalla solo cuando pulsas un botón. En Facebook, publicar, comentar y guardar los pulsas tú.</p>
+      </main>
+
+      <main id="missions" role="tabpanel" aria-labelledby="tab-missions" class="scroll" hidden>
+        <form id="new" class="card">
+          <label class="field" for="goal"><span>¿Qué te encargo?</span></label>
+          <textarea id="goal" rows="3" minlength="5" maxlength="4000" required placeholder="Por ejemplo: busca en tienda.com lavadoras de menos de 300 USD y hazme una lista."></textarea>
+          <button class="go">Preparar el plan</button>
+          <p class="small">Primero te enseño los pasos. No empiezo hasta que digas que sí.</p>
+        </form>
+        <div id="active" class="stack"></div>
+        <details id="past"><summary>Terminados</summary><div class="stack"></div></details>
+      </main>
+
+      <main id="ideas" role="tabpanel" aria-labelledby="tab-ideas" class="scroll" hidden>
+        <p class="small">Salen de lo que hay en tu Juanita. Aceptar una no hace nada por ti fuera: abre una pantalla o te prepara un plan.</p>
+        <div id="suggestions" class="stack"></div>
+        <div id="muted" class="stack"></div>
+      </main>
+
+      <main id="access" role="tabpanel" aria-labelledby="tab-access" class="scroll" hidden>
+        <h2>Webs donde puedo trabajar</h2>
+        <form id="allow" class="card">
+          <label class="field"><span>Web</span><input id="site" placeholder="tienda.com" autocomplete="off" required /></label>
+          <label class="field"><span>Hasta dónde</span>
+            <select id="level">
+              <option value="read">Solo leer</option>
+              <option value="prepare">Leer y rellenar, sin enviar</option>
+              <option value="execute">También pulsar botones, con mi aprobación</option>
+            </select></label>
+          <label class="field"><span>Cuenta que usas ahí (opcional)</span><input id="account" maxlength="100" autocomplete="off" /></label>
+          <button class="go">Dar permiso</button>
+          <p id="allow-status" class="small" role="status">Chrome te preguntará también. El permiso vale solo para esa web.</p>
+        </form>
+        <div id="sites" class="stack"></div>
+        <h2>Autorizaciones con límites</h2>
+        <div id="authorizations" class="stack"></div>
+        <h2>Este navegador</h2>
+        <div class="card">
+          <label class="check"><input type="checkbox" id="pause" /> Pausar este navegador (los encargos esperan)</label>
+          <p id="spent" class="small"></p>
+          <div class="row"><button id="center">Abrir el centro de control</button><button id="disconnect">Desconectar</button></div>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="panel.js"></script>
   </body>
 </html>

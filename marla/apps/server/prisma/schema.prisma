@@ -28,6 +28,8 @@ model User {
   retentionDays     Int      @default(180)
   notifyEmail       Boolean  @default(false)
   notifyPush        Boolean  @default(true)
+  /// Kinds of suggestion the person does not want to see again.
+  mutedSuggestions  String[] @default([])
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -55,6 +57,12 @@ model User {
   documents     Document[]
   aiBudget      AiBudget?
   aiUsage       AiUsage[]
+  missions      Mission[]
+  devices       BrowserDevice[]
+  browserJobs   BrowserJob[]
+  sites         SitePermission[]
+  authorizations Authorization[]
+  suggestions   Suggestion[]
 }
 
 model Session {
@@ -63,6 +71,8 @@ model Session {
   tokenHash  String   @unique
   kind       String   @default("cookie") // cookie | bearer | extension
   userAgent  String?
+  /// Browser that holds this access token (kind "extension").
+  deviceId   String?
   expiresAt  DateTime
   lastUsedAt DateTime @default(now())
   createdAt  DateTime @default(now())
@@ -120,6 +130,7 @@ model AiUsage {
   connector        String?
   runId            String?
   scheduleId       String?
+  missionId        String?
   status           String    @default("reserved") // reserved | settled | uncertain (counted at its maximum)
   reservedMicros   Int       @default(0)
   costMicros       Int       @default(0)
@@ -134,6 +145,7 @@ model AiUsage {
 
   @@index([userId, month])
   @@index([status, createdAt])
+  @@index([missionId])
 }
 
 model Project {
@@ -255,6 +267,7 @@ model ActivityEvent {
   id               String   @id @default(cuid())
   userId           String
   runId            String?
+  missionId        String?
   type             String // agent.thinking | tool.call | tool.result | approval.created | schedule.run | connector.sync | error | ...
   summary          String
   connector        String?
@@ -266,6 +279,7 @@ model ActivityEvent {
 
   @@index([userId, createdAt])
   @@index([runId])
+  @@index([missionId])
 }
 
 model Approval {
@@ -281,6 +295,20 @@ model Approval {
   /// Exact content/changes that will be executed. Never regenerated after approval.
   payload        Json
   consequences   String
+  /// Why it helps with what the person asked for.
+  why            String?
+  /// execute | sensitive. Sensitive ones are always approved one by one.
+  risk           String    @default("execute")
+  /// Whether the service offers an official way to do this, and whether Juanita can check the outcome.
+  supported      Boolean   @default(true)
+  verifiable     Boolean   @default(true)
+  permissions    String[]  @default([])
+  missionId      String?
+  stepId         String?
+  /// The bounded authorization that approved it, when it was not the person's click.
+  authorizationId String?
+  /// Goes up with every edit: approving an old version is refused.
+  version        Int       @default(1)
   status         String    @default("pending")
   idempotencyKey String    @unique
   expiresAt      DateTime?
@@ -292,6 +320,8 @@ model Approval {
   user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, status])
+  @@index([missionId])
+  @@index([authorizationId, createdAt])
 }
 
 model AuditLog {
@@ -581,4 +611,197 @@ model SystemStatus {
   key       String   @id
   value     Json     @default("{}")
   updatedAt DateTime @default(now())
+}
+
+/// Something the person asked for in their own words. Juanita plans it and carries it out step by step;
+/// every step is saved, so closing the browser or restarting the server loses nothing.
+model Mission {
+  id             String        @id @default(cuid())
+  userId         String
+  goal           String
+  title          String
+  /// What Juanita understood, in one or two sentences.
+  understanding  String?
+  /// What was asked and cannot be done, with the reason and the alternative.
+  unsupported    Json          @default("[]")
+  status         String        @default("created") // MISSION_STATUSES
+  /// approval | site | browser | manual | budget | stopped | user
+  waitReason     String?
+  waitDetail     String?
+  origin         String        @default("web") // web | extension | chat | suggestion | schedule
+  scheduleId     String?
+  approvedAt     DateTime?
+  result         String?
+  items          Json          @default("[]")
+  next           String[]      @default([])
+  error          String?
+  attempts       Int           @default(0)
+  idempotencyKey String?       @unique
+  /// One worker at a time. A worker that dies stops renewing it and another one goes on.
+  leaseId        String?
+  leaseUntil     DateTime?
+  /// When it is worth looking at it again without being called.
+  nextCheckAt    DateTime?
+  startedAt      DateTime?
+  finishedAt     DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  steps          MissionStep[]
+  jobs           BrowserJob[]
+
+  @@index([userId, status])
+  @@index([status, nextCheckAt])
+}
+
+model MissionStep {
+  id         String    @id @default(cuid())
+  missionId  String
+  position   Int
+  kind       String // STEP_KINDS
+  title      String
+  /// read | prepare | execute | manual
+  level      String
+  input      Json      @default("{}")
+  status     String    @default("created")
+  /// Checkpoint: where the step had got to, so that it can go on after an interruption.
+  state      Json      @default("{}")
+  output     Json?
+  /// null: nothing to check. false: done, but the outcome could not be confirmed.
+  verified   Boolean?
+  attempts   Int       @default(0)
+  error      String?
+  startedAt  DateTime?
+  finishedAt DateTime?
+  mission    Mission   @relation(fields: [missionId], references: [id], onDelete: Cascade)
+
+  @@unique([missionId, position])
+}
+
+/// A browser where the person connected the extension.
+model BrowserDevice {
+  id               String    @id @default(cuid())
+  userId           String
+  name             String
+  /// chrome-extension://… that paired. Requests from another origin are refused.
+  origin           String?
+  version          String?
+  /// The refresh token changes on every use. Using an old one means that somebody copied it.
+  refreshHash      String    @unique
+  previousHash     String?   @unique
+  rotatedAt        DateTime  @default(now())
+  refreshExpiresAt DateTime
+  lastSeenAt       DateTime?
+  paused           Boolean   @default(false)
+  /// Site in front of the person, only where they gave permission.
+  currentSite      String?
+  /// Origins that Chrome itself has granted to the extension.
+  grantedOrigins   String[]  @default([])
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// One-time code that a browser exchanges for its own keys.
+model PairingCode {
+  codeHash  String    @id
+  userId    String
+  expiresAt DateTime
+}
+
+/// Numbers of the requests already served, so that a copied one cannot be repeated.
+model RequestNonce {
+  id        String   @id
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+/// One thing to do in the browser: open a page, write in a box, press a button.
+model BrowserJob {
+  id             String    @id @default(cuid())
+  userId         String
+  missionId      String
+  stepId         String
+  kind           String // open | fill | press
+  site           String
+  payload        Json
+  /// queued | leased | done | failed | uncertain | cancelled
+  status         String    @default("queued")
+  deviceId       String?
+  leaseUntil     DateTime?
+  attempts       Int       @default(0)
+  idempotencyKey String    @unique
+  result         Json?
+  error          String?
+  createdAt      DateTime  @default(now())
+  finishedAt     DateTime?
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mission        Mission   @relation(fields: [missionId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+}
+
+/// A site where the person lets Juanita work with the browser, and how far.
+model SitePermission {
+  id        String    @id @default(cuid())
+  userId    String
+  site      String
+  /// read | prepare | execute
+  level     String    @default("read")
+  account   String?
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, site])
+}
+
+/// Approval given in advance for one kind of action, in one place, a limited number of times and until a date.
+model Authorization {
+  id         String    @id @default(cuid())
+  userId     String
+  service    String
+  account    String
+  action     String
+  /// Exact place: a Page, a repository, the path of a web page.
+  target     String
+  title      String
+  maxCount   Int
+  usedCount  Int       @default(0)
+  perDay     Int
+  conditions Json      @default("{}")
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, action])
+}
+
+model Suggestion {
+  id             String    @id @default(cuid())
+  userId         String
+  type           String
+  dedupeKey      String
+  title          String
+  reason         String
+  context        String?
+  /// Only when it comes from counting something.
+  benefit        String?
+  permissions    String[]  @default([])
+  /// What accepting it does: { kind: mission | link | repeat, … }. Never an external action.
+  action         Json
+  status         String    @default("new") // new | accepted | rejected | postponed | gone
+  postponedUntil DateTime?
+  createdAt      DateTime  @default(now())
+  decidedAt      DateTime?
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, status])
 }

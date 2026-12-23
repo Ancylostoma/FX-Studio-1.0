@@ -1,0 +1,128 @@
+/**
+ * How the extension talks to Juanita. The keys are two: one that lasts 15 minutes and another that is used
+ * to ask for the next one and changes every time. Only the extension's own pages can read them.
+ */
+export const HOME = 'http://localhost:8787';
+export const VERSION = chrome.runtime.getManifest().version;
+const store = chrome.storage.local;
+
+/** The pages where a content script runs cannot see the keys, not even through that script. */
+void store.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
+/** The session part has only the ad that the person sends to Revolico, which its script needs. */
+void chrome.storage.session.setAccessLevel({ accessLevel: 'TRUSTED_AND_UNTRUSTED_CONTEXTS' });
+
+export class Disconnected extends Error {}
+export class Offline extends Error {}
+
+export const read = (...keys) => store.get(keys);
+export const write = (values) => store.set(values);
+
+async function send(server, path, { method = 'POST', body, key, signal, timeout = 60_000 } = {}) {
+  const headers = { 'x-juanita-request': crypto.randomUUID() };
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  if (key) headers.authorization = `Bearer ${key}`;
+  let res;
+  try {
+    res = await fetch(`${server}/api/extension/${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), credentials: 'omit', signal: AbortSignal.any([AbortSignal.timeout(timeout), ...(signal ? [signal] : [])]) });
+  } catch {
+    throw new Offline(server === HOME ? 'Juanita no responde. Comprueba que Docker está abierto en este ordenador.' : `Juanita no responde en ${new URL(server).host}.`);
+  }
+  return res;
+}
+async function answer(res) {
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.message || `Error ${res.status}`), { status: res.status, code: data.error });
+  return data;
+}
+
+const keep = (k) => write({ access: k.access, accessUntil: Date.now() + k.expiresInSeconds * 1000, refresh: k.refresh, deviceId: k.deviceId });
+export const forget = () => store.remove(['access', 'accessUntil', 'refresh', 'deviceId', 'running', 'last', 'outbox', 'asked', 'stopped', 'stopChangedAt', 'tellStop']);
+
+/** A key that works. Asked for by one at a time: the panel and the worker share it, and each renewal spends the last one. */
+function accessKey(spent) {
+  return navigator.locks.request('keys', async () => {
+    const s = await read('server', 'access', 'accessUntil', 'refresh');
+    if (!s.refresh) throw new Disconnected('La extensión no está conectada con Juanita.');
+    if (s.access && s.access !== spent && s.accessUntil > Date.now() + 30_000) return s.access;
+    const res = await send(s.server ?? HOME, 'refresh', { body: { refresh: s.refresh }, timeout: 20_000 });
+    if (res.status === 401) {
+      await forget();
+      throw new Disconnected('Este navegador ya no está conectado con Juanita. Conéctalo otra vez.');
+    }
+    const next = await answer(res);
+    await keep(next);
+    return next.access;
+  });
+}
+
+/** One request to Juanita. If the key ended before its time, it asks for another and tries once more. */
+export async function call(path, options = {}) {
+  const server = (await read('server')).server ?? HOME;
+  let key = await accessKey();
+  let res = await send(server, path, { ...options, key });
+  if (res.status === 401) {
+    key = await accessKey(key);
+    res = await send(server, path, { ...options, key });
+  }
+  return answer(res);
+}
+export const get = (path) => call(path, { method: 'GET' });
+
+/** Exchanges the code that Juanita shows for the keys of this browser. */
+export async function pair(code, server = HOME) {
+  const system = navigator.userAgentData?.platform || 'ordenador';
+  const keys = await answer(await send(server, 'pair', { body: { code, name: `Chrome en ${system}`, version: VERSION }, timeout: 20_000 }));
+  await navigator.locks.request('keys', async () => {
+    await forget();
+    await write({ server });
+    await keep(keys);
+  });
+}
+
+/** What happens in Juanita, while the panel is open. Returns when the connection ends. */
+export async function listen(onEvent, signal) {
+  const server = (await read('server')).server ?? HOME;
+  const res = await fetch(`${server}/api/extension/events`, { headers: { authorization: `Bearer ${await accessKey()}` }, credentials: 'omit', signal });
+  if (!res.ok) throw new Error(`Error ${res.status}`);
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let rest = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    const parts = (rest + value).split('\n\n');
+    rest = parts.pop();
+    for (const p of parts) {
+      const data = /^data: (.*)$/m.exec(p)?.[1];
+      if (data && data !== '{}') onEvent(JSON.parse(data));
+    }
+  }
+}
+
+/* ------------------------------ Sites ------------------------------ */
+
+/** Where Juanita never works alone, whatever the server says. The same list as in the server. */
+const HANDS_OFF = {
+  'facebook.com fb.com messenger.com instagram.com threads.com threads.net whatsapp.com meta.com': 'Meta no permite que un programa lea, comente, se una o publique por ti. Ahí te ayudo en «Hablar» y el botón lo pulsas tú.',
+  'revolico.com': 'Revolico prohíbe publicar y renovar con programas. Ahí te relleno el formulario y publicas tú.',
+  'accounts.google.com login.microsoftonline.com appleid.apple.com paypal.com stripe.com binance.com coinbase.com': 'Es un sitio de identidad o de dinero: hazlo tú en su página.',
+};
+export const handsOff = (site) => Object.entries(HANDS_OFF).find(([sites]) => sites.split(' ').some((s) => site === s || site.endsWith(`.${s}`)))?.[1] ?? null;
+
+const local = (host) => /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
+/** "https://www.tienda.com/x" → "tienda.com". Null when it is not a page where Juanita can work. */
+export function siteOf(url) {
+  try {
+    const u = new URL(/^https?:\/\//i.test(url) ? url : `${local(url.trim()) ? 'http' : 'https'}://${url.trim()}`);
+    if (u.protocol !== 'https:' && !local(u.host)) return null;
+    if (!local(u.host) && (!u.hostname.includes('.') || /^[\d.]+$/.test(u.hostname))) return null;
+    return u.host.replace(/^www\./, '').toLowerCase();
+  } catch {
+    return null;
+  }
+}
+export const originsOf = (site) => (local(site) ? [`http://${site}/*`] : [`https://${site}/*`, `https://www.${site}/*`]);
+/** Chrome gives the plain name or the one with www: either one is enough. */
+export async function chromeAllows(site) {
+  const { origins = [] } = await chrome.permissions.getAll();
+  return originsOf(site).some((o) => origins.includes(o));
+}

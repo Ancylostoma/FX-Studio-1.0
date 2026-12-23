@@ -1,0 +1,316 @@
+import { useState, type FormEvent } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Globe, Lightbulb, MonitorCheck, Send } from 'lucide-react';
+import { SITE_LEVELS, type SiteLevel } from '@marla/shared';
+import { api, errMsg } from '../lib/api.ts';
+import { isNative } from '../lib/platform.ts';
+import { useI18n, type MessageKey } from '../i18n/index.tsx';
+import type { Activity, Approval, BrowserDevice, ControlOverview, Mission, Suggestion } from '../lib/types.ts';
+import { ApprovalCard } from '../components/approval.tsx';
+import { ConnectBrowser } from '../components/browser.tsx';
+import { ActivityItem, When } from '../components/common.tsx';
+import { isOver, MissionCard, useControl } from '../components/mission.tsx';
+import { Badge, Button, Card, EmptyState, ErrorState, Field, PageHeader, Spinner } from '../components/ui.tsx';
+
+/** Only tells one request from another: it is not a secret (and randomUUID is missing on plain HTTP). */
+const newKey = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+/** Everything Juanita is doing, what it needs from the person, and how far it may go. The same in the web and in Android. */
+export default function ControlPage() {
+  const { missionId } = useParams();
+  return missionId ? <OneMission key={missionId} id={missionId} /> : <Overview />;
+}
+
+function OneMission({ id }: { id: string }) {
+  const { t } = useI18n();
+  const q = useQuery({ queryKey: ['control', id], queryFn: () => api<Mission & { activity: Activity[]; approvals: Approval[] }>(`/api/control/missions/${id}`), refetchInterval: 30_000 });
+  if (q.isLoading) return <Spinner />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  const m = q.data!;
+  return (
+    <div className="mx-auto max-w-3xl">
+      <Link to="/control" className="text-sm text-brand-600 hover:underline">
+        ← {t('nav.control')}
+      </Link>
+      <div className="mt-3 flex flex-col gap-4">
+        <MissionCard m={m} approvals={m.approvals.filter((a) => a.status === 'pending' || a.status === 'executing')} full />
+        <Card title={t('ctl.asked')}>
+          <p className="text-sm whitespace-pre-wrap">{m.goal}</p>
+        </Card>
+        <Card title={t('ctl.history')}>
+          {m.activity.length ? (
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+              {m.activity.map((a) => (
+                <ActivityItem key={a.id} a={a} />
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-slate-500">{t('common.none')}</p>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function Overview() {
+  const { t } = useI18n();
+  const q = useQuery({ queryKey: ['control'], queryFn: () => api<ControlOverview>('/api/control'), refetchInterval: 30_000 });
+  if (q.isLoading) return <Spinner />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  const d = q.data!;
+  const active = d.missions.filter((m) => !isOver(m));
+  const past = d.missions.filter(isOver);
+  const loose = d.approvals.filter((a) => !a.missionId);
+  return (
+    <div className="mx-auto max-w-6xl">
+      <PageHeader title={t('nav.control')} subtitle={t('ctl.subtitle')} />
+      <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <NewMission />
+          {loose.map((a) => (
+            <ApprovalCard key={a.id} a={a} facts />
+          ))}
+          <h2 className="font-semibold">{t('ctl.active')}</h2>
+          {active.length ? active.map((m) => <MissionCard key={m.id} m={m} approvals={d.approvals.filter((a) => a.missionId === m.id)} />) : <EmptyState icon={<MonitorCheck className="h-6 w-6" />}>{t('ctl.noActive')}</EmptyState>}
+          {past.length > 0 && (
+            <>
+              <h2 className="font-semibold">{t('ctl.past')}</h2>
+              {past.map((m) => (
+                <MissionCard key={m.id} m={m} approvals={[]} />
+              ))}
+            </>
+          )}
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          <Ideas ideas={d.suggestions} muted={d.mutedSuggestions} />
+          <Browsers devices={d.devices} />
+          <Sites d={d} />
+          <Authorizations d={d} />
+          <Card title={t('ctl.spent')} actions={<Link to="/ai" className="text-xs text-brand-600 hover:underline">{t('nav.ai')}</Link>}>
+            <p className="text-sm">{t('ctl.spentOf', { spent: d.budget.spentUsd.toFixed(2), limit: d.budget.limitUsd.toFixed(2) })}</p>
+          </Card>
+          <Card title={t('ctl.next')} actions={<Link to="/schedules" className="text-xs text-brand-600 hover:underline">{t('nav.schedules')}</Link>}>
+            {d.schedules.length ? (
+              <ul className="flex flex-col gap-1 text-sm">
+                {d.schedules.map((s) => (
+                  <li key={s.id} className="flex justify-between gap-2">
+                    <span className="min-w-0 break-words">{s.name}</span>
+                    <span className="shrink-0 text-xs text-slate-500"><When date={s.nextRunAt} /></span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-slate-500">{t('common.none')}</p>
+            )}
+          </Card>
+          <Card title={t('ctl.recent')} actions={<Link to="/activity" className="text-xs text-brand-600 hover:underline">{t('nav.activity')}</Link>}>
+            {d.browser.length ? (
+              <ul className="flex flex-col gap-1 text-sm">
+                {d.browser.map((j) => (
+                  <li key={j.id}>
+                    {t(`ctl.job.${j.kind}` as MessageKey)} · {j.site} <span className={`text-xs ${j.status === 'failed' ? 'text-red-600' : 'text-slate-500'}`}>{t(`ctl.jobStatus.${j.status}` as MessageKey)} · <When date={j.createdAt} /></span>
+                    {j.error && <p className="text-xs text-slate-500">{j.error}</p>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-slate-500">{t('ctl.noRecent')}</p>
+            )}
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NewMission() {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const [goal, setGoal] = useState('');
+  const [key, setKey] = useState(newKey);
+  const create = useMutation({
+    // The same key if it has to be sent again: a lost answer does not make two missions.
+    mutationFn: () => api('/api/control/missions', { body: { goal: goal.trim(), key } }),
+    onSuccess: () => {
+      setGoal('');
+      setKey(newKey());
+      void qc.invalidateQueries({ queryKey: ['control'] });
+    },
+  });
+  return (
+    <Card>
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          create.mutate();
+        }}
+      >
+        <Field label={t('ctl.ask')} hint={t('ctl.askHint')}>
+          {(id) => <textarea id={id} rows={3} required minLength={5} maxLength={4000} placeholder={t('ctl.askExample')} value={goal} onChange={(e) => setGoal(e.target.value)} />}
+        </Field>
+        {create.isError && <p role="alert" className="text-sm text-red-600">{errMsg(create.error)}</p>}
+        <Button type="submit" variant="primary" className="self-start" loading={create.isPending} icon={<Send className="h-4 w-4" />}>
+          {t('ctl.plan')}
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
+function Ideas({ ideas, muted }: { ideas: Suggestion[]; muted: ControlOverview['mutedSuggestions'] }) {
+  const { t } = useI18n();
+  const nav = useNavigate();
+  const act = useControl();
+  const accept = (id: string) => act.mutate({ path: `suggestions/${id}/accept` }, { onSuccess: (r) => void nav((r as { link: string }).link) });
+  return (
+    <Card title={t('ctl.ideas')}>
+      <p className="mb-3 text-xs text-slate-500">{t('ctl.ideasHint')}</p>
+      {!ideas.length && <p className="text-sm text-slate-500">{t('ctl.noIdeas')}</p>}
+      <ul className="flex flex-col gap-3">
+        {ideas.map((s) => (
+          <li key={s.id} className="rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700">
+            <p className="flex items-start gap-1.5 font-medium">
+              <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden /> {s.title}
+            </p>
+            <p>{s.reason}</p>
+            {s.context && <p className="text-xs text-slate-500">{s.context}</p>}
+            {s.benefit && <p className="text-xs text-emerald-700 dark:text-emerald-400">{s.benefit}</p>}
+            {s.permissions.length > 0 && <p className="text-xs text-slate-500">{t('ctl.needs', { what: s.permissions.join(', ') })}</p>}
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button size="sm" variant="primary" disabled={act.isPending} onClick={() => accept(s.id)}>
+                {t(`ctl.accept.${s.action.kind}`)}
+              </Button>
+              <Button size="sm" disabled={act.isPending} onClick={() => act.mutate({ path: `suggestions/${s.id}/postpone`, body: { days: 3 } })}>
+                {t('ctl.later')}
+              </Button>
+              <Button size="sm" disabled={act.isPending} onClick={() => act.mutate({ path: `suggestions/${s.id}/reject` })}>
+                {t('ctl.no')}
+              </Button>
+              <Button size="sm" variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ path: 'suggestions/muted', method: 'PUT', body: { type: s.type, muted: true } })}>
+                {t('ctl.mute')}
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {muted.map((type) => (
+        <p key={type} className="mt-2 text-xs text-slate-500">
+          {t('ctl.muted', { type: t(`ctl.idea.${type}`) })}{' '}
+          <button type="button" className="text-brand-600 underline" onClick={() => act.mutate({ path: 'suggestions/muted', method: 'PUT', body: { type, muted: false } })}>
+            {t('ctl.unmute')}
+          </button>
+        </p>
+      ))}
+      {act.isError && <p role="alert" className="mt-2 text-sm text-red-600">{errMsg(act.error)}</p>}
+    </Card>
+  );
+}
+
+function Browsers({ devices }: { devices: BrowserDevice[] }) {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const remove = useMutation({ mutationFn: (id: string) => api(`/api/extension/devices/${id}`, { method: 'DELETE' }), onSettled: () => void qc.invalidateQueries({ queryKey: ['control'] }) });
+  return (
+    <Card title={t('ctl.browsers')}>
+      {!devices.length && <p className="mb-3 text-sm text-slate-500">{t('ctl.noBrowser')}</p>}
+      <ul className="flex flex-col gap-3">
+        {devices.map((d) => (
+          <li key={d.id} className="text-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium">{d.name}</span>
+              <Badge tone={d.paused ? 'violet' : d.online ? 'green' : 'slate'}>{t(d.paused ? 'ctl.browserPaused' : d.online ? 'ctl.online' : 'ctl.offline')}</Badge>
+            </div>
+            <p className="text-xs text-slate-500">
+              {d.online ? (d.currentSite ? t('ctl.at', { site: d.currentSite }) : t('ctl.atUnknown')) : <>{t('ctl.seen')} <When date={d.lastSeenAt} /></>}
+            </p>
+            <Button size="sm" className="mt-1" loading={remove.isPending && remove.variables === d.id} onClick={() => window.confirm(t('ctl.disconnectSure')) && remove.mutate(d.id)}>
+              {t('ctl.disconnect')}
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {remove.isError && <p role="alert" className="text-sm text-red-600">{errMsg(remove.error)}</p>}
+      <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-800">{isNative ? <p className="text-sm text-slate-500">{t('ctl.onPc')}</p> : <ConnectBrowser />}</div>
+    </Card>
+  );
+}
+
+function Sites({ d }: { d: ControlOverview }) {
+  const { t } = useI18n();
+  const act = useControl();
+  const [site, setSite] = useState('');
+  const [level, setLevel] = useState<SiteLevel>('read');
+  return (
+    <Card title={t('ctl.sites')}>
+      <p className="mb-3 text-xs text-slate-500">{t('ctl.sitesHint')}</p>
+      <ul className="mb-3 flex flex-col gap-2">
+        {d.sites.map((s) => (
+          <li key={s.id} className="flex items-start gap-2 text-sm">
+            <Globe className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <span className="font-medium break-words">{s.site}</span> <span className="text-xs text-slate-500">{[t(`mis.level.${s.level}`), s.account].filter(Boolean).join(' · ')}</span>
+              {!s.inChrome && <p className="text-xs text-amber-800 dark:text-amber-300">{t('ctl.notInChrome')}</p>}
+            </div>
+            <Button size="sm" disabled={act.isPending} onClick={() => act.mutate({ path: `sites/${s.id}`, method: 'DELETE' })}>
+              {t('ctl.remove')}
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          act.mutate({ path: 'sites', body: { site: site.trim(), level } }, { onSuccess: () => setSite('') });
+        }}
+      >
+        <Field label={t('ctl.site')}>{(id) => <input id={id} required placeholder="tienda.com" value={site} onChange={(e) => setSite(e.target.value)} />}</Field>
+        <Field label={t('ctl.howFar')}>
+          {(id) => (
+            <select id={id} value={level} onChange={(e) => setLevel(e.target.value as SiteLevel)}>
+              {SITE_LEVELS.map((l) => (
+                <option key={l} value={l}>
+                  {t(`mis.level.${l}`)}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Button type="submit" className="self-start" loading={act.isPending}>
+          {t('ctl.allow')}
+        </Button>
+      </form>
+      {act.isError && <p role="alert" className="mt-2 text-sm text-red-600">{errMsg(act.error)}</p>}
+    </Card>
+  );
+}
+
+function Authorizations({ d }: { d: ControlOverview }) {
+  const { t } = useI18n();
+  const act = useControl();
+  return (
+    <Card title={t('ctl.rules')}>
+      {!d.authorizations.length && <p className="text-sm text-slate-500">{t('ctl.noRules')}</p>}
+      <ul className="flex flex-col gap-2">
+        {d.authorizations.map((a) => (
+          <li key={a.id} className="text-sm">
+            <p className="font-medium">{a.title}</p>
+            <p className="text-xs break-words text-slate-500">
+              {a.account} · {a.target}
+            </p>
+            <p className="text-xs text-slate-500">
+              {t('ctl.used', { used: a.usedCount, max: a.maxCount, day: a.perDay })} <When date={a.expiresAt} relative={false} />
+              {a.conditions.contains && ` · «${a.conditions.contains}»`}
+            </p>
+            <Button size="sm" className="mt-1" disabled={act.isPending} onClick={() => act.mutate({ path: `authorizations/${a.id}`, method: 'DELETE' })}>
+              {t('ctl.remove')}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}

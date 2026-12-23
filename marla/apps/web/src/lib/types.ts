@@ -1,4 +1,4 @@
-import type { ApprovalStatus, TaskStatus } from '@marla/shared';
+import type { ApprovalStatus, MissionStatus, SiteLevel, StepKind, SuggestionType, TaskStatus } from '@marla/shared';
 
 export interface User {
   id: string;
@@ -57,6 +57,101 @@ export interface Approval {
   executedAt: string | null;
   connectorId: string | null;
   runId: string | null;
+  why?: string | null;
+  /** execute | sensitive */
+  risk?: string;
+  supported?: boolean;
+  verifiable?: boolean;
+  permissions?: string[];
+  missionId?: string | null;
+  version?: number;
+}
+
+export interface FoundItem {
+  title: string;
+  url?: string;
+  note?: string;
+}
+export interface MissionStep {
+  id: string;
+  kind: StepKind;
+  title: string;
+  level: string;
+  status: MissionStatus | 'skipped';
+  input: { url?: string; site?: string; capture?: boolean };
+  output: { text?: string; items?: FoundItem[]; unchecked?: string[]; byPerson?: boolean } | null;
+  verified: boolean | null;
+  error: string | null;
+  manual: { url: string; capture: boolean; resume: boolean } | null;
+}
+export interface Mission {
+  id: string;
+  title: string;
+  goal: string;
+  understanding: string | null;
+  unsupported: { what: string; why: string; instead: string }[] | null;
+  status: MissionStatus;
+  waitReason: string | null;
+  waitDetail: string | null;
+  error: string | null;
+  result: string | null;
+  items: FoundItem[] | null;
+  approvedAt: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+  cost: { usd: number; requests: number };
+  steps: MissionStep[];
+}
+export interface Suggestion {
+  id: string;
+  type: SuggestionType;
+  title: string;
+  reason: string;
+  context: string | null;
+  benefit: string | null;
+  permissions: string[];
+  action: { kind: 'mission' | 'link' | 'repeat' };
+}
+export interface SiteAccess {
+  id: string;
+  site: string;
+  level: SiteLevel;
+  account: string | null;
+  expiresAt: string | null;
+  inChrome: boolean;
+}
+export interface Authorization {
+  id: string;
+  title: string;
+  account: string;
+  target: string;
+  usedCount: number;
+  maxCount: number;
+  perDay: number;
+  expiresAt: string;
+  conditions: { contains?: string };
+}
+export interface BrowserDevice {
+  id: string;
+  name: string;
+  version: string;
+  online: boolean;
+  paused: boolean;
+  lastSeenAt: string | null;
+  currentSite: string | null;
+}
+export interface ControlOverview {
+  stopped: boolean;
+  missions: Mission[];
+  approvals: Approval[];
+  devices: BrowserDevice[];
+  sites: SiteAccess[];
+  authorizations: Authorization[];
+  suggestions: Suggestion[];
+  mutedSuggestions: SuggestionType[];
+  browser: { id: string; kind: string; site: string; status: string; error: string | null; createdAt: string }[];
+  schedules: { id: string; name: string; nextRunAt: string | null; lastStatus: string | null }[];
+  budget: { spentUsd: number; limitUsd: number };
 }
 
 export interface Activity {

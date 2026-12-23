@@ -13,6 +13,36 @@ export const TASK_STATUSES = [
 ] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
+/** Something the person asked for, that Juanita plans and carries out step by step. */
+export const MISSION_STATUSES = [
+  'created',
+  'planning',
+  'waiting_approval',
+  'waiting_browser',
+  'waiting_authorization',
+  'ready',
+  'running',
+  'verifying',
+  'completed',
+  'partially_completed',
+  'failed',
+  'paused',
+  'cancelled',
+] as const;
+export type MissionStatus = (typeof MISSION_STATUSES)[number];
+export const MISSION_OVER: readonly MissionStatus[] = ['completed', 'partially_completed', 'failed', 'cancelled'];
+
+/** What a plan can be made of. Nothing outside this list can be planned or run. */
+export const STEP_KINDS = ['gather', 'check', 'browse', 'by_hand', 'think', 'compare_groups', 'save', 'publish_page'] as const;
+export type StepKind = (typeof STEP_KINDS)[number];
+
+/** How far Juanita may go on a site: look, write without sending, or press buttons with approval. */
+export const SITE_LEVELS = ['read', 'prepare', 'execute'] as const;
+export type SiteLevel = (typeof SITE_LEVELS)[number];
+
+export const SUGGESTION_TYPES = ['overdue_tasks', 'unanswered_questions', 'connector_down', 'ad_unpublished', 'group_to_join', 'group_stale', 'recurring_mission', 'mission_waiting', 'next_step'] as const;
+export type SuggestionType = (typeof SUGGESTION_TYPES)[number];
+
 export const TASK_PRIORITIES = ['low', 'normal', 'high', 'urgent'] as const;
 export type TaskPriority = (typeof TASK_PRIORITIES)[number];
 
@@ -129,7 +159,10 @@ export type MarlaEvent =
   | { type: 'run'; runId: string; status: TaskStatus; conversationId?: string | null }
   | { type: 'message'; conversationId: string; messageId: string }
   | { type: 'approval'; approvalId: string; status: ApprovalStatus }
-  | { type: 'automation'; stopped: boolean };
+  | { type: 'automation'; stopped: boolean }
+  | { type: 'mission'; missionId: string; status: MissionStatus }
+  | { type: 'browser'; change: 'job' | 'status' | 'permissions' }
+  | { type: 'suggestion' };
 
 export interface ApiError {
   error: string;

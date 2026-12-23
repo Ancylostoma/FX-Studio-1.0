@@ -1,5 +1,6 @@
 import { prisma, asObject, Prisma } from '../db.ts';
 import { errorMessage } from '../lib/errors.ts';
+import { repeatNow } from './missions/index.ts';
 import { redactString } from '../lib/redact.ts';
 import { markHealth, permissionsOf } from '../connectors/base.ts';
 import { runConnectorCheck } from '../connectors/registry.ts';
@@ -138,6 +139,8 @@ async function runKind(
       await notify({ userId, kind: 'info', title: `Resultado: ${s.name}`, body: output.slice(0, 1500) || 'Sin resultado de texto', link: `/activity?run=${run.id}`, dedupeKey: `agent-run:${run.id}` });
       return { runId: run.id, status: run.status };
     }
+    case 'mission':
+      return repeatNow(userId, s.id, String(cfg.missionId), jobRunId);
     case 'reminder': {
       await notify({ userId, kind: 'deadline', title: String(cfg.title ?? s.name), body: String(cfg.body ?? ''), important: true, dedupeKey: `reminder:${jobRunId}` }); // one per run (retries of the same run don't duplicate)
       return { reminded: true };

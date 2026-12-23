@@ -30,6 +30,12 @@ Canvas LMS, GitHub, Gmail + Calendar, Páginas de Meta, MCP remoto con permisos 
 - ⏳ Agente local que conecte el Ollama del ordenador hacia fuera. Aplazado: Tailscale ya une los dos equipos sin abrir puertos.
 - ⏳ Alta disponibilidad (más de un servidor).
 
+## Fase 8 — Encargos y navegador ✅ / ⏳
+- ✅ Encargos de varios pasos con plan, estados en la base de datos y recuperación. Extensión 1.2.0 con panel, permisos por web, aprobaciones que se pueden corregir, autorizaciones con límites, ideas y Centro de control.
+- ✅ Probado en un Chromium real con webs de imitación ([docs/BROWSER_AGENT.md](docs/BROWSER_AGENT.md)).
+- ⏳ Probar con Claude en webs reales y ajustar el plan y los límites a lo que se vea.
+- ⏳ Facebook y Revolico reales: no se pueden abrir desde el entorno de desarrollo.
+
 ## Próximo hito: v0.2 "Cuentas reales"
 1. Conectar al menos Canvas y un proveedor de IA con credenciales reales y pasar esos conectores a "Conectado a una cuenta real" (prueba manual documentada).
 2. Probar el APK en un dispositivo físico, incluida la notificación push de FCM de punta a punta. Hecho en parte: la app abre e inicia sesión en un móvil real a través de un túnel de Cloudflare y de Tailscale (`tailscale serve`, con `targetSdk` 36). Falta FCM. No está comprobado si bajar a 36 era necesario: el último fallo se debió a que Tailscale estaba apagado en el móvil.

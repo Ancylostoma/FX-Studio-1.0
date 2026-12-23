@@ -7,6 +7,7 @@ export interface ActivityInput {
   type: string;
   summary: string;
   runId?: string | null;
+  missionId?: string | null;
   connector?: string | null;
   dataAccessed?: string | null;
   requiresApproval?: boolean;
@@ -21,6 +22,7 @@ export async function recordActivity(input: ActivityInput) {
       type: input.type,
       summary: input.summary.slice(0, 500),
       runId: input.runId ?? null,
+      missionId: input.missionId ?? null,
       connector: input.connector ?? null,
       dataAccessed: input.dataAccessed ?? null,
       requiresApproval: input.requiresApproval ?? false,

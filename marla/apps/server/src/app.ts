@@ -24,6 +24,8 @@ import { contentRoutes } from './routes/content.ts';
 import { adRoutes } from './routes/ads.ts';
 import { aiRoutes } from './routes/ai.ts';
 import { extensionRoutes } from './routes/extension.ts';
+import { controlRoutes } from './routes/control.ts';
+import { requireAuth, requireExtension } from './http/auth.ts';
 import { dashboardRoutes } from './routes/dashboard.ts';
 
 export async function buildApp(opts: { logger?: boolean } = {}): Promise<FastifyInstance> {
@@ -61,9 +63,11 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
   await app.register(cookie);
   await app.register(rateLimit, {
     global: true,
-    max: 300,
+    // The web, the phone and the extension can share one address (Docker and Tailscale show a single one).
+    max: 600,
     timeWindow: '1 minute',
-    allowList: (req) => req.url === '/api/health',
+    // The files of the page do not count: opening it takes fifty, and running out left it blank.
+    allowList: (req) => req.url === '/api/health' || !req.url.startsWith('/api/'),
   });
   await app.register(multipart, { limits: { fileSize: config.UPLOAD_MAX_MB * 1024 * 1024, files: 1 } });
 
@@ -104,6 +108,8 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
   await app.register(adRoutes);
   await app.register(aiRoutes);
   await app.register(extensionRoutes);
+  await app.register(controlRoutes('/api/control', requireAuth, 'web'));
+  await app.register(controlRoutes('/api/extension/control', requireExtension, 'extension'));
   await app.register(dashboardRoutes);
 
   // Optional: serve the built web app from the API (single-container deployment).

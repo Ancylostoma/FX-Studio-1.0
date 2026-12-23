@@ -12,6 +12,7 @@ import {
   Home,
   ListChecks,
   LogOut,
+  MonitorCheck,
   Menu,
   Plug,
   Settings,
@@ -31,6 +32,7 @@ import { StopBanner, StopButton } from './StopButton.tsx';
 const NAV: { to: string; key: MessageKey; icon: ReactNode }[] = [
   { to: '/', key: 'nav.home', icon: <Home className="h-4 w-4" /> },
   { to: '/assistant', key: 'nav.assistant', icon: <Bot className="h-4 w-4" /> },
+  { to: '/control', key: 'nav.control', icon: <MonitorCheck className="h-4 w-4" /> },
   { to: '/tasks', key: 'nav.tasks', icon: <ListChecks className="h-4 w-4" /> },
   { to: '/facebook', key: 'nav.facebook', icon: <Users className="h-4 w-4" /> },
   { to: '/ads', key: 'nav.ads', icon: <Tag className="h-4 w-4" /> },

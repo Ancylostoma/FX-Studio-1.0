@@ -91,7 +91,7 @@ function show(ad) {
   root.querySelector('.t').textContent = ad.title;
   const msg = root.querySelector('.msg');
   msg.textContent = 'Abre "Insertar anuncio" en Revolico y elige la categoría. Cuando veas el formulario, pulsa el botón.';
-  root.querySelector('.x').onclick = () => chrome.storage.local.remove('ad');
+  root.querySelector('.x').onclick = () => chrome.storage.session.remove('ad');
   root.querySelector('.go').onclick = () => {
     const { done, missing } = fill(ad);
     msg.textContent = done.length
@@ -104,7 +104,13 @@ function show(ad) {
 function sync(ad) {
   if (ad && Date.now() - ad.at < KEEP_MS) return show(ad);
   box?.remove();
-  if (ad) void chrome.storage.local.remove('ad');
+  if (ad) void chrome.storage.session.remove('ad');
 }
-chrome.storage.local.get('ad').then(({ ad }) => sync(ad));
+// Until an ad is sent in this session of Chrome there is nothing to read, nor permission to.
+chrome.storage.session.get('ad').then(({ ad }) => sync(ad), () => undefined);
 chrome.storage.onChanged.addListener((c) => c.ad && sync(c.ad.newValue));
+
+/** The panel says which site is open. Nothing else is told to it from here. */
+chrome.runtime.onMessage.addListener((msg, sender, respond) => {
+  if (sender.id === chrome.runtime.id && msg?.type === 'where') respond({ url: location.href });
+});

@@ -7,6 +7,7 @@ import { config } from './config.ts';
  */
 const SCHEDULES = 'marla-schedules';
 const CHATS = 'marla-agent';
+const MISSIONS = 'marla-missions';
 /** Tries of a scheduled check, the first one included. */
 export const SCHEDULE_ATTEMPTS = 3;
 
@@ -37,6 +38,9 @@ async function start(): Promise<PgBoss> {
   await b.createQueue(SCHEDULES, { ...common, policy: 'exclusive', retryLimit: SCHEDULE_ATTEMPTS - 1, retryDelay: 30, retryBackoff: true, expireInSeconds: 1800 });
   // Conversations are not repeated by themselves: a second run could repeat what the first one did.
   await b.createQueue(CHATS, { ...common, retryLimit: 0, expireInSeconds: 3600 });
+  // stately + singletonKey: one call to a mission under way and at most one more waiting, so that news
+  // arriving meanwhile is not lost. The mission itself remembers where it was: nothing to repeat here.
+  await b.createQueue(MISSIONS, { ...common, policy: 'stately', retryLimit: 0, expireInSeconds: 1800 });
   return b;
 }
 
@@ -48,12 +52,24 @@ export async function enqueueChat(job: ChatJob): Promise<void> {
   await (await queue()).send(CHATS, job, { singletonKey: job.runId });
 }
 
+export async function enqueueMission(missionId: string): Promise<void> {
+  await (await queue()).send(MISSIONS, { missionId }, { singletonKey: missionId });
+}
+
+// Whoever finds a job looks for another right after: otherwise what is queued beyond the three that run at once
+// would wait for the next look, up to 30 seconds later.
+const WORK = { localConcurrency: 3, burstWhenBatchFull: true } as const;
+
+export async function workMissions(handler: (missionId: string) => Promise<unknown>): Promise<void> {
+  await (await queue()).work<{ missionId: string }>(MISSIONS, WORK, async ([job]) => handler(job!.data.missionId));
+}
+
 export async function workSchedules(handler: (jobRunId: string, attempt: number) => Promise<unknown>): Promise<void> {
-  await (await queue()).work(SCHEDULES, { includeMetadata: true, localConcurrency: 3 }, async ([job]: JobWithMetadata<{ jobRunId: string }>[]) => handler(job!.data.jobRunId, job!.retryCount + 1));
+  await (await queue()).work(SCHEDULES, { ...WORK, includeMetadata: true }, async ([job]: JobWithMetadata<{ jobRunId: string }>[]) => handler(job!.data.jobRunId, job!.retryCount + 1));
 }
 
 export async function workChats(handler: (job: ChatJob) => Promise<unknown>): Promise<void> {
-  await (await queue()).work<ChatJob>(CHATS, { localConcurrency: 3 }, async ([job]) => handler(job!.data));
+  await (await queue()).work<ChatJob>(CHATS, WORK, async ([job]) => handler(job!.data));
 }
 
 /** Scheduled checks that wait for their turn or for another try, by JobRun id. */

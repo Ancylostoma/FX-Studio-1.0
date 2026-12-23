@@ -39,8 +39,15 @@ export function RealtimeProvider({ children, enabled }: { children: ReactNode; e
           void qc.invalidateQueries({ queryKey: ['conversation'] });
           void qc.invalidateQueries({ queryKey: ['dashboard'] });
           void qc.invalidateQueries({ queryKey: ['drafts'] });
+          void qc.invalidateQueries({ queryKey: ['control'] });
+          break;
+        case 'mission':
+        case 'browser':
+        case 'suggestion':
+          void qc.invalidateQueries({ queryKey: ['control'] });
           break;
         case 'automation':
+          void qc.invalidateQueries({ queryKey: ['control'] });
           void qc.invalidateQueries({ queryKey: ['automation'] });
           void qc.invalidateQueries({ queryKey: ['schedules'] });
           void qc.invalidateQueries({ queryKey: ['dashboard'] });

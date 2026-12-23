@@ -89,19 +89,21 @@ Qué hace la sección **Anuncios** (y `create_ad` / `list_ads` en el chat):
 
 ### Extensión de Chrome (carpeta `extension/`)
 
+**En las webs que autorices** hace encargos de varios pasos: abre, lee, rellena y, con tu aprobación, pulsa. Cómo funciona y qué no hace: [docs/BROWSER_AGENT.md](docs/BROWSER_AGENT.md). En Facebook y Revolico se limita a lo que sigue.
+
 **En Facebook.** El icono de Juanita abre un panel al lado de la página, en el Chrome de la persona y con su sesión de siempre. Juanita no conoce la contraseña ni las cookies.
 
 - **Lee** el texto que hay en pantalla en el momento en que la persona pulsa un botón, o solo lo que haya marcado con el ratón. El panel enseña exactamente qué ha leído. «Mejorar lo que escribo» envía solo el texto de la persona. No lee los chats privados, no baja por la página, no abre otras y no guarda lo que lee.
 - **Escribe** publicaciones, comentarios, respuestas y correcciones en el cuadro que la persona abrió («Escribe algo…», «Comentar», «Editar publicación»). Sustituye lo que hubiera en él.
 - **No pulsa nada.** Publicar, Comentar y Guardar son botones de Facebook y los pulsa la persona: ese clic es la aprobación.
 - **Riesgo que hay que conocer:** Meta [solo permite](https://developers.facebook.com/docs/development/terms-and-policies/automated-data-collection/) que un programa acceda a sus datos por su API o con permiso escrito, y ha demandado a empresas cuyas extensiones [recogían datos](https://about.fb.com/news/2021/01/combating-scraping-by-malicious-browser-extensions/). Leer una pantalla a petición de su dueño no es lo mismo, pero Meta no lo autoriza expresamente y podría limitar la cuenta.
-- **Conexión:** en *Comunidades de Facebook* → «Conectar la extensión». Recibe una llave propia que solo sirve para ese panel; «Desconectar» la anula.
+- **Conexión:** en *Centro de control* o en *Comunidades de Facebook* → «Conectar la extensión». Si Juanita está en otra dirección, «Conectar con un código». «Desconectar» está en la pestaña *Permisos* del panel y en *Centro de control*.
 - **Sin comprobar:** la página real de Facebook, que no es accesible desde el entorno de desarrollo. Está probada contra una imitación (`e2e/facebook.cjs`), también con Lexical, el editor de textos de Meta. Si Facebook no acepta el texto, el panel lo dice y queda el botón de copiar.
 
 **En Revolico.** Abre el sitio y, cuando la persona lo pide, escribe título, descripción, precio, moneda y teléfono en el formulario que tiene delante. **Nunca pulsa Publicar, ni renueva, ni navega por el sitio.** Con el texto seleccionado en cualquier página, el menú del botón derecho lo lleva a Juanita para revisarlo o responderlo.
 
-- **Instalación:** `chrome://extensions` → "Modo de desarrollador" → "Cargar descomprimida" → carpeta `extension`. Solo en el ordenador y con Juanita en `http://localhost:8787`.
-- **Permisos:** panel lateral, menú contextual y guardar la llave y el anuncio pendiente (dos horas como máximo). Solo actúa en Juanita, Facebook y Revolico.
+- **Instalación:** `chrome://extensions` → "Modo de desarrollador" → "Cargar descomprimida" → carpeta `extension`. Solo en el ordenador.
+- **Permisos:** panel lateral, menú contextual, alarmas (despertarse cada 30 segundos), avisos, leer y rellenar páginas y guardar las llaves y el anuncio pendiente (dos horas como máximo). Al instalarla solo actúa en Juanita, Facebook y Revolico; cualquier otra web la pregunta Chrome cuando haga falta.
 - **Sin comprobar:** el formulario real de Revolico. El sitio pide una verificación contra robots que no se intentó saltar, así que la extensión busca los campos por su etiqueta y está probada contra un formulario de imitación (`e2e/extension.cjs`). Lo que no encuentra lo dice, y quedan los botones de copiar.
 
 ### Modelos locales

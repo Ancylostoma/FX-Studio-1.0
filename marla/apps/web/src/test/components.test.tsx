@@ -102,13 +102,13 @@ describe('Approval screen', () => {
     expect(screen.getByText('Página de Facebook: Mi Página')).toBeInTheDocument();
     expect(screen.getByText(/se publicará de forma pública/)).toBeInTheDocument();
     expect(screen.getByText(/solo para esta acción, una vez/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Aprobar/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Aprobar y ejecutar' })).toBeEnabled();
   });
   it('approve calls the endpoint once; no buttons when not pending', async () => {
     let status = 'pending';
     const calls = mockFetch({
       '/api/approvals/a1': () => ({ ...approval, status }),
-      'POST /api/approvals/a1/approve': () => {
+      'POST /api/control/approvals/a1/approve': () => {
         status = 'executed';
         return { ...approval, status };
       },
@@ -119,8 +119,8 @@ describe('Approval screen', () => {
       </Routes>,
       { route: '/approvals/a1' },
     );
-    fireEvent.click(await screen.findByRole('button', { name: /Aprobar/i }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: /Aprobar/i })).toBeNull());
+    fireEvent.click(await screen.findByRole('button', { name: 'Aprobar y ejecutar' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Aprobar y ejecutar' })).toBeNull());
     expect(calls.filter((c) => c.url.endsWith('/approve'))).toHaveLength(1);
   });
 });

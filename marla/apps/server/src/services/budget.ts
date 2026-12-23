@@ -26,6 +26,7 @@ export interface UsageContext {
   purpose: string;
   runId?: string | null;
   scheduleId?: string | null;
+  missionId?: string | null;
   connector?: string | null;
 }
 
@@ -73,6 +74,7 @@ export async function reserve(ctx: UsageContext, req: { provider: string; model:
         connector: ctx.connector ?? null,
         runId: ctx.runId ?? null,
         scheduleId: ctx.scheduleId ?? null,
+        missionId: ctx.missionId ?? null,
         reservedMicros: req.micros,
         priceVersion: req.priceVersion,
       },
@@ -129,6 +131,7 @@ export async function recordFree(ctx: UsageContext, provider: string, model: str
       connector: ctx.connector ?? null,
       runId: ctx.runId ?? null,
       scheduleId: ctx.scheduleId ?? null,
+      missionId: ctx.missionId ?? null,
       status: 'settled',
       inputTokens: usage.inputTokens,
       outputTokens: usage.outputTokens,

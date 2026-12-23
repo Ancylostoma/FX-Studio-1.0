@@ -63,6 +63,8 @@ const schema = z.object({
   CANVAS_OAUTH_BASE_URL: z.string().optional(),
   /** Official Canva MCP server. Change it only if Canva publishes a new address. */
   CANVA_MCP_URL: z.string().url().default('https://mcp.canva.com/mcp'),
+  /** Only for tests: lets the browser agent work on http://localhost, where the practice site runs. */
+  BROWSER_ALLOW_LOCALHOST: bool,
 });
 
 export type AppConfig = z.infer<typeof schema>;

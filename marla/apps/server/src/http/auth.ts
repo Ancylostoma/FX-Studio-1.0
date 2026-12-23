@@ -1,14 +1,16 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { Session, User } from '../generated/prisma/client.ts';
+import type { BrowserDevice, Session, User } from '../generated/prisma/client.ts';
 import { config, isProd } from '../config.ts';
 import { prisma } from '../db.ts';
 import { randomToken, safeEqual, sha256 } from '../lib/crypto.ts';
 import { AppError } from '../lib/errors.ts';
+import { extensionOrigin, useNonce } from '../services/devices.ts';
 
 declare module 'fastify' {
   interface FastifyRequest {
     user?: User;
     authSession?: Session;
+    device?: BrowserDevice;
   }
 }
 
@@ -16,7 +18,7 @@ export const SESSION_COOKIE = 'marla_session';
 export const CSRF_COOKIE = 'marla_csrf';
 export const CSRF_HEADER = 'x-marla-csrf';
 
-export async function createSession(reply: FastifyReply | null, userId: string, kind: 'cookie' | 'bearer' | 'extension', userAgent?: string) {
+export async function createSession(reply: FastifyReply | null, userId: string, kind: 'cookie' | 'bearer', userAgent?: string) {
   const token = randomToken(32);
   const expiresAt = new Date(Date.now() + config.SESSION_TTL_DAYS * 86400_000);
   const session = await prisma.session.create({
@@ -76,12 +78,23 @@ export async function requireAuth(req: FastifyRequest) {
   req.authSession = auth.session;
 }
 
-/** For the Chrome extension: its token opens these routes and no others. */
+export const REQUEST_ID_HEADER = 'x-juanita-request';
+
+/**
+ * For the Chrome extension: its access key lasts 15 minutes and opens these routes and no others. It has to
+ * belong to a browser that is still connected and come from the extension that paired, and whatever changes
+ * something carries a number that is valid once.
+ */
 export async function requireExtension(req: FastifyRequest) {
   const auth = req.headers.authorization ? await authenticate(req, 'extension') : null;
-  if (!auth) throw new AppError(401, 'unauthorized', 'La extensión no está conectada con Juanita');
+  const device = auth?.session.deviceId ? await prisma.browserDevice.findUnique({ where: { id: auth.session.deviceId } }) : null;
+  if (!auth || !device || device.revokedAt) throw new AppError(401, 'unauthorized', 'La extensión no está conectada con Juanita');
+  const origin = extensionOrigin(req);
+  if (origin && device.origin && origin !== device.origin) throw new AppError(403, 'bad_origin', 'Esta clave es de otra extensión');
+  if (!SAFE_METHODS.has(req.method)) await useNonce(device.id, req.headers[REQUEST_ID_HEADER]);
   req.user = auth.user;
   req.authSession = auth.session;
+  req.device = device;
 }
 
 export function publicUser(u: User) {

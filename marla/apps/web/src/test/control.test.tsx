@@ -1,0 +1,105 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router';
+import ControlPage from '../pages/ControlPage.tsx';
+import type { Approval, ControlOverview, Mission, MissionStep } from '../lib/types.ts';
+import { mockFetch, renderWithProviders } from './utils.tsx';
+
+beforeEach(() => localStorage.clear());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const now = '2026-01-01T00:00:00Z';
+const step = (id: string, over: Partial<MissionStep> = {}): MissionStep => ({ id, kind: 'browse', title: `Paso ${id}`, level: 'read', status: 'created', input: { site: 'tienda.com', url: 'https://tienda.com/' }, output: null, verified: null, error: null, manual: null, ...over });
+const mission = (over: Partial<Mission> = {}): Mission => ({
+  id: 'm1', title: 'Lavadoras', goal: 'Busca lavadoras', understanding: 'Quieres una lista.', unsupported: [], status: 'waiting_approval', waitReason: 'plan', waitDetail: null, error: null, result: null, items: [],
+  approvedAt: null, createdAt: now, finishedAt: null, cost: { usd: 0.0012, requests: 1 }, steps: [step('a'), step('b')], ...over,
+});
+const approval: Approval = {
+  id: 'a1', status: 'pending', action: 'browser.press', title: 'Pulsar «Enviar»', targetAccount: 'Ana', destination: 'https://tienda.com/contacto', consequences: 'Se envía el formulario.', payload: { button: 'Enviar', form: [{ ref: 'e1', name: 'Mensaje', value: 'Hola' }] },
+  result: null, error: null, expiresAt: null, createdAt: now, decidedAt: null, executedAt: null, connectorId: null, runId: null, missionId: 'm1', version: 1, risk: 'execute', supported: false, verifiable: false, why: 'Para preguntar el precio', permissions: ['tienda.com'],
+};
+const overview = (over: Partial<ControlOverview> = {}): ControlOverview => ({
+  stopped: false, missions: [], approvals: [], devices: [], sites: [], authorizations: [], suggestions: [], mutedSuggestions: [], browser: [], schedules: [], budget: { spentUsd: 0.5, limitUsd: 9.5 }, ...over,
+});
+const show = (over: Partial<ControlOverview>, routes: Record<string, unknown> = {}) => {
+  const calls = mockFetch({ '/api/control': overview(over), ...routes });
+  renderWithProviders(
+    <Routes>
+      <Route path="/control" element={<ControlPage />} />
+      <Route path="/tasks" element={<p>Las tareas</p>} />
+    </Routes>,
+    { route: '/control' },
+  );
+  return () => calls.filter((c) => c.method !== 'GET').map(({ method, url, body }) => [`${method} ${url}`, body]);
+};
+
+describe('control center', () => {
+  it('shows the plan, lets take steps out, and starts only the rest', async () => {
+    const sent = show({ missions: [mission({ unsupported: [{ what: 'Unirse al grupo', why: 'Meta no lo permite.', instead: 'Lo pulsas tú.' }] })] }, { 'POST /api/control/missions/m1/start': { ok: true } });
+    const card = await screen.findByRole('region', { name: 'Lavadoras' });
+    within(card).getByText('Unirse al grupo');
+    await userEvent.click(within(card).getByRole('checkbox', { name: /Paso b/ }));
+    await userEvent.click(within(card).getByRole('button', { name: 'Empezar' }));
+    await waitFor(() => expect(sent()).toEqual([['POST /api/control/missions/m1/start', { skip: ['b'] }]]));
+  });
+
+  it('approves the corrected text, not the one before', async () => {
+    const sent = show(
+      { missions: [mission({ waitReason: 'approval', approvedAt: now, steps: [step('a', { status: 'waiting_approval' })] })], approvals: [approval] },
+      { 'PATCH /api/control/approvals/a1': { ...approval, version: 2 }, 'POST /api/control/approvals/a1/approve': approval },
+    );
+    const card = await screen.findByRole('region', { name: 'Pulsar «Enviar»' });
+    within(card).getByText(/no tiene una vía oficial.*No podrá comprobar/);
+    await userEvent.click(within(card).getByRole('button', { name: 'Corregir antes de aprobar' }));
+    await userEvent.type(within(card).getByLabelText('Mensaje'), ', buenas');
+    await userEvent.click(within(card).getByRole('button', { name: 'Aprobar y ejecutar' }));
+    await waitFor(() =>
+      expect(sent()).toEqual([
+        ['PATCH /api/control/approvals/a1', { version: 1, fields: { e1: 'Hola, buenas' } }],
+        ['POST /api/control/approvals/a1/approve', { version: 2 }],
+      ]),
+    );
+  });
+
+  it('authorizes with limits, except delicate actions', async () => {
+    const sensitive = { ...approval, id: 'a2', title: 'Borrar', risk: 'sensitive', missionId: null };
+    const sent = show({ approvals: [{ ...approval, missionId: null }, sensitive] }, { 'POST /api/control/approvals/a1/authorize': {} });
+    expect(within(await screen.findByRole('region', { name: 'Borrar' })).queryByText(/con límites/)).toBeNull();
+    const card = screen.getByRole('region', { name: 'Pulsar «Enviar»' });
+    await userEvent.click(within(card).getByText('Aprobar y no volver a preguntar, con límites'));
+    await userEvent.clear(within(card).getByLabelText('Veces en total'));
+    await userEvent.type(within(card).getByLabelText('Veces en total'), '3');
+    await userEvent.click(within(card).getByRole('button', { name: 'Aprobar y autorizar con estos límites' }));
+    await waitFor(() => expect(sent()).toEqual([['POST /api/control/approvals/a1/authorize', { version: 1, maxCount: 3, perDay: 1, days: 7, conditions: {} }]]));
+  });
+
+  it('hands over what the person found by themselves', async () => {
+    const byHand = step('a', { kind: 'by_hand', level: 'manual', status: 'waiting_approval', input: { url: 'https://www.facebook.com/search/groups/?q=bayamo', capture: true } });
+    const sent = show({ missions: [mission({ waitReason: 'manual', waitDetail: 'Busca los grupos.', approvedAt: now, steps: [byHand] })] }, { 'POST /api/control/missions/m1/steps/a': { ok: true } });
+    const card = await screen.findByRole('region', { name: 'Lavadoras' });
+    expect(within(card).getByRole('link', { name: 'Abrir la página' }).getAttribute('href')).toBe('https://www.facebook.com/search/groups/?q=bayamo');
+    await userEvent.type(within(card).getByLabelText('Pega aquí lo que encontraste'), 'Ventas Bayamo');
+    await userEvent.click(within(card).getByRole('button', { name: 'Ya está' }));
+    await waitFor(() => expect(sent()).toEqual([['POST /api/control/missions/m1/steps/a', { done: true, text: 'Ventas Bayamo' }]]));
+  });
+
+  it('accepting an idea opens where it leads; muting stops that kind', async () => {
+    const idea = { id: 's1', type: 'overdue_tasks' as const, title: 'Tienes 2 tareas vencidas', reason: 'Su fecha ya pasó.', context: null, benefit: null, permissions: [], action: { kind: 'link' as const } };
+    const sent = show({ suggestions: [idea], mutedSuggestions: ['group_stale'] }, { 'PUT /api/control/suggestions/muted': {}, 'POST /api/control/suggestions/s1/accept': { link: '/tasks' } });
+    await userEvent.click(await screen.findByRole('button', { name: 'Volver a sugerir' }));
+    await waitFor(() => expect(sent()).toEqual([['PUT /api/control/suggestions/muted', { type: 'group_stale', muted: false }]]));
+    await userEvent.click(screen.getByRole('button', { name: 'Ver' }));
+    expect(await screen.findByText('Las tareas')).toBeTruthy();
+  });
+
+  it('says what it does not know about the browser instead of guessing', async () => {
+    show({ devices: [{ id: 'd1', name: 'Chrome en Windows', version: '1.2.0', online: true, paused: false, lastSeenAt: now, currentSite: null }], sites: [{ id: 'p1', site: 'tienda.com', level: 'read', account: null, expiresAt: null, inChrome: false }] });
+    expect(await screen.findByText(/La web abierta no se ve/)).toBeTruthy();
+    expect(screen.getByText(/Falta el permiso de Chrome/)).toBeTruthy();
+    expect(screen.getByText('0.50 de 9.50 USD')).toBeTruthy();
+  });
+});

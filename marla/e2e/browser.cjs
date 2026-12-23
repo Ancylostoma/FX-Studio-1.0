@@ -1,0 +1,104 @@
+/** What the browser tests share: stand-in websites, and Chromium with a copy of the real extension. */
+const { chromium } = require('playwright');
+const fs = require('node:fs');
+const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
+
+/** A website served by the test. `handler` gets the request, its body and the response. */
+exports.serve = async (handler) => {
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => (body += c)).on('end', () => handler(req, res, body));
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  return { origin: `http://127.0.0.1:${server.address().port}`, close: () => server.close() };
+};
+exports.html = (res, page, status = 200) => res.writeHead(status, { 'content-type': 'text/html; charset=utf-8' }).end(page);
+
+/**
+ * The same files as the real extension. `swap` points its addresses at the stand-ins, and `granted` adds sites
+ * to the manifest as if the person had accepted Chrome's permission window, which a test cannot press.
+ */
+exports.copyExtension = (dir, swap, granted = []) => {
+  const ext = path.join(dir, 'extension');
+  fs.cpSync(path.join(__dirname, '..', 'extension'), ext, { recursive: true });
+  for (const f of ['manifest.json', 'api.js', 'background.js']) {
+    const file = path.join(ext, f);
+    let text = fs.readFileSync(file, 'utf8');
+    for (const [from, to] of Object.entries(swap)) text = text.replaceAll(from, to);
+    fs.writeFileSync(file, text);
+  }
+  const file = path.join(ext, 'manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+  manifest.host_permissions.push(...granted.map((o) => `${o}/*`));
+  fs.writeFileSync(file, JSON.stringify(manifest));
+  return ext;
+};
+
+const open = new Set();
+/** What every page looked like when a test failed. */
+const picture = async (name) => {
+  const out = process.env.E2E_OUT || path.join(__dirname, 'output');
+  const pages = [...open].flatMap((c) => c.pages());
+  await Promise.all(pages.map((p, i) => p.screenshot({ path: path.join(out, `failed-${name.replace(/ /g, '-')}-${i}.png`), fullPage: true, timeout: 5000 }).catch(() => undefined)));
+};
+
+/** Chromium with the extension. It can only reach this machine. */
+exports.launch = async (dir, ext, viewport) => {
+  const ctx = await chromium.launchPersistentContext(path.join(dir, 'profile'), {
+    channel: 'chromium',
+    args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost', '--no-proxy-server'],
+    viewport,
+    locale: 'es-ES',
+  });
+  ctx.setDefaultTimeout(15_000);
+  open.add(ctx);
+  ctx.on('close', () => open.delete(ctx));
+  return ctx;
+};
+exports.workerOf = async (ctx) => ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
+
+/** The panel in a tab of its own, next to the tab `front`: a side panel cannot be driven from a test. */
+exports.openPanel = async (ctx, front) => {
+  const worker = await exports.workerOf(ctx);
+  const panel = await ctx.newPage();
+  await panel.setViewportSize({ width: 400, height: 860 });
+  await panel.addInitScript((url) => {
+    const query = chrome.tabs.query.bind(chrome.tabs);
+    chrome.tabs.query = async (q) => {
+      if (!q.active) return query(q);
+      const me = await chrome.tabs.getCurrent();
+      // Without permission for a site, Chrome does not tell its address either.
+      return (await query({})).filter((t) => t.id !== me.id && (!t.url || t.url.startsWith(url))).slice(-1);
+    };
+  }, front);
+  await panel.goto(`chrome-extension://${new URL(worker.url()).host}/panel.html`);
+  return panel;
+};
+
+exports.signIn = async (page, base) => {
+  await page.goto(base);
+  await page.getByLabel(/Correo/).fill('ana@example.com');
+  await page.getByLabel(/Contraseña/).fill(process.env.E2E_PASSWORD || 'contraseña-muy-segura-1');
+  await page.getByRole('button', { name: /Entrar|Iniciar sesión/ }).click();
+  await page.getByRole('heading', { level: 1 }).waitFor();
+};
+
+/** Runs a test with a temporary folder, and fails the process if it fails. */
+exports.run = (name, fn) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'marla-ext-'));
+  const undo = [];
+  void fn(dir, (f) => undo.unshift(f))
+    .then(() => console.log(`${name} passed`))
+    .catch(async (e) => {
+      console.error(e);
+      process.exitCode = 1;
+      await picture(name);
+    })
+    .finally(async () => {
+      for (const f of undo) await Promise.resolve(f()).catch(() => undefined);
+      fs.rmSync(dir, { recursive: true, force: true });
+      process.exit();
+    });
+};
