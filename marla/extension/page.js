@@ -109,7 +109,7 @@ globalThis.juanita ??= (() => {
     const everything = [...all()];
     const text = readText();
     const [stop, detail] = barrier(text, everything.filter((el) => el.tagName === 'INPUT'));
-    const page = { url: location.href, title: tidy(document.title, 300), barrier: stop, detail, text: text.slice(0, TEXT_MAX), elements: [] };
+    const page = { url: location.href, title: tidy(document.title.replace(/^Juanita: .*? — /, ''), 300), barrier: stop, detail, text: text.slice(0, TEXT_MAX), elements: [] };
     if (stop && stop !== 'error') return { ...page, text: '' };
     const forms = new Map();
     const main = document.querySelector('main, [role="main"]');

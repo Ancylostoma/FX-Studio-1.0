@@ -54,25 +54,25 @@
             <button data-start="Prepara una publicación: ">Preparar publicación</button>
             <button data-ask="Revisa lo que hay en pantalla: qué es importante, qué preguntas puedo contestar y si algo parece una estafa.">Revisar lo que veo</button>
             <button data-mine data-ask="Mejora el texto que estoy escribiendo, sin cambiar lo que digo.">Mejorar lo que escribo</button>
-            <p class="small">Dime qué quieres publicar y adjunta tus fotos: yo abro el cuadro de Facebook, escribo y las pongo. También puedes marcar un texto con el ratón y pedirme algo sobre él. Para cosas de varios pasos, usa «Encargos».</p>
+            <p class="small">Dame una orden y la cumplo: «revisa mis grupos de Revolico por si hay comentarios nuevos», «publica en Ventas Holguín…» con tus fotos. Abro yo las páginas, y arriba en la pestaña verás lo que estoy haciendo. También puedes marcar un texto con el ratón y pedirme algo sobre él.</p>
           </div>
         </div>
         <form id="form">
           <label for="ask" class="sr">Qué necesitas</label>
           <div id="attached"></div>
           <p id="attached-note" class="small" hidden>Van con tu próxima publicación.</p>
-          <textarea id="ask" rows="3" maxlength="4000" placeholder="Pídeme lo que necesites…" required></textarea>
+          <textarea id="ask" rows="3" maxlength="4000" placeholder="Dame una orden o pregúntame…" required></textarea>
           <div class="row"><button type="button" id="attach">Adjuntar fotografías</button><button class="go">Enviar</button></div>
         </form>
-        <p class="small foot">Leo la pantalla solo cuando pulsas un botón. No publico nada hasta que pulsas «Publicar ahora» en esa publicación.</p>
+        <p class="small foot">Leo la pantalla solo cuando me escribes o pulsas un botón. Publico sola únicamente si me lo ordenas y tienes activado «Facebook automático»; si no, espero a tu «Publicar ahora».</p>
       </main>
 
       <main id="missions" role="tabpanel" aria-labelledby="tab-missions" class="scroll" hidden>
         <form id="new" class="card">
           <label class="field" for="goal"><span>¿Qué te encargo?</span></label>
           <textarea id="goal" rows="3" minlength="5" maxlength="4000" required placeholder="Por ejemplo: busca en tienda.com lavadoras de menos de 300 USD y hazme una lista."></textarea>
-          <button class="go">Preparar el plan</button>
-          <p class="small">Primero te enseño los pasos. No empiezo hasta que digas que sí.</p>
+          <button class="go">Encargar</button>
+          <p class="small">Empiezo enseguida. Solo me paro si falta un permiso tuyo, y te lo digo aquí.</p>
         </form>
         <div id="active" class="stack"></div>
         <details id="past"><summary>Terminados</summary><div class="stack"></div></details>

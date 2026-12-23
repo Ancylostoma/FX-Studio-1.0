@@ -5,7 +5,7 @@ Este documento dice qué había antes, qué se cambió, cómo funciona ahora y q
 ## Lo primero: tres límites
 
 1. **«La nube» es el ordenador donde está instalada Juanita.** Si se instala en el PC de casa, con el PC apagado no trabaja nada. El servidor puede estar en otra máquina ([SERVIDOR.md](SERVIDOR.md)); entonces sí sigue con el PC apagado, menos los pasos que necesitan Chrome, que esperan.
-2. **En Instagram, WhatsApp y Revolico los encargos no trabajan, ni con permiso. En Facebook, solo leen y publican.** Meta retiró la API de Grupos en abril de 2024 y sus normas piden usar su API o tener su permiso; las de Revolico prohíben publicar y renovar con programas. Desde la versión 1.4.0, con el permiso «Facebook automático», Juanita entra en Facebook cuando se lo ordenas, lee y publica. No es una vía oficial y Meta puede limitar la cuenta. No se une, no comenta, no reacciona y no abre mensajes. Ver [PUBLICAR.md](PUBLICAR.md#facebook-automático-un-permiso-y-después-solo-órdenes).
+2. **En Instagram, WhatsApp y Revolico los encargos no trabajan, ni con permiso. En Facebook, solo leen y publican.** Meta retiró la API de Grupos en abril de 2024 y sus normas piden usar su API o tener su permiso; las de Revolico prohíben publicar y renovar con programas. Con el permiso «Facebook automático», Juanita entra en Facebook cuando se lo ordenas, lee y publica. No es una vía oficial y Meta puede limitar la cuenta. No se une, no comenta, no reacciona y no abre mensajes. Ver [PUBLICAR.md](PUBLICAR.md#facebook-automático-un-permiso-y-después-solo-órdenes).
 3. **No salta comprobaciones para humanos, inicios de sesión, pagos ni bloqueos.** Se para, lo dice y ofrece hacerlo a mano.
 
 ## Auditoría de lo que había (versión 1.1.0 de la extensión)
@@ -32,7 +32,7 @@ No se quitó ninguna función ni se duplicó ningún módulo.
  Persona ── panel de Chrome, web o Android
    │  «Busca lavadoras en tienda.com»
    ▼
- API ──► encargo (PostgreSQL) ──► worker: plan ─► te lo enseña ─► «Empezar»
+ API ──► encargo (PostgreSQL) ──► worker: plan ─► empieza (tú lo ordenaste)
                                     │
              pasos sin navegador ◄──┤──► pasos con navegador ──► trabajo en cola
              (conectores, análisis,                                 │
@@ -45,6 +45,8 @@ No se quitó ninguna función ni se duplicó ningún módulo.
 
 - **El servidor decide, la extensión ejecuta.** La extensión no tiene IA ni claves de IA. Recibe una sola cosa cada vez: abrir, escribir en un cuadro o pulsar un botón ya aprobado.
 - **El plan se compone de una lista cerrada** de pasos: reunir datos de conectores, comprobar conexiones, trabajar en una web, hacerlo a mano, analizar, comparar grupos, leer la lista de tus grupos, guardar, publicar en una *Página* de Facebook por la vía oficial y publicar en un grupo o en el perfil. Lo que no cabe ahí aparece en el plan como no disponible, con su motivo y la alternativa.
+- **Una orden empieza sola.** Escrita en el chat, en *Encargos* o en *Hablar*, no espera a que aceptes el plan: los permisos que falten se piden cuando hacen falta, y cada botón que envía algo sigue necesitando el suyo. El plan se enseña y espera tu «Empezar» cuando no lo ordenaste tú (una idea de Juanita) o cuando incluye publicar en Facebook y tus palabras no eran una orden de publicar.
+- **Lo que no va a hacer se dice**, en el encargo y al terminar («Lo que no hice yo»), con la alternativa.
 - **Estados** de un encargo: `created`, `planning`, `waiting_approval`, `waiting_browser`, `waiting_authorization`, `ready`, `running`, `verifying`, `completed`, `partially_completed`, `failed`, `paused`, `cancelled`.
 - **Coste:** unas décimas de céntimo por petición con el modelo económico; cada encargo muestra sus peticiones y su coste. Un paso con navegador usa 15 peticiones como mucho.
 
@@ -62,6 +64,10 @@ Chrome apaga el service worker a los 30 segundos y no se intenta evitar. Una ala
 | Se cortó justo al pulsar | Estado «no sé si llegó a hacerse». No lo repite; pide que lo compruebe la persona |
 | Se cae el servidor o el worker del servidor | Cada paso guarda su punto; otro worker lo retoma. Dos a la vez no lo hacen dos veces |
 | No hay presupuesto | El encargo espera; nunca se sube el tope |
+
+### Qué ves mientras trabaja
+
+La extensión pone una barra en el borde superior de la pestaña donde trabaja, y lo mismo en su título: «Juanita está trabajando · Leyendo Revolico Holguín». El texto sale del paso en el que está de verdad, no de una animación. Dice también cuándo te necesita y cuándo ha terminado, y tiene un botón «Parar» que solo obedece a una pulsación de una persona. La página no puede leerla ni pulsarla, y Juanita no la lee como si fuera parte de la página.
 
 ### Hasta dónde puede llegar
 
@@ -103,7 +109,7 @@ Tareas vencidas, preguntas sin responder, conectores caídos, anuncios sin publi
 | `e2e/agent.cjs` | Servidor, worker, extensión y Chromium reales; tienda local y modelo simulado | La pulsación en «Permitir» de Chrome está simulada: una prueba no puede hacerla |
 | `e2e/facebook.cjs`, `e2e/composer.cjs`, `e2e/auto.cjs`, `e2e/extension.cjs` | Extensión real sobre imitaciones de Facebook y Revolico | Webs simuladas |
 
-`e2e/agent.cjs` cubre: conexión, plan, permiso por web, lectura en otra pestaña, formulario, edición antes de aprobar, una sola pulsación aunque muera el worker, pausa, STOP, cierre y vuelta de Chrome con una aprobación pendiente, y desconexión.
+`e2e/agent.cjs` cubre: conexión, orden que empieza sola, permiso por web, lectura en otra pestaña, formulario, edición antes de aprobar, una sola pulsación aunque muera el worker, pausa, STOP, cierre y vuelta de Chrome con una aprobación pendiente, y desconexión.
 
 **Sin comprobar:** facebook.com y revolico.com reales, cómo de bien elige Claude los pasos en webs reales, la suspensión de un PC de verdad (se prueba cortando la conexión y cerrando Chrome) y un servidor alquilado.
 

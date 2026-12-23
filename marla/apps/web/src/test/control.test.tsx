@@ -48,6 +48,18 @@ describe('control center', () => {
     await waitFor(() => expect(sent()).toEqual([['POST /api/control/missions/m1/start', { skip: ['b'] }]]));
   });
 
+  it('says what it leaves out while it works, and on Facebook offers the permission that is given once', async () => {
+    const waiting = mission({ status: 'waiting_authorization', waitReason: 'site', waitDetail: 'Necesito permiso en facebook.com', approvedAt: new Date().toISOString(), unsupported: [{ what: 'Comentar', why: 'No lo hago.', instead: 'Te escribo la respuesta.' }] });
+    waiting.steps = [{ ...waiting.steps[0]!, status: 'waiting_authorization', level: 'read', input: { site: 'facebook.com' } }];
+    const sent = show({ missions: [waiting] }, { 'POST /api/control/sites': { ok: true } });
+    const card = await screen.findByRole('region', { name: 'Lavadoras' });
+    within(card).getByText('Comentar');
+    within(card).getByText(/Actívalo una vez y sigo sola/);
+    within(card).getByRole('button', { name: 'Activar «Facebook automático»' });
+    await userEvent.click(within(card).getByRole('button', { name: 'Solo leer' }));
+    await waitFor(() => expect(sent()).toEqual([['POST /api/control/sites', { site: 'facebook.com', level: 'read' }]]));
+  });
+
   it('approves the corrected text, not the one before', async () => {
     const sent = show(
       { missions: [mission({ waitReason: 'approval', approvedAt: now, steps: [step('a', { status: 'waiting_approval' })] })], approvals: [approval] },

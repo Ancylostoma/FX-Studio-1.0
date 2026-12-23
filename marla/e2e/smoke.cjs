@@ -124,6 +124,7 @@ const step = async (name, fn) => {
       await page.getByRole('button', { name: 'Preparar publicación' }).click();
       const post = page.getByRole('region', { name: 'Publicación' });
       if (!(await post.getByLabel('Editar publicación').inputValue()).includes('120 USD')) throw new Error('the text did not arrive');
+      await post.getByLabel('Dónde').locator('option', { hasText: 'Vecinos del barrio' }).waitFor({ state: 'attached' }); // the list arrives after the card
       const places = await post.getByLabel('Dónde').innerText();
       if (!places.includes('Vecinos del barrio') || places.includes('Ventas de la zona')) throw new Error(`the places are wrong: ${places}`);
       await post.getByLabel('Dónde').selectOption({ label: 'Vecinos del barrio' });

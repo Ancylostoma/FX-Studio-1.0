@@ -102,6 +102,30 @@ function approvalCard(a) {
   );
 }
 
+/** The missions that are followed from the conversation: where each one is shown, and what to do when it ends. */
+const followed = new Map();
+export function follow(id, ended) {
+  const box = el('div', { className: 'stack' }, p('Preparando los pasos…', 'small'));
+  followed.set(id, { box, ended });
+  void refresh();
+  return box;
+}
+function showFollowed(missions) {
+  for (const [id, { box, ended }] of followed) {
+    const m = missions.find((x) => x.id === id);
+    if (!m) continue;
+    cards(box, [m], missionCard);
+    if (!OVER.includes(m.status)) continue;
+    followed.get(id).ended = null; // once; it can be tried again from its card
+    ended?.(m);
+  }
+}
+/** An order: it starts by itself. */
+export const order = (goal) => post('missions', { goal, key: crypto.randomUUID() });
+
+/** What is not part of it, and why. */
+const leftOut = (m) => m.unsupported?.map((u) => el('p', { className: 'small warn' }, el('strong', { text: u.what }), ` ${u.why} ${u.instead}`));
+
 /** What this mission needs from the person right now. */
 function needs(m) {
   const step = m.steps.find((s) => !['completed', 'failed', 'skipped', 'cancelled'].includes(s.status));
@@ -111,7 +135,7 @@ function needs(m) {
     return [
       m.understanding && p(m.understanding),
       list,
-      m.unsupported?.map((u) => el('p', { className: 'small warn' }, el('strong', { text: u.what }), ` ${u.why} ${u.instead}`)),
+      leftOut(m),
       row(
         button('Empezar', () => post(`missions/${m.id}/start`, { skip: [...list.querySelectorAll('input:not(:checked)')].map((i) => i.value) }), 'go'),
         button('Cancelar', () => post(`missions/${m.id}/cancel`)),
@@ -121,6 +145,11 @@ function needs(m) {
   }
   if (m.waitReason === 'approval') return [steps(m), m.approvals.map(approvalCard)];
   if (m.waitReason === 'site' && step?.input.site) {
+    // On Facebook there is one permission for everything, so that nobody is asked again at the next step.
+    if (step.input.site === FACEBOOK_SITE) {
+      return [steps(m), p('Me falta tu permiso para entrar en Facebook. Actívalo una vez y sigo sola: con este encargo y con los próximos.'),
+        row(button('Activar «Facebook automático»', openAuto, 'go'), button('Solo leer', () => allow(FACEBOOK_SITE, 'read')), button('Cancelar', () => post(`missions/${m.id}/cancel`)))];
+    }
     return [steps(m), p(m.waitDetail), row(button(`Dar permiso en ${step.input.site}`, () => allow(step.input.site, step.level), 'go'), button('Cancelar', () => post(`missions/${m.id}/cancel`)))];
   }
   if (m.waitReason === 'manual' && step) return [steps(m), byHand(m, step)];
@@ -173,6 +202,7 @@ function missionCard(m) {
     el('div', { className: 'title' }, el('h3', { text: m.title }), el('span', { className: `badge ${tone}`, text: STATUS[m.status] ?? m.status })),
     m.approvedAt && !OVER.includes(m.status) && m.steps.length > 0 && el('progress', { max: m.steps.length, value: done, 'aria-label': `${done} de ${m.steps.length} pasos` }),
     needs(m),
+    m.waitReason !== 'plan' && leftOut(m),
     m.cost.requests > 0 && p(`IA: ${m.cost.requests} ${m.cost.requests === 1 ? 'petición' : 'peticiones'}, ${money(m.cost.usd)}`, 'small'),
   );
 }
@@ -214,11 +244,11 @@ function siteCard(s) {
     })));
 }
 /** The permission that is given once. It is turned on where its limits are explained. */
+const openAuto = async () => chrome.tabs.create({ url: await address('/#/publications') });
 function autoCard(a) {
-  const open = async () => chrome.tabs.create({ url: await address('/#/publications') });
   return el('section', { className: 'card', 'aria-label': 'Facebook automático' }, el('h3', { text: 'Facebook automático' }),
     p(a.on ? `Activado hasta ${when(a.expiresAt)}. Me das una orden y entro, leo y publico sin preguntarte. Hoy ${a.usedToday} de ${a.perDay}.` : 'Apagado: te pido el visto bueno en cada publicación. Actívalo una vez y me bastará con tu orden.', 'small'),
-    row(a.on ? button('Cambiar límites', open) : button('Activar', open, 'go'), a.on && button('Apagar', () => remove('facebook-auto'))));
+    row(a.on ? button('Cambiar límites', openAuto) : button('Activar', openAuto, 'go'), a.on && button('Apagar', () => remove('facebook-auto'))));
 }
 const ruleCard = (a) => el('section', { className: 'card', 'aria-label': a.title }, el('h3', { text: a.title }), p(`Usada ${a.usedCount} de ${a.maxCount} veces, ${a.perDay} al día como mucho, hasta ${when(a.expiresAt)}.`, 'small'), p(`${a.account}${a.conditions?.contains ? ` · solo si contiene «${a.conditions.contains}»` : ''}`, 'small'), button('Quitar', () => remove(`authorizations/${a.id}`)));
 
@@ -228,7 +258,7 @@ $('new').addEventListener('submit', async (e) => {
   e.target.querySelector('.problem')?.remove();
   b.disabled = true;
   try {
-    await post('missions', { goal: $('goal').value.trim(), key: crypto.randomUUID() });
+    await order($('goal').value.trim());
     $('goal').value = '';
     e.target.removeAttribute('data-dirty');
   } catch (err) {
@@ -271,6 +301,7 @@ export async function refresh() {
   const { origins = [] } = await chrome.permissions.getAll();
   if (turn !== latest) return; // a newer one is on its way
   const missions = d.missions.map((m) => ({ ...m, approvals: d.approvals.filter((a) => a.missionId === m.id), state: `${m.status}:${m.waitReason}:${m.steps.filter((s) => s.status === 'completed').length}` }));
+  showFollowed(missions);
   const loose = d.approvals.filter((a) => !a.missionId);
   const active = missions.filter((m) => !OVER.includes(m.status));
   cards($('active'), [...loose, ...active], (x) => (x.steps ? missionCard(x) : approvalCard(x)), 'No hay ningún encargo en marcha.');

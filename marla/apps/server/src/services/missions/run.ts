@@ -6,15 +6,13 @@ import { AppError, errorMessage } from '../../lib/errors.ts';
 import { redactString } from '../../lib/redact.ts';
 import { ProviderError } from '../../ai/types.ts';
 import { audit, recordActivity } from '../audit.ts';
-import { facebookRule } from '../authorizations.ts';
 import { BudgetError } from '../budget.ts';
 import { publishEvent } from '../events.ts';
 import { askedFor } from '../intent.ts';
 import { notify } from '../notifications.ts';
-import { FACEBOOK } from '../sites.ts';
 import { suggestNext } from '../suggestions.ts';
 import { tellConversation } from '../telling.ts';
-import { makePlan, savePlan, type Plan } from './plan.ts';
+import { makePlan, savePlan, type Plan, type StepInput, type Unsupported } from './plan.ts';
 import { RUN } from './steps.ts';
 import { Interrupted, WAITING, type MissionWithSteps, type StepOutput, type StepResult } from './types.ts';
 import { wakeMission } from './wake.ts';
@@ -116,26 +114,21 @@ async function turn(m: MissionWithSteps, lease: string): Promise<boolean> {
     case 'failed':
       await saveStep({ status: 'failed', error: r.error.slice(0, 600), state: {}, finishedAt: new Date() }); // the text of the page is not kept
       await recordActivity({ userId: m.userId, missionId: m.id, type: 'mission.failed_step', summary: `${step.title}: ${r.error.slice(0, 300)}` });
-      // The rest counted on this step. Publishing in one place does not depend on having done it in another.
+      // One page that cannot be read does not stop the reading of the others, nor telling what was seen in them.
+      if (['browse', 'my_groups'].includes(step.kind) && m.steps.some((s) => s.id !== step.id && s.kind === 'browse' && (s.status === 'completed' || (s.status === 'created' && !(s.input as StepInput).groups)))) return true;
+      // Otherwise the rest counted on this step. Publishing in one place does not depend on having done it in another.
       await prisma.missionStep.updateMany({ where: { missionId: m.id, status: 'created', ...(step.kind.startsWith('publish_') ? { kind: { notIn: ['publish_page', 'publish_facebook'] } } : {}) }, data: { status: 'skipped', error: 'No se hizo porque falló un paso anterior.' } });
       return true;
   }
 }
 
-const WITHIN: StepKind[] = ['gather', 'check', 'think', 'save', 'compare_groups', 'my_groups', 'browse', 'publish_facebook', 'publish_page'];
-
 /**
- * With «Facebook automático» on, an order about Facebook starts without asking the person to accept the plan.
- * Only if they wrote it themselves, everything in it is inside of that permission, and it publishes only if
- * they said to publish.
+ * What the person ordered with their own words starts without asking them to accept the plan: the order is the
+ * yes. It does not open any door. Each step still needs the permission of its site, each button its approval, and
+ * each post its approval or «Facebook automático»; where one is missing, it stops there and asks for that.
+ * What Juanita suggested, or publishing when nobody spoke of publishing, waits for a yes.
  */
-async function startsAlone(m: Mission, p: Plan): Promise<boolean> {
-  if (!m.words || !(await facebookRule(m.userId))) return false;
-  const within = p.steps.every((s) => WITHIN.includes(s.kind) && (s.kind !== 'browse' || (s.input.site === FACEBOOK && s.level === 'read')));
-  const publishes = p.steps.some((s) => s.kind.startsWith('publish_'));
-  const facebook = publishes || p.steps.some((s) => s.input.site === FACEBOOK);
-  return within && facebook && (!publishes || askedFor(m.words) === 'publish');
-}
+const startsAlone = (m: Mission, p: Plan) => Boolean(m.words) && (!p.steps.some((s) => s.kind.startsWith('publish_')) || askedFor(m.words!) === 'publish');
 
 async function plan(m: MissionWithSteps, lease: string): Promise<boolean> {
   await change(m, lease, { status: 'planning', nextCheckAt: new Date(Date.now() + LEASE_MS) });
@@ -148,10 +141,10 @@ async function plan(m: MissionWithSteps, lease: string): Promise<boolean> {
       return false;
     }
     await savePlan(m.id, p);
-    if (await startsAlone(m, p)) {
+    if (startsAlone(m, p)) {
       await change(m, lease, { status: 'ready', approvedAt: new Date(), waitReason: null, waitDetail: null });
-      await audit({ userId: m.userId, actor: 'agent', action: 'mission.plan_by_permission', result: 'success', details: { missionId: m.id, steps: p.steps.map((s) => s.title) } });
-      await recordActivity({ userId: m.userId, missionId: m.id, type: 'authorization.used', summary: `Empiezo sin preguntarte, con «Facebook automático»: ${p.title}` });
+      await audit({ userId: m.userId, actor: 'agent', action: 'mission.plan_by_order', result: 'success', details: { missionId: m.id, steps: p.steps.map((s) => s.title) } });
+      await recordActivity({ userId: m.userId, missionId: m.id, type: 'mission.started', summary: `Empiezo lo que me ordenaste: ${p.title}` });
       return true;
     }
     await change(m, lease, { status: 'waiting_approval', waitReason: 'plan', waitDetail: 'Mira el plan y dime si empiezo.', nextCheckAt: null });
@@ -235,7 +228,9 @@ async function over(m: Mission, status: 'completed' | 'partially_completed' | 'f
   await recordActivity({ userId: m.userId, missionId: m.id, type: 'mission.over', summary: `${ENDS[status]}: ${m.title}` });
   await notify({ userId: m.userId, kind: status === 'failed' ? 'error' : 'info', title: ENDS[status]!, body: `${m.title}\n${String((status === 'completed' ? data.result : data.error) ?? '').slice(0, 800)}`, link: `/control/${m.id}`, important: true, dedupeKey: `over:${m.id}:${m.attempts}:${Date.now()}` });
   const icon = { completed: '✅', partially_completed: '⚠️', failed: '❌' }[status];
-  await tellConversation(m.userId, m.conversationId, [`${icon} ${ENDS[status]}: ${m.title}`, data.result, data.error].filter(Boolean).join('\n\n').slice(0, 6000));
+  // What was left out is part of the answer: nobody opened the plan to read it.
+  const left = status === 'failed' ? '' : ((await prisma.mission.findUniqueOrThrow({ where: { id: m.id } })).unsupported as unknown as Unsupported[]).map((u) => `- ${u.what}: ${u.why} ${u.instead}`.trim()).join('\n');
+  await tellConversation(m.userId, m.conversationId, [`${icon} ${ENDS[status]}: ${m.title}`, data.result, data.error, left && `Lo que no hice yo:\n${left}`].filter(Boolean).join('\n\n').slice(0, 6000));
 }
 
 export async function pause(m: Pick<Mission, 'id' | 'userId'>, reason: 'user' | 'stopped', detail: string) {

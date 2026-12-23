@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Juanita",
-  "version": "1.4.0",
-  "description": "Tu Juanita en el navegador: hace encargos en las webs que autorices, y lee y publica en Facebook cuando se lo ordenas.",
+  "version": "1.5.0",
+  "description": "Tu Juanita en el navegador: le das una orden y la cumple en las webs que autorices. Lee y publica en Facebook, y te dice arriba en la pestaña lo que está haciendo.",
   "minimum_chrome_version": "120",
   "icons": { "192": "icon.png" },
   "permissions": ["storage", "contextMenus", "sidePanel", "alarms", "notifications", "scripting"],

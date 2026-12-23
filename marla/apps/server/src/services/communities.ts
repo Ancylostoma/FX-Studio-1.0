@@ -83,6 +83,13 @@ export async function noteMember(userId: string, groups: Item[]) {
   return added;
 }
 
+/** Juanita has just read this group for the person: the next time she starts with the others. */
+export async function noteReview(userId: string, url: string) {
+  const at = groupUrl(url);
+  const mine = at && (await prisma.facebookGroup.findMany({ where: { userId } })).find((g) => groupUrl(g.url) === at);
+  if (mine) await prisma.facebookGroup.update({ where: { id: mine.id }, data: { lastReviewAt: new Date() } });
+}
+
 /** Puts the new ones in the person's list "por unirse". Being a member is noted by noteMember. */
 export async function saveGroupsToJoin(userId: string, groups: Item[]) {
   const saved = new Set((await prisma.facebookGroup.findMany({ where: { userId }, select: { url: true } })).map((g) => groupUrl(g.url)));

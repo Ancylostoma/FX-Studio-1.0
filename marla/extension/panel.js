@@ -1,8 +1,8 @@
 /** Juanita's panel: the conversation about what is on the screen, and the way into missions, ideas and permissions. */
 import { call, goOn, HOME, pair, read, tellStop, write } from './api.js';
-import { control, refresh, start, stop as stopListening } from './control.js';
+import { control, follow, order, refresh, start, stop as stopListening } from './control.js';
 import { activePage, diagnose, FACEBOOK, placeName } from './front.js';
-import { attached, newPublication } from './posts.js';
+import { attached, destinationOf, newPublication } from './posts.js';
 import { $, button, el } from './ui.js';
 
 const log = $('log');
@@ -63,10 +63,20 @@ async function showPost(draft, page, intent) {
   add(card);
 }
 
+/** The mission that comes out of an order, seen from the conversation until it ends. */
+function showMission(id, turn) {
+  const box = add(follow(id, (m) => {
+    // What was found is part of the conversation from now on.
+    turn.text = [turn.text, m.result ?? m.error].filter(Boolean).join('\n\n').slice(0, 3000);
+    box.scrollIntoView({ block: 'nearest' });
+  }));
+}
+
 const controls = () => document.querySelectorAll('[data-ask], #form button');
 
-/** With `mine`, only what the person is writing leaves the page: the posts of others are not needed. */
-async function ask(instruction, { mine = false, needsPage = false } = {}) {
+/** With `mine`, only what the person is writing leaves the page: the posts of others are not needed. With `here` it
+ * is only about what is on the screen, and nothing else is opened. */
+async function ask(instruction, { mine = false, here = false } = {}) {
   if (busy) return;
   busy = true;
   for (const b of controls()) b.disabled = true;
@@ -76,25 +86,44 @@ async function ask(instruction, { mine = false, needsPage = false } = {}) {
     if (attached.busy()) throw new Error('Espera a que terminen de subir las fotos.');
     const front = await diagnose();
     const page = await activePage.read().catch((err) => {
-      if (needsPage) throw err;
+      if (here) throw err;
       return { title: '', posts: [], selection: '', box: null };
     });
     page.place = placeName(front.place);
+    page.url = destinationOf(front.place)?.url ?? null;
     if (mine) {
       if (!page.box?.text) throw new Error('No veo ningún texto tuyo. Haz clic en el cuadro de Facebook donde estás escribiendo y vuelve a pulsar.');
       Object.assign(page, { posts: [], selection: '' });
     }
     showRead(page);
     waiting = add(el('p', { className: 'small', text: 'Pensando…' }));
-    const r = await call('assist', { body: { instruction, page, photos: attached.ready().map((m) => m.id), history: turns.slice(-8) }, timeout: 300_000 });
+    const r = await call('assist', { body: { instruction, page, here, photos: attached.ready().map((m) => m.id), history: turns.slice(-8), key: crypto.randomUUID() }, timeout: 300_000 });
     waiting.remove();
     add(el('p', { className: 'msg juanita', text: r.reply }));
+    const post = r.drafts.some((d) => d.kind === 'post');
+    // `did`: this answer already carried the order out, so the next one does not bring it again.
+    const turn = { who: 'juanita', text: [r.reply, ...r.drafts.map((d) => d.text)].join('\n\n').slice(0, 3000), did: Boolean(r.mission) || post };
+    const before = turns.at(-1)?.did === false ? turns.at(-2).text : null;
+    turns.push({ who: 'person', text: instruction }, turn);
+    if (r.mission) {
+      attached.clear(); // the photos went with the order
+      $('attached-note').hidden = true;
+      showMission(r.mission.id, turn);
+      void chrome.runtime.sendMessage({ type: 'work' });
+    }
     for (const d of r.drafts) {
       if (d.kind === 'post') await showPost(d, { at: front.place }, r.intent);
       else showDraft(d, { at: front.place });
     }
-    if (!r.drafts.some((d) => d.kind === 'post')) add(el('button', { className: 'quiet small', text: 'Hacerlo como encargo', onclick: () => newMission(instruction) }));
-    turns.push({ who: 'person', text: instruction }, { who: 'juanita', text: [r.reply, ...r.drafts.map((d) => d.text)].join('\n\n').slice(0, 3000) });
+    if (!r.mission && !post && !here) {
+      const again = button('Hazlo tú', async () => {
+        const { id } = await order([before, instruction].filter(Boolean).join('\n'));
+        again.remove();
+        turn.did = true;
+        showMission(id, turn);
+      }, 'quiet small');
+      add(again);
+    }
   } catch (err) {
     waiting?.remove();
     add(el('p', { className: 'msg juanita bad', text: err.message }));
@@ -103,15 +132,9 @@ async function ask(instruction, { mine = false, needsPage = false } = {}) {
   for (const b of controls()) b.disabled = false;
 }
 
-function newMission(goal) {
-  showTab('missions');
-  $('goal').value = goal;
-  $('goal').focus();
-}
-
 log.addEventListener('click', (e) => {
   const button = e.target.closest('button');
-  if (button?.dataset.ask) void ask(button.dataset.ask, { mine: 'mine' in button.dataset, needsPage: true });
+  if (button?.dataset.ask) void ask(button.dataset.ask, { mine: 'mine' in button.dataset, here: true });
   if (button?.dataset.start) {
     // The person says what about: without that, the model would make it up.
     $('ask').value = button.dataset.start;
@@ -258,7 +281,6 @@ chrome.windows.onFocusChanged.addListener(() => void showHere());
 chrome.storage.local.onChanged.addListener((c) => {
   if (['refresh', 'stopped', 'paused', 'trouble'].some((k) => k in c)) void show();
 });
-control.newMission = newMission;
 control.showTab = showTab;
 void read('tab').then(({ tab }) => showTab(TABS.includes(tab) ? tab : 'chat'));
 void show();

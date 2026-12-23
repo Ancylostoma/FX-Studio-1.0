@@ -51,9 +51,9 @@ run('Browser agent test', async (dir, after) => {
   };
   const ask = async (goal, title) => {
     await panel.getByLabel('¿Qué te encargo?').fill(goal);
-    await panel.getByRole('button', { name: 'Preparar el plan' }).click();
+    await panel.getByRole('button', { name: 'Encargar' }).click();
     const card = panel.locator('#active').getByRole('region', { name: title });
-    await card.getByRole('button', { name: 'Empezar' }).waitFor();
+    await card.waitFor();
     return card;
   };
   const finished = async (title, text) => {
@@ -61,14 +61,12 @@ run('Browser agent test', async (dir, after) => {
     await panel.locator('#past').getByRole('region', { name: title }).first().getByText(text).first().waitFor();
   };
 
-  step('plans, asks for permission on that site, and reads it in a tab behind');
+  step('starts with the order, asks for permission on that site, and reads it in a tab behind');
   await open();
   let card = await ask(`Mira las lavadoras de ${shop.origin}/ y ordénalas por precio`, 'Lavadoras de la tienda');
-  assert.deepEqual(visits, [], 'nothing is opened before the person says yes');
-  await panel.screenshot({ path: path.join(OUT, '17-agent-plan.png') });
-  await card.getByRole('button', { name: 'Empezar' }).click();
   await card.getByRole('button', { name: `Dar permiso en ${site}` }).waitFor();
-  assert.deepEqual(visits, [], 'nor before they give permission for the site');
+  await panel.screenshot({ path: path.join(OUT, '17-agent-permission.png') });
+  assert.deepEqual(visits, [], 'an order does not open a site without its permission');
   await card.getByRole('button', { name: `Dar permiso en ${site}` }).click();
   await panel.getByText(/^Tienes delante tu Juanita/).waitFor(); // what is in front, not the tab behind where it works
   await finished('Lavadoras de la tienda', /De más barata a más cara/);
@@ -77,7 +75,6 @@ run('Browser agent test', async (dir, after) => {
 
   step('fills in a form, and sends it only once and as the person corrected it, although its worker dies');
   card = await ask(`Escríbeles un mensaje en ${shop.origin}/contacto`, 'Preguntar a la tienda');
-  await card.getByRole('button', { name: 'Empezar' }).click();
   await card.getByRole('button', { name: `Dar permiso en ${site}` }).click(); // reading was allowed; pressing was not
   const approval = card.getByRole('region', { name: 'Aprobar: Pulsar «Enviar mensaje»', exact: false });
   await approval.getByLabel('Mensaje').fill('¿Tienen lavadoras y las llevan a casa?');
@@ -95,7 +92,6 @@ run('Browser agent test', async (dir, after) => {
   await panel.getByRole('tab', { name: /Encargos/ }).click();
   const before = visits.length;
   card = await ask(`Mira otra vez las lavadoras de ${shop.origin}/`, 'Lavadoras de la tienda');
-  await card.getByRole('button', { name: 'Empezar' }).click();
   await card.getByText('Espera al navegador').waitFor();
   await panel.getByRole('button', { name: 'Parar todo' }).click();
   await card.getByText('En pausa', { exact: true }).waitFor();
@@ -110,7 +106,6 @@ run('Browser agent test', async (dir, after) => {
 
   step('after closing Chrome with an approval pending, it prepares it again and asks again instead of sending');
   card = await ask(`Escríbeles otro mensaje en ${shop.origin}/contacto`, 'Preguntar a la tienda');
-  await card.getByRole('button', { name: 'Empezar' }).click();
   await card.getByRole('button', { name: 'Aprobar esta vez' }).waitFor();
   await ctx.close();
   const cookies = await approveFromElsewhere();

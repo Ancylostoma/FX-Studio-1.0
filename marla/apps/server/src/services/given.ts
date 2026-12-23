@@ -42,6 +42,23 @@ export async function wordsOfOrder(conversationId: string, history: { role: stri
   return input;
 }
 
+/**
+ * The same in the panel of the extension, where the conversation is only on the screen. "Ábrelos tú" says little
+ * without what they had asked for just before. What was already carried out does not count again, and an earlier
+ * "publica" only counts if Juanita asked something about it and this is the answer.
+ */
+export function wordsInPanel(history: { who: 'person' | 'juanita'; text: string; did?: boolean }[], input: string): string {
+  if (refuses(input)) return input;
+  const words = [input];
+  for (let i = history.length - 1; i > 0 && words.length < 4; i -= 2) {
+    const [asked, answer] = [history[i - 1]!, history[i]!];
+    if (answer.who !== 'juanita' || asked.who !== 'person' || answer.did || refuses(asked.text)) break;
+    if (askedFor(asked.text) === 'publish' && askedFor(input) !== 'publish' && !answer.text.includes('?')) break;
+    words.unshift(asked.text);
+  }
+  return words.join('\n');
+}
+
 const LINK = /(?:https?:\/\/|www\.)\S+|\b[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|info|me|link|shop|store|app|site|online|io|ly|gl|cu|es|mx|us|eu|tv|co)\b(?:\/\S*)?|(?<![\w.])@[\w.]{3,}/gi;
 const bare = (link: string) => link.toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[)\].,;:!?»"']+$/, '').replace(/\/$/, '');
 /** Things that bind whoever sells. */

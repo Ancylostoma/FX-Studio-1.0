@@ -77,6 +77,29 @@ exports.openPanel = async (ctx, front) => {
   return panel;
 };
 
+/**
+ * What Juanita's sign says at the top of a tab, and where its button is. The page cannot see it, and neither can
+ * the test from inside the page: it is read as Chrome's own tools do. Null when there is none.
+ */
+exports.signOf = async (ctx, page) => {
+  const cdp = await ctx.newCDPSession(page).catch(() => null);
+  if (!cdp) return null;
+  try {
+    const { root } = await cdp.send('DOM.getDocument', { depth: -1, pierce: true });
+    const find = (n, is) => (is(n) ? n : [...(n.children ?? []), ...(n.shadowRoots ?? [])].reduce((r, c) => r ?? find(c, is), null));
+    const host = find(root, (n) => n.localName === 'juanita-sign');
+    if (!host) return null;
+    const words = (n) => (n.nodeType === 3 ? n.nodeValue : n.localName === 'style' ? '' : [...(n.children ?? []), ...(n.shadowRoots ?? [])].map(words).join(' '));
+    const button = find(host, (n) => n.localName === 'button' && !n.attributes.includes('hidden'));
+    const box = button && (await cdp.send('DOM.getBoxModel', { nodeId: button.nodeId })).model.content;
+    return { text: words(host).replace(/\s+/g, ' ').trim().replace(/ Parar$/, ''), button: box && { x: (box[0] + box[4]) / 2, y: (box[1] + box[5]) / 2 } };
+  } catch {
+    return null; // the page changed meanwhile
+  } finally {
+    await cdp.detach().catch(() => undefined);
+  }
+};
+
 exports.signIn = async (page, base) => {
   await page.goto(base);
   await page.getByLabel(/Correo/).fill('ana@example.com');

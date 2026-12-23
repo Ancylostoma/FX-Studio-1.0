@@ -16,6 +16,8 @@ export interface StepOutput {
   visited?: { url: string; title: string; at: string }[];
   /** Data in the text that did not come from anywhere: the person should check it. */
   unchecked?: string[];
+  /** One mark for each line that was read, to know what is new the next time (news.ts). */
+  marks?: string[];
   /** The person did it and told us. */
   byPerson?: boolean;
 }

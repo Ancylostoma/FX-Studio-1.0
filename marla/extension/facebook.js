@@ -12,6 +12,8 @@ if (globalThis.juanitaFacebook?.alive()) return;
 const POST_MAX = 3000;
 const POSTS_MAX = 20;
 const EDITABLE = '[contenteditable="true"], textarea';
+/** Without the sign that Juanita puts in the tab where she works, nor the number of notifications. */
+const titleOf = () => document.title.replace(/^Juanita: .*? — /, '').replace(/^\(\d+\+?\)\s*/, '');
 /** Lines with nothing but names of buttons, how long ago it was, or loose letters. */
 const NOISE = /^((me gusta|comentar|compartir|responder|enviar|seguir|unirte|unirse|visitar|ver grupo|ver más|see more|view group|like|comment|share|reply|send|follow|join|visit|·|\d+ ?(min|h|d|sem)|\S)(\s+|$))+$/iu;
 
@@ -42,16 +44,19 @@ function findBox() {
   return inside.length === 1 ? inside[0] : null;
 }
 
-/** Text as a person reads it, without the names of the buttons or the loose letters Facebook hides in it. */
-const clean = (text) =>
-  text
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l && !NOISE.test(l))
-    .join('\n')
-    .slice(0, POST_MAX);
+/** Text as a person reads it, without the names of the buttons or the loose letters Facebook hides in it. With
+ * `ages`, how long ago each comment was written stays: it is what tells the new ones. */
+function clean(text, { max = POST_MAX, ages = false } = {}) {
+  const line = (l) => {
+    if (!NOISE.test(l)) return l;
+    const ago = ages && /\d+ ?(min|h|d|sem)\b/.exec(l);
+    return ago ? `hace ${ago[0]}` : '';
+  };
+  return text.split('\n').map((l) => line(l.trim())).filter(Boolean).join('\n').slice(0, max);
+}
 
-function readPosts(box) {
+/** The posts that are on the screen, each one with all that is inside of it. */
+function blocks(box) {
   if (location.pathname.startsWith('/messages')) return [];
   // A post opened in its own window covers the rest. The window for writing a new one does not count.
   const dialog = openDialog();
@@ -61,10 +66,25 @@ function readPosts(box) {
   if (!root) return [];
   const all = [...root.querySelectorAll('[role="feed"] > *, [aria-posinset], [role="article"]')];
   const outer = all.filter((el) => !all.some((other) => other !== el && other.contains(el)));
-  const blocks = outer.length && !post ? outer : [root];
-  const texts = blocks.filter((el) => onScreen(el) && !(box && el === box)).map((el) => clean(el.innerText));
+  return (outer.length && !post ? outer : [root]).filter((el) => onScreen(el) && !(box && el === box));
+}
+function readPosts(box) {
+  const texts = blocks(box).map((el) => clean(el.innerText));
   return [...new Set(texts)].filter((t) => t.length > 15).slice(0, POSTS_MAX);
 }
+
+/** Where a post, a comment or a notification takes: its address without what Facebook adds to follow people. */
+const POST = /\/(posts|permalink)\/|\/permalink\.php|[?&](story_fbid|multi_permalinks|comment_id)=/;
+const KEEP = ['story_fbid', 'id', 'multi_permalinks', 'comment_id', 'reply_comment_id'];
+function addressOf(a) {
+  const href = a.getAttribute('href');
+  if (!POST.test(href)) return null;
+  const u = new URL(href, location.href);
+  if (u.origin !== location.origin && !/(^|\.)facebook\.com$/.test(u.hostname)) return null;
+  const kept = new URLSearchParams([...u.searchParams].filter(([k]) => KEEP.includes(k))).toString();
+  return `https://www.facebook.com${u.pathname}${kept && `?${kept}`}`;
+}
+const linksIn = (el) => [...el.querySelectorAll('a[href]')].flatMap((a) => (onScreen(a) && addressOf(a) ? [{ a, url: addressOf(a) }] : []));
 
 function read() {
   const box = findBox();
@@ -72,7 +92,7 @@ function read() {
   const picked = document.getSelection();
   const selection = picked && !usable?.contains(picked.anchorNode) ? picked.toString().trim() : '';
   return {
-    title: document.title.replace(/^\(\d+\+?\)\s*/, '').replace(/\s*\|\s*Facebook$/, ''),
+    title: titleOf().replace(/\s*\|\s*Facebook$/, ''),
     selection,
     posts: selection ? [] : readPosts(usable),
     box: usable ? { label: labelOf(usable), text: textOf(usable).trim() } : null,
@@ -118,18 +138,34 @@ const STOPS = { sign_in: 'login', check: 'captcha', limited: 'blocked' };
  * presses nothing. If Facebook asks to sign in, checks who is there or sets a limit, it stops and says so.
  */
 async function look(screens) {
-  const end = Date.now() + LOOK_MS * PATIENCE;
+  const time = Date.now() + LOOK_MS * PATIENCE;
+  /** It goes on until the time is up, or until the person presses «Parar» in the sign. */
+  const goes = () => Date.now() < time && !globalThis.juanitaStopped && !stopped();
   const posts = new Map();
   const groups = new Map();
+  /** The list of notifications is read whole, and a post opened alone, with all its comments. */
+  const notices = location.pathname.startsWith('/notifications');
+  const all = (max) => clean(document.querySelector('[role="main"]')?.innerText ?? '', { max, ages: true });
+  const alone = !notices && POST.test(location.pathname + location.search);
+  const rows = new Map();
   const gather = () => {
-    for (const t of readPosts(null)) {
+    if (notices) {
+      for (const { a, url } of linksIn(document.querySelector('[role="main"]') ?? document.body)) {
+        const t = clean(a.innerText, { max: 150, ages: true }).replace(/\n/g, ' · ');
+        if (t.length > 15 && (rows.get(url) ?? '').length < t.length) rows.set(url, t);
+      }
+      return;
+    }
+    for (const el of blocks(null)) {
+      const t = clean(el.innerText, { max: alone ? 8000 : 1200, ages: true });
       const key = same(t).slice(0, 160);
-      if (!posts.has(key) || posts.get(key).length < t.length) posts.set(key, t.slice(0, 1200));
+      if (t.length <= 15 || (posts.size >= 60 && !posts.has(key))) continue;
+      if (!posts.has(key) || posts.get(key).text.length < t.length) posts.set(key, { text: t, url: linksIn(el)[0]?.url ?? posts.get(key)?.url });
     }
     for (const g of readGroups()) if (!groups.has(g.url)) groups.set(g.url, g);
   };
   const { origin, pathname, search } = location;
-  const page = (over) => ({ url: `https://www.facebook.com${pathname}${search}`, title: document.title.replace(/^\(\d+\+?\)\s*/, '').slice(0, 300), barrier: null, detail: null, text: '', elements: [], groups: [], ...over });
+  const page = (over) => ({ url: `https://www.facebook.com${pathname}${search}`, title: titleOf().slice(0, 300), barrier: null, detail: null, text: '', elements: [], groups: [], ...over });
   const stopped = () => {
     const b = globalThis.juanitaFacebook.barrier?.();
     return b && page({ barrier: STOPS[b.code] ?? 'blocked', detail: b.message });
@@ -139,11 +175,12 @@ async function look(screens) {
   // The page goes on drawing itself after it has "loaded".
   await settled(6000);
   gather();
-  while (!posts.size && !groups.size && Date.now() < end && !stopped()) {
+  const something = () => posts.size || groups.size || (notices && all(100).length > 40);
+  while (!something() && goes()) {
     await wait(400 * PATIENCE);
     gather();
   }
-  for (let i = 0; i < screens && Date.now() < end && !stopped(); i++) {
+  for (let i = 0; i < screens && goes(); i++) {
     const before = [scrollY, document.documentElement.scrollHeight].join();
     scrollBy({ top: innerHeight * 0.85 });
     await settled(2500);
@@ -156,10 +193,16 @@ async function look(screens) {
   const main = document.querySelector('[role="main"]');
   const name = globalThis.juanitaFacebook.groupId?.() && main?.querySelector('h1')?.innerText.trim();
   const found = [...groups.values()];
-  const text = posts.size ? [...posts.values()].map((t, i) => `[Publicación ${i + 1}]\n${t}`).join('\n\n') : found.length ? found.map((g) => `${g.title}${g.note ? ` · ${g.note}` : ''}`).join('\n') : clean(main?.innerText ?? '');
+  const read = [...posts.values()];
+  const links = [
+    ...[...rows].map(([href, name]) => ({ name, href })),
+    ...found.slice(0, 60).map((g) => ({ name: g.title, href: g.url })),
+    ...read.flatMap(({ text: t, url }, i) => (url ? [{ name: `Publicación ${i + 1}: ${t.replace(/\s+/g, ' ').slice(0, 60)}`, href: url }] : [])),
+  ];
+  const text = read.length ? read.map((x, i) => `[Publicación ${i + 1}]\n${x.text}`).join('\n\n') : found.length ? found.map((g) => `${g.title}${g.note ? ` · ${g.note}` : ''}`).join('\n') : all(8000);
   return page({
     text: `${name ? `Grupo: ${name}\n\n` : ''}${text}`.slice(0, 9000),
-    elements: found.slice(0, 60).map((g, i) => ({ ref: `e${i + 1}`, role: 'link', name: g.title, href: g.url })),
+    elements: links.slice(0, 150).map((l, i) => ({ ref: `e${i + 1}`, role: 'link', ...l })),
     groups: found.slice(0, 200),
   });
 }
@@ -205,5 +248,5 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   }
 });
 
-globalThis.juanitaFacebook = { alive: () => Boolean(chrome.runtime?.id), wait, same, onScreen, labelOf, textOf, clean, write };
+globalThis.juanitaFacebook = { alive: () => Boolean(chrome.runtime?.id), titleOf, wait, same, onScreen, labelOf, textOf, clean, write };
 })();

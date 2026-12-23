@@ -1,6 +1,5 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { MISSION_OVER } from '@marla/shared';
 import { prisma } from '../db.ts';
 import { AppError, notFound } from '../lib/errors.ts';
 import { requireAuth, requireExtension } from '../http/auth.ts';
@@ -10,8 +9,9 @@ import { claimJob, finishJob, giveBack, jobResult, waitForJob } from '../service
 import { createPairingCode, extensionOrigin, isOnline, pairDevice, refreshDevice, revokeDevice } from '../services/devices.ts';
 import { publishEvent } from '../services/events.ts';
 import { assistOnPage, panelInput } from '../services/facebookPanel.ts';
+import { doingNow, jobWords } from '../services/missions/doing.ts';
 import { wakeWaiting } from '../services/missions/index.ts';
-import { browserOutcome, claimForBrowser, finishInBrowser } from '../services/publications.ts';
+import { browserOutcome, claimForBrowser, finishInBrowser, publicationReady } from '../services/publications.ts';
 
 const work = z.object({
   version: z.string().max(20),
@@ -27,6 +27,8 @@ const work = z.object({
   publishes: z.boolean().default(false),
   /** Seconds that it can wait for a job, while a mission is under way. */
   wait: z.number().int().min(0).max(20).default(0),
+  /** What it was told last about what is under way. */
+  state: z.string().max(40).optional(),
 });
 
 /** What the Chrome extension can do in Juanita, besides the control center. */
@@ -73,14 +75,23 @@ export async function extensionRoutes(app: FastifyInstance) {
     const idle = stopped || b.paused;
     await giveBack(device, b.last);
     const publication = idle || !b.publishes ? null : await claimForBrowser(device, b.lastPublication);
-    const job = idle || publication ? null : b.wait ? await waitForJob(device, b.wait, () => gone) : await claimJob(device);
-    const [busy, asks, open] = await Promise.all([
-      prisma.missionStep.count({ where: { kind: { in: ['browse', 'my_groups', 'publish_facebook'] }, status: 'running', mission: { userId, status: { notIn: ['paused', ...MISSION_OVER] } } } }),
-      attention(userId),
-      prisma.mission.findMany({ where: { userId, status: { notIn: [...MISSION_OVER] } }, select: { id: true } }),
-    ]);
-    // "more": there is a mission working in the browser right now, so it is worth asking again soon.
-    return { job: job && { id: job.id, missionId: job.missionId, kind: job.kind, site: job.site, payload: job.payload }, publication, more: !idle && (Boolean(job) || busy > 0), stopped, asks, missions: open.map((m) => m.id) };
+    /** What happened between the last answer and this question: another step, an end, a post to take. */
+    const changed = async () => (b.state !== undefined && (await doingNow(userId)).state !== b.state) || (b.publishes && (await publicationReady(device)));
+    const job = idle || publication ? null : b.wait ? await waitForJob(device, b.wait, () => gone, changed) : await claimJob(device);
+    const [now, asks] = await Promise.all([doingNow(userId), attention(userId)]);
+    // "more": there is a mission under way that needs the browser, so it is worth asking again soon.
+    return {
+      job: job && { id: job.id, missionId: job.missionId, kind: job.kind, site: job.site, payload: job.payload, words: jobWords(job, now.missions) },
+      publication,
+      more: !idle && (Boolean(job) || now.busy),
+      stopped,
+      asks,
+      missions: now.missions.map((m) => m.id),
+      // For the sign at the top of the tab where she works.
+      doing: now.missions,
+      ended: now.ended,
+      state: now.state,
+    };
   });
 
   app.post<{ Params: { id: string } }>('/api/extension/jobs/:id/result', { preHandler: requireExtension }, async (req) => finishJob(req.device!, req.params.id, parseWith(jobResult, req.body)));

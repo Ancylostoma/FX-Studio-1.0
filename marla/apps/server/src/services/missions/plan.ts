@@ -17,6 +17,10 @@ export const SAVE_AS = ['draft', 'tasks', 'groups'] as const;
 
 /** Where Facebook lists the groups that a person is in. */
 export const MY_GROUPS_URL = 'https://www.facebook.com/groups/joins/';
+/** Groups that are opened for one request. More at once is what makes Facebook limit an account. */
+export const MAX_GROUPS = 6;
+/** "todos", "mis grupos": every one, not one with that name. */
+const EVERY = /^(todos|todas|all|mis grupos|mis grupos de facebook|todos mis grupos)$/;
 
 export interface StepInput {
   instructions?: string;
@@ -27,6 +31,8 @@ export interface StepInput {
   topics?: string[];
   place?: string;
   saveAs?: (typeof SAVE_AS)[number];
+  /** Groups to read, known only by a word of their name until the person's list has been read. */
+  groups?: string;
   /** By hand: whether what the person sees there is needed for the next steps. */
   capture?: boolean;
   /** Where to publish. With only a name, the group is looked for among the person's when the time comes. */
@@ -91,20 +97,23 @@ const SYSTEM = `Eres la planificadora de Juanita, una asistente personal. Convie
 Tipos de paso, y no hay otros:
 - gather: reunir datos que Juanita ya tiene. sources: tasks (tareas), groups (grupos de Facebook guardados), group_posts (publicaciones de grupos guardadas), ads (anuncios), documents, connectors, approvals (aprobaciones pendientes), notifications, schedules, missions (encargos).
 - check: revisar un servicio conectado. connector: su código (c1, c2…).
-- browse: Juanita trabaja en UNA web con el navegador. url: dirección completa con https://. level: read (solo leer), prepare (rellenar un formulario sin enviarlo) o execute (pulsar botones; cada uno pide aprobación). instructions: qué buscar o hacer allí.
+- browse: Juanita abre UNA web en el navegador y trabaja en ella. url: dirección completa con https://. level: read (solo leer), prepare (rellenar un formulario sin enviarlo) o execute (pulsar botones; cada uno pide aprobación). instructions: qué buscar o hacer allí. Para leer grupos de Facebook de la persona deja url vacía y pon en place el nombre del grupo, o la palabra que tienen en el nombre: Juanita abre todos los que la llevan. Para todos sus grupos, place: "todos".
 - by_hand: algo que hace la persona. url: qué abrir. instructions: qué hacer allí, en segunda persona.
 - compare_groups: comparar grupos de Facebook encontrados en pasos anteriores con los que la persona ya tiene. topics: temas. place: lugar.
 - think: analizar, comparar, clasificar, resumir o redactar con los datos de los pasos anteriores. instructions: qué escribir.
 - save: guardar el resultado del paso anterior en Juanita. save_as: draft (borrador), tasks (tareas) o groups (lista de grupos para unirse).
-- my_groups: abrir en Facebook la lista de grupos de la persona y apuntarlos. Solo hace falta si nombra un grupo suyo que no está en la lista de abajo.
+- my_groups: abrir en Facebook la lista de grupos de la persona y apuntarlos. Solo si pide actualizar esa lista: si falta un grupo, Juanita la mira sola.
 - publish_page: publicar en una Página de Facebook conectada el texto del último think. connector: su código (c1…).
 - publish_facebook: publicar en un grupo donde la persona ya está, o en su perfil, el texto del último think con las fotos que adjuntó. connector: el código del grupo (g1, g2…) o "perfil". Si el grupo no tiene código, place: su nombre, o url: su enlace. Un paso por cada sitio.
 
 Reglas:
-- Facebook se lee con browse y level read: un grupo (su dirección), su inicio (https://www.facebook.com/) o la búsqueda de grupos (https://www.facebook.com/search/groups/?q=…). Nunca prepare ni execute.
-- Unirse a grupos, comentar, reaccionar y escribir mensajes en Facebook lo hace la persona: by_hand.
+- El encargo es una orden y Juanita la cumple sola: abre ella las páginas. No le pidas a la persona que abra, lea ni pegue nada que se pueda hacer con browse.
+- Facebook se lee con browse y level read: sus grupos (place), una publicación (su enlace), sus avisos (https://www.facebook.com/notifications), su inicio (https://www.facebook.com/) o la búsqueda de grupos nuevos (https://www.facebook.com/search/groups/?q=…). Nunca prepare ni execute.
+- «Los grupos de Revolico», «los de ventas», «mis grupos de Holguín» son grupos de Facebook de la persona que llevan esa palabra en el nombre: un browse con place. No es la web revolico.com, salvo que diga la web, la página o sus anuncios de Revolico.
+- Si pregunta por comentarios, respuestas o avisos nuevos: un browse de sus avisos, que dicen quién comentó en lo suyo; un browse de los grupos que nombre; y un think final que diga qué hay nuevo, de quién, en qué grupo y a qué conviene contestar.
+- Unirse a grupos, comentar, reaccionar y escribir mensajes en Facebook lo hace la persona. Si lo pide, un by_hand al final; si no lo pide, no lo pongas.
 - publish_facebook y publish_page: solo si el encargo pide publicar. Justo antes va un think que escribe SOLO el texto final de la publicación. Si pide leer antes en qué está la gente, el browse va primero.
-- Instagram, WhatsApp y Revolico: nunca browse. Usa by_hand y pide lo que la persona vea allí.
+- Instagram, WhatsApp y la web de Revolico: nunca browse. Usa by_hand y pide lo que la persona vea allí.
 - No inventes direcciones: usa solo webs que la persona nombre, sitios autorizados o servicios muy conocidos.
 - Si falta algo o no se puede hacer, dilo en unsupported con el motivo y qué se puede hacer en su lugar.
 - Antes de think o save tiene que haber un paso que traiga datos, salvo que el encargo ya los traiga.
@@ -143,25 +152,41 @@ ${JSON.stringify({
     step({ kind: 'publish_facebook', title: 'Publicar en Ventas Holguín', connector: 'g1' }),
   ],
   unsupported: [],
+})}
+
+Ejemplo 4. Encargo: «Haz una revisión de los grupos de Revolico por si hay comentarios nuevos».
+${JSON.stringify({
+  title: 'Comentarios nuevos en los grupos de Revolico',
+  understanding: 'Quieres que mire tus grupos de Facebook que se llaman Revolico y te diga si hay comentarios nuevos.',
+  steps: [
+    step({ kind: 'browse', title: 'Mirar tus avisos', url: 'https://www.facebook.com/notifications', level: 'read', instructions: 'Busca avisos de comentarios o respuestas en publicaciones de la persona en grupos de Revolico. Apunta quién, en qué grupo y qué dice.' }),
+    step({ kind: 'browse', title: 'Leer los grupos de Revolico', place: 'Revolico', level: 'read', instructions: 'Lee las últimas publicaciones y sus comentarios. Apunta los comentarios nuevos y las preguntas sin contestar.' }),
+    step({ kind: 'think', title: 'Decir qué hay nuevo', instructions: 'Di si hay comentarios nuevos: de quién, en qué grupo, qué dice y a cuáles conviene contestar. Si no hay, dilo claramente.' }),
+  ],
+  unsupported: [],
 })}`;
 
 /** What Juanita has at hand, so that the plan only counts on things that exist. */
 async function surroundings(userId: string) {
-  const [connectors, sites, groups, devices] = await Promise.all([
+  const [connectors, sites, groups, devices, posts] = await Promise.all([
     prisma.connectorAccount.findMany({ where: { userId, status: { in: ['connected', 'demo', 'error'] } }, orderBy: { createdAt: 'asc' } }),
     prisma.sitePermission.findMany({ where: { userId } }),
     prisma.facebookGroup.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } }),
     prisma.browserDevice.count({ where: { userId, revokedAt: null } }),
+    prisma.publication.findMany({ where: { userId, postUrl: { not: null } }, orderBy: { publishedAt: { sort: 'desc', nulls: 'last' } }, take: 10 }),
   ]);
   const usable = connectors.filter((c) => permissionsOf(c).read && permissionsOf(c).ai);
-  const mine = groups.filter((g) => g.membership === 'member').slice(0, 60);
+  const members = groups.filter((g) => g.membership === 'member');
+  const mine = members.slice(0, 60);
   return {
     usable,
     mine,
+    members,
     text: [
       `Servicios conectados: ${usable.map((c, i) => `c${i + 1} = ${c.label} (${c.type}${permissionsOf(c).action ? ', admite acciones' : ''})`).join('; ') || 'ninguno'}`,
       `Webs autorizadas para browse: ${sites.map((s) => `${s.site} (${s.level})`).join(', ') || 'ninguna todavía; se puede pedir permiso para una'}`,
       `Grupos de Facebook donde ya está: ${mine.map((g, i) => `g${i + 1} = ${g.name} (${g.url})`).join('; ') || 'ninguno apuntado todavía'}`,
+      ...(posts.length ? [`Publicaciones suyas que ya salieron: ${posts.map((p) => `«${p.text.replace(/\s+/g, ' ').slice(0, 50)}» en ${p.destinationName ?? 'Facebook'} (${p.postUrl})`).join('; ')}`] : []),
       `Grupos por unirse: ${groups.filter((g) => g.membership !== 'member').length}`,
       `Navegador con la extensión: ${devices ? 'sí' : 'no conectado todavía'}`,
       `Fecha: ${new Date().toISOString().slice(0, 10)}`,
@@ -173,16 +198,31 @@ async function surroundings(userId: string) {
 export const orderOf = (m: Pick<Mission, 'goal' | 'words'>) => (m.words && m.words.trim() !== m.goal.trim() ? `${m.goal}\nCon las palabras de la persona: «${m.words}»` : m.goal);
 
 export async function makePlan(m: Pick<Mission, 'id' | 'userId' | 'goal' | 'words' | 'photos'>): Promise<Plan> {
-  const { usable, mine, text } = await surroundings(m.userId);
+  const { usable, mine, members, text } = await surroundings(m.userId);
   const photos = m.photos.length ? `\nFotos adjuntas para publicar: ${m.photos.length}` : '';
   const raw = await askJson(m.userId, answer, ANSWER, SYSTEM, `${text}${photos}\n\nEncargo:\n${orderOf(m)}`, 'plan de un encargo', m.id);
-  return settlePlan(raw, usable.map((c) => ({ id: c.id, type: c.type, label: c.label, action: permissionsOf(c).action })), mine);
+  // "Los grupos de Revolico" are Facebook groups with that name. A small model takes them for the website.
+  if (GROUPS_NAMED_REVOLICO.test(orderOf(m))) for (const s of raw.steps) if (['browse', 'by_hand'].includes(s.kind) && /^(https?:\/\/)?(www\.)?revolico\.com\/?$/i.test(s.url)) Object.assign(s, { kind: 'browse', url: '', place: 'Revolico', level: 'read' });
+  return settlePlan(raw, usable.map((c) => ({ id: c.id, type: c.type, label: c.label, action: permissionsOf(c).action })), mine, members);
 }
+
+const GROUPS_NAMED_REVOLICO = /\bgrupos?\b(?!.*revolico\.com)[^.\n]{0,40}\brevolico\b/is;
 
 type Raw = z.infer<typeof answer>;
 type Usable = { id: string; type: string; label: string; action: boolean };
-type Group = { id: string; name: string; url: string };
+type Group = { id: string; name: string; url: string; lastReviewAt?: Date | null };
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+/** The person's groups that a word or a name speaks of. First the ones that have gone longest without a look. */
+export function groupsNamed<T extends Pick<Group, 'name' | 'lastReviewAt'>>(name: string, groups: T[]): T[] {
+  const wanted = plain(name).replace(/^(los |las |el |la )?(grupos? )?(de |del )?/, '');
+  const exact = groups.filter((g) => plain(g.name) === plain(name));
+  const found = !wanted || EVERY.test(plain(name)) ? groups : exact.length ? exact : groups.filter((g) => plain(g.name).includes(wanted));
+  return [...found].sort((a, b) => (a.lastReviewAt?.getTime() ?? 0) - (b.lastReviewAt?.getTime() ?? 0));
+}
+/** One step for each group: if one cannot be read, the others can. */
+export const readGroup = (g: Pick<Group, 'name' | 'url'>, instructions: string): PlannedStep => ({ kind: 'browse', title: `Leer ${g.name}`.slice(0, 150), level: 'read', input: { url: groupUrl(g.url) ?? g.url, site: FACEBOOK, instructions } });
+export const tooMany = (n: number): Unsupported => ({ what: `Mirar ${n} grupos de una vez`, why: `Miro ${MAX_GROUPS} en cada encargo, para que Facebook no limite tu cuenta. Empiezo por los que llevan más tiempo sin mirar.`, instead: 'Pídemelo otra vez cuando termine y sigo con los demás.' });
 
 /** The place that a step names, by its code, its link or its name. */
 function destination(s: Raw['steps'][number], groups: Group[]): NonNullable<StepInput['to']> | null {
@@ -195,7 +235,7 @@ function destination(s: Raw['steps'][number], groups: Group[]): NonNullable<Step
 }
 
 /** Keeps what can be done, turns into manual what a site does not allow, and says what is left out. */
-export function settlePlan(raw: Raw, connectors: Usable[], groups: Group[] = []): Plan {
+export function settlePlan(raw: Raw, connectors: Usable[], groups: Group[] = [], members: Group[] = groups): Plan {
   const steps: PlannedStep[] = [];
   const unsupported: Unsupported[] = raw.unsupported.slice(0, 6).map((u) => ({ what: u.what.slice(0, 200), why: u.why.slice(0, 400), instead: u.instead.slice(0, 400) }));
   const leaveOut = (what: string, why: string, instead: string) => {
@@ -224,6 +264,20 @@ export function settlePlan(raw: Raw, connectors: Usable[], groups: Group[] = [])
         break;
       }
       case 'browse': {
+        // One of their groups by its code, or all the ones with that word in their name.
+        const coded = groups[Number(/^g(\d+)$/.exec(s.connector)?.[1]) - 1];
+        if (!s.url && (coded || s.place)) {
+          const all = coded ? [coded] : groupsNamed(s.place, members);
+          const known = new Set(steps.map((x) => x.input.url));
+          for (const g of all.slice(0, MAX_GROUPS)) {
+            const one = readGroup(g, instructions || title);
+            if (!known.has(one.input.url)) steps.push(one);
+          }
+          if (all.length > MAX_GROUPS) unsupported.push(tooMany(all.length));
+          // Not in the list that Juanita has: it is read first, and then she knows which ones they are.
+          if (!all.length) add('browse', 'read', { groups: s.place.slice(0, 150), site: FACEBOOK, instructions: instructions || title });
+          break;
+        }
         const url = /^https?:\/\//i.test(s.url) ? s.url : `https://${s.url}`;
         const site = siteOf(url);
         const level = levelAllows(s.level, 'read') ? (s.level as SiteLevel) : 'read';
@@ -266,14 +320,19 @@ export function settlePlan(raw: Raw, connectors: Usable[], groups: Group[] = [])
   if (publishes >= 0 && !steps.slice(0, publishes).some((x) => x.kind === 'think')) {
     steps.splice(publishes, 0, { kind: 'think', title: 'Escribir la publicación', level: 'read', input: { instructions: 'Escribe SOLO el texto final de la publicación que pide el encargo. Si la persona ya dio el texto, cópialo tal cual.' } });
   }
-  if (steps.some((x) => x.input.to && x.input.to.type === 'facebook_group' && !x.input.to.url) && !steps.some((x) => x.kind === 'my_groups')) {
-    steps.unshift({ kind: 'my_groups', title: 'Buscar ese grupo entre los tuyos', level: 'read', input: { url: MY_GROUPS_URL, site: FACEBOOK } });
+  if (steps.some((x) => x.input.groups || (x.input.to && x.input.to.type === 'facebook_group' && !x.input.to.url)) && !steps.some((x) => x.kind === 'my_groups')) {
+    steps.unshift({ kind: 'my_groups', title: 'Buscar tus grupos', level: 'read', input: { url: MY_GROUPS_URL, site: FACEBOOK } });
   }
-  // Something done by hand at the very end brings nothing for later: the person only says that it is done.
+  // What is left for the person at the end does not keep the result waiting: it is told together with it.
+  while (steps.length > 1 && steps.at(-1)!.kind === 'by_hand') {
+    const { title, input } = steps.pop()!;
+    leaveOut(title, 'Eso lo haces tú.', [input.instructions !== title && input.instructions, input.url].filter(Boolean).join(' '));
+  }
   const last = steps.at(-1);
   if (last?.kind === 'by_hand') last.input.capture = false;
-  // Data without anybody to read it is not an answer.
-  if (last && ['gather', 'check'].includes(last.kind)) steps.push({ kind: 'think', title: 'Resumir lo encontrado', level: 'read', input: { instructions: 'Responde al encargo con los datos reunidos.' } });
+  // Data without anybody to read it is not an answer, and neither are several pages read one by one.
+  const readings = steps.filter((x) => x.kind === 'browse').length;
+  if (last && (['gather', 'check'].includes(last.kind) || (last.kind === 'browse' && (readings > 1 || last.input.groups)))) steps.push({ kind: 'think', title: 'Resumir lo encontrado', level: 'read', input: { instructions: 'Responde al encargo con los datos reunidos.' } });
   return { title: raw.title.slice(0, 120), understanding: raw.understanding.slice(0, 600), steps, unsupported };
 }
 

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { MISSION_OVER, type MissionStatus } from '@marla/shared';
 import { AlertTriangle, Check, Circle, CircleDot, ExternalLink, Minus, X } from 'lucide-react';
@@ -131,14 +131,7 @@ function Plan({ m, act }: { m: Mission; act: ReturnType<typeof useControl> }) {
     <>
       {m.understanding && <p className="text-sm">{m.understanding}</p>}
       <Steps steps={m.steps} skip={skip} onSkip={setSkip} />
-      {m.unsupported?.map((u) => (
-        <p key={u.what} className="flex items-start gap-2 text-sm text-amber-800 dark:text-amber-300">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <span>
-            <strong>{u.what}</strong> {u.why} {u.instead}
-          </span>
-        </p>
-      ))}
+      <LeftOut m={m} />
       <div className="flex flex-wrap gap-2">
         <Button variant="primary" loading={act.isPending} disabled={skip.length === m.steps.length} onClick={() => act.mutate({ path: `missions/${m.id}/start`, body: { skip } })}>
           {t('mis.start')}
@@ -160,13 +153,26 @@ function Plan({ m, act }: { m: Mission; act: ReturnType<typeof useControl> }) {
   );
 }
 
+/** What is not part of it, and why. Most missions start by themselves, so it is said while they work and at the end. */
+const LeftOut = ({ m }: { m: Mission }) =>
+  m.unsupported?.map((u) => (
+    <p key={u.what} className="flex items-start gap-2 text-sm text-amber-800 dark:text-amber-300">
+      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+      <span>
+        <strong>{u.what}</strong> {u.why} {u.instead}
+      </span>
+    </p>
+  ));
+
 export function MissionCard({ m, approvals, full }: { m: Mission; approvals: Approval[]; full?: boolean }) {
   const { t } = useI18n();
   const act = useControl();
+  const navigate = useNavigate();
   const go = (name: string, body?: unknown) => () => act.mutate({ path: `missions/${m.id}/${name}`, body });
   const step = m.steps.find(pending);
   const done = m.steps.filter((s) => s.status === 'completed').length;
   const over = isOver(m);
+  const onFacebook = m.waitReason === 'site' && step?.input.site === 'facebook.com';
   const button = (label: MessageKey, name: string, opts: { body?: unknown; variant?: 'primary' } = {}): ReactNode => (
     <Button key={name} size="sm" variant={opts.variant} disabled={act.isPending} onClick={go(name, opts.body)}>
       {t(label)}
@@ -182,8 +188,19 @@ export function MissionCard({ m, approvals, full }: { m: Mission; approvals: App
             <>
               {m.approvedAt && !over && m.steps.length > 0 && <progress className="h-1.5 w-full accent-brand-600" max={m.steps.length} value={done} aria-label={t('mis.progress', { done, all: m.steps.length })} />}
               <Steps steps={m.steps} full={full} />
-              {m.waitReason === 'manual' && step ? <ByHand key={step.id} m={m} step={step} act={act} /> : m.waitDetail && !over && <p className="text-sm text-slate-600 dark:text-slate-300">{m.waitDetail}</p>}
-              {m.waitReason === 'site' && step?.input.site && (
+              {m.waitReason === 'manual' && step ? <ByHand key={step.id} m={m} step={step} act={act} /> : m.waitDetail && !over && <p className="text-sm text-slate-600 dark:text-slate-300">{onFacebook ? t('mis.facebook') : m.waitDetail}</p>}
+              {/* On Facebook there is one permission for everything, so that nobody is asked again at the next step. */}
+              {onFacebook && (
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="primary" onClick={() => void navigate('/publications')}>
+                    {t('mis.auto')}
+                  </Button>
+                  <Button loading={act.isPending} onClick={() => act.mutate({ path: 'sites', body: { site: 'facebook.com', level: 'read' } })}>
+                    {t('mis.readOnly')}
+                  </Button>
+                </div>
+              )}
+              {m.waitReason === 'site' && step?.input.site && !onFacebook && (
                 <>
                   <Button variant="primary" className="self-start" loading={act.isPending} onClick={() => act.mutate({ path: 'sites', body: { site: step.input.site, level: step.level } })}>
                     {t('mis.allow', { site: step.input.site, level: t(`mis.level.${step.level}` as MessageKey) })}
@@ -197,6 +214,7 @@ export function MissionCard({ m, approvals, full }: { m: Mission; approvals: App
               {m.error && <p className={`text-sm ${m.status === 'failed' ? 'text-red-600' : 'text-amber-800 dark:text-amber-300'}`}>{m.error}</p>}
               {m.result && <p className="text-sm whitespace-pre-wrap">{m.result}</p>}
               <Items items={m.items} />
+              <LeftOut m={m} />
               <div className="flex flex-wrap gap-2">
                 {m.status === 'paused' && m.waitReason !== 'stopped' && button('mis.resume', 'resume', { variant: 'primary' })}
                 {!over && m.status !== 'paused' && button('mis.pause', 'pause')}

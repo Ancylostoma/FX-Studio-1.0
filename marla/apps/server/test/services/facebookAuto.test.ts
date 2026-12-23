@@ -44,11 +44,11 @@ const MY_GROUPS = 'https://www.facebook.com/groups/joins/';
 const FB = ['https://www.facebook.com/*'];
 const ORDER = 'Entra en mi grupo Ventas Holguín, mira qué busca la gente y publica mi oferta de lavadoras a 250 USD, teléfono 55512345';
 const POST = '🧺 Lavadoras nuevas a 250 USD.\n\nEscríbeme: 55512345';
-const PARTS = { plan: 'Eres la planificadora', browse: 'Manejas el navegador', think: 'Haces una parte de un encargo', chat: 'Eres Juanita' };
+const PARTS = { plan: 'Eres la planificadora', browse: 'Manejas el navegador', think: 'Haces una parte de un encargo', panel: 'acompañas a la persona', chat: 'Eres Juanita' };
 type Answer = object | ((prompt: string) => object);
 
 function model(script: Partial<Record<keyof typeof PARTS, Answer[]>>) {
-  const prompts: Record<string, string[]> = { plan: [], browse: [], think: [], chat: [] };
+  const prompts: Record<string, string[]> = { plan: [], browse: [], think: [], panel: [], chat: [] };
   setProviderOverride(
     (): AiProvider => ({
       kind: 'scripted',
@@ -119,7 +119,7 @@ async function person(opts: { on?: false | object; groups?: boolean; version?: s
   const get = async (id: string) => (await call('GET', `/control/missions/${id}`)).body;
   const state = async () => (await call('GET', '/control/facebook-auto')).body;
   const kinds = (m: { steps: { kind: string; status: string }[] }) => m.steps.map((s) => `${s.kind}:${s.status}`);
-  return { ...u, call, work, report, outcome, auto, order, get, state, kinds };
+  return { ...u, call, ext, work, report, outcome, auto, order, get, state, kinds };
 }
 
 describe('one order and nothing else', () => {
@@ -151,8 +151,8 @@ describe('one order and nothing else', () => {
     expect(await prisma.approval.findFirst()).toMatchObject({ status: 'executed', missionId: id, authorizationId: expect.any(String) });
     expect(await p.state()).toMatchObject({ on: true, usedToday: 1, perDay: 5, pagesToday: 1 });
     expect(await prisma.notification.count({ where: { kind: 'approval' } })).toBe(0);
-    // It is written down that nobody was asked, and why.
-    expect(await prisma.auditLog.count({ where: { action: 'mission.plan_by_permission' } })).toBe(1);
+    // It is written down that nobody was asked: the order was enough.
+    expect(await prisma.auditLog.count({ where: { action: 'mission.plan_by_order' } })).toBe(1);
   });
 
   it('publishes in several places, and one that fails does not stop the next', async () => {
@@ -255,17 +255,18 @@ describe('one order and nothing else', () => {
 });
 
 describe('the limits of the permission', () => {
-  it('off: the plan and the post wait for the person, as always', async () => {
+  it('off: it does what it can and the post waits for the person', async () => {
     const p = await person({ on: false });
-    model({ plan: [planOf(write, publish())], think: [text()] });
+    model({ plan: [planOf(write, publish()), planOf(read())], think: [text()] });
     const id = await p.order();
-    expect(await p.get(id)).toMatchObject({ status: 'waiting_approval', waitReason: 'plan' });
-    await p.call('POST', `/control/missions/${id}/start`, {});
     expect(await p.get(id)).toMatchObject({ status: 'waiting_approval', waitReason: 'approval' });
     expect((await p.work()).publication).toBeNull();
     const [a] = (await p.call('GET', '/control')).body.approvals;
     await p.call('POST', `/control/approvals/${a.id}/approve`, { version: a.version });
     expect((await p.work()).publication).toMatchObject({ text: POST });
+    // Nor does it open Facebook: it stops at that one permission and says how to give it once and for all.
+    expect(await p.get(await p.order('Mira mi grupo'))).toMatchObject({ status: 'waiting_authorization', waitDetail: expect.stringContaining('Facebook automático') });
+    expect((await p.work()).job).toBeNull();
   });
 
   it('something that the person did not give waits for them, and says what it is', async () => {
@@ -320,7 +321,7 @@ describe('the limits of the permission', () => {
     await prisma.authorization.updateMany({ data: { expiresAt: new Date(Date.now() - 1000) } });
     expect(await p.state()).toMatchObject({ on: false });
     const again = await p.order();
-    expect(await p.get(again)).toMatchObject({ waitReason: 'plan' });
+    expect(await p.get(again)).toMatchObject({ waitReason: 'approval' });
   });
 
   it('stop, pause and cancel: nothing comes out', async () => {
@@ -340,15 +341,138 @@ describe('the limits of the permission', () => {
     expect(await prisma.publication.count({ where: { status: 'ready_to_publish' } })).toBe(0);
   });
 
-  it('what Juanita suggests, or a plan with something else in it, still waits for a yes', async () => {
+  it('what Juanita suggests, or publishing when nobody spoke of it, still waits for a yes', async () => {
     const p = await person();
     model({ plan: [planOf(write, publish()), planOf(step('browse', { url: 'https://tienda.example.com', level: 'read' }), write, publish()), planOf(read(), write, publish())] });
     const idea = await createMission(p.user.id, { goal: 'Publica las lavadoras', origin: 'suggestion' });
     await settle();
     expect(await p.get(idea.id)).toMatchObject({ words: null, waitReason: 'plan' });
-    expect(await p.get(await p.order())).toMatchObject({ waitReason: 'plan' });
+    // A site without permission: it stops there, before opening it.
+    expect(await p.get(await p.order())).toMatchObject({ waitReason: 'site', waitDetail: expect.stringContaining('tienda.example.com') });
     // It was only asked to read: publishing was an idea of the model.
     expect(await p.get(await p.order('Mira qué busca la gente en mi grupo'))).toMatchObject({ waitReason: 'plan' });
+  });
+});
+
+describe('reviewing groups', () => {
+  const REVIEW = 'has una revision de los grupos de revolico por si hay comentarios nuevos';
+  const revolico = (n: number) => ({ name: `Revolico ${n}`, url: `https://www.facebook.com/groups/revolico${n}`, membership: 'member', mode: 'assisted' });
+  const notices = step('browse', { title: 'Mirar tus avisos', url: 'https://www.facebook.com/notifications', level: 'read' });
+  const named = (place: string) => step('browse', { title: 'Leer los grupos', place, level: 'read', instructions: 'Busca comentarios nuevos' });
+  const sum = step('think', { title: 'Decir qué hay nuevo' });
+
+  it('opens by herself each group with that name, and the one that fails does not stop the others', async () => {
+    const p = await person();
+    await prisma.facebookGroup.createMany({ data: [1, 2].map((n) => ({ userId: p.user.id, ...revolico(n) })) });
+    const prompts = model({ plan: [planOf(notices, named('Revolico'), sum)], browse: [{ do: 'finish', text: 'Ana comentó en Revolico 1.' }, { do: 'give_up', why: 'No carga' }, { do: 'finish', text: 'Nada nuevo en Revolico 2.' }], think: [{ text: 'Ana te comentó. En Revolico 1 no pude mirar.' }] });
+    const id = await p.order(REVIEW);
+    expect((await p.get(id)).steps.map((s: { title: string }) => s.title)).toEqual(['Mirar tus avisos', 'Leer Revolico 1', 'Leer Revolico 2', 'Decir qué hay nuevo']);
+    const opened = [];
+    for (let i = 0; i < 3; i++) {
+      const w = (await p.work()) as unknown as { job: { id: string; payload: { url: string }; words: string } };
+      opened.push([w.job.payload.url, w.job.words]);
+      await p.report(w.job.id, { page: page({ url: w.job.payload.url, text: 'Ana comentó tu publicación' }) });
+    }
+    expect(opened).toEqual([
+      ['https://www.facebook.com/notifications', 'Mirando tus avisos'],
+      [revolico(1).url, 'Leyendo Revolico 1'],
+      [revolico(2).url, 'Leyendo Revolico 2'],
+    ]);
+    expect(prompts.think[0]).toMatch(/Ana comentó en Revolico 1[\s\S]*Leer Revolico 1\n\(No se pudo hacer: No carga/);
+    expect(await p.get(id)).toMatchObject({ status: 'partially_completed', result: 'Ana te comentó. En Revolico 1 no pude mirar.' });
+    // Next time she starts with the ones that have gone longest without a look.
+    expect((await prisma.facebookGroup.findMany({ where: { lastReviewAt: { not: null } } })).map((g) => g.name)).toEqual(['Revolico 2']);
+  });
+
+  it('takes "los grupos de Revolico" for groups although the plan says the website', async () => {
+    const p = await person();
+    await prisma.facebookGroup.create({ data: { userId: p.user.id, ...revolico(1) } });
+    model({ plan: [planOf(step('browse', { url: 'https://www.revolico.com/', level: 'read' }), sum), planOf(step('browse', { url: 'https://www.revolico.com/', level: 'read' }), sum)] });
+    expect((await p.get(await p.order(REVIEW))).steps[0]).toMatchObject({ kind: 'browse', title: 'Leer Revolico 1' });
+    expect((await p.get(await p.order('Mira si mis anuncios de revolico.com siguen puestos'))).steps[0]).toMatchObject({ kind: 'by_hand' });
+  });
+
+  it('reads the list of groups when there is none with that name, and says so if there is none', async () => {
+    const p = await person();
+    model({ plan: [planOf(named('los grupos de Revolico'), sum), planOf(named('Gibara'), sum)], browse: [{ do: 'finish', text: 'Nada.' }, { do: 'finish', text: 'Nada.' }], think: [{ text: 'Nada nuevo.' }] });
+    const id = await p.order(REVIEW);
+    expect(p.kinds(await p.get(id))).toEqual(['my_groups:running', 'browse:created', 'think:created']);
+    const list = { url: MY_GROUPS, groups: [1, 2].map((n) => ({ title: revolico(n).name, url: revolico(n).url, member: true })) };
+    await p.report((await p.work()).job!.id, { page: page(list) });
+    expect((await p.get(id)).steps.map((s: { title: string }) => s.title)).toEqual(['Buscar tus grupos', 'Leer Revolico 1', 'Leer Revolico 2', 'Paso think'].map((x, i) => (i === 3 ? 'Decir qué hay nuevo' : x)));
+    for (let i = 0; i < 2; i++) await p.report((await p.work()).job!.id, { page: page() });
+    expect(await p.get(id)).toMatchObject({ status: 'completed', result: 'Nada nuevo.' });
+
+    const none = await p.order('Revisa mis grupos de Gibara');
+    await p.report((await p.work()).job!.id, { page: page(list) });
+    expect(await p.get(none)).toMatchObject({ status: 'partially_completed', error: expect.stringMatching(/no veo ninguno que se llame «Gibara»[\s\S]*Revolico 1/) });
+  });
+
+  it('all of them: six at a time, and it says that there are more', async () => {
+    const p = await person();
+    await prisma.facebookGroup.createMany({ data: Array.from({ length: 8 }, (_, n) => ({ userId: p.user.id, ...revolico(n), lastReviewAt: new Date(2026, 0, 20 - n) })) });
+    model({ plan: [planOf(named('todos'))] });
+    const m = await p.get(await p.order('Revisa todos mis grupos'));
+    // The two without a date first, and then from the oldest look. A summary is added at the end.
+    expect(m.steps.map((s: { title: string }) => s.title)).toEqual(['Leer Ventas Holguín', 'Leer Otro', 'Leer Revolico 7', 'Leer Revolico 6', 'Leer Revolico 5', 'Leer Revolico 4', 'Resumir lo encontrado']);
+    expect(m.unsupported[0]).toMatchObject({ what: 'Mirar 10 grupos de una vez' });
+  });
+});
+
+describe('orders written next to the page, in the panel', () => {
+  const SEEN = { title: 'Juanita', posts: ['Tus publicaciones del grupo de Pokémon'] };
+  const say = (order: string, drafts: object[] = [], reply = 'Voy a ello.') => ({ order, reply, drafts });
+  const post = { kind: 'post', category: 'promotion', label: 'Lavadoras', text: POST };
+  async function panel(on?: false) {
+    const p = await person({ on });
+    const ask = (instruction: string, over: object = {}) => p.ext('/assist', { instruction, page: SEEN, ...over }) as Promise<{ reply: string; intent: string; mission: { id: string } | null; drafts: { kind: string }[] }>;
+    return { ...p, ask };
+  }
+
+  it('opens the groups instead of saying that it cannot, once for each order', async () => {
+    const p = await panel();
+    const prompts = model({ panel: [say('Revisar el grupo Ventas Holguín por si hay comentarios nuevos'), say('Revisar otra vez')], plan: [planOf(read())], browse: [seen] });
+    const first = await p.ask('revisa ventas holguin por si hay comentarios nuevos', { key: 'uno' });
+    expect(first).toMatchObject({ reply: 'Voy a ello.', mission: { id: expect.any(String) }, drafts: [] });
+    expect(prompts.panel[0]).toMatch(/Nunca digas que no puedes abrir grupos/);
+    // The same one again, because the answer got lost: it is the same mission.
+    expect((await p.ask('revisa ventas holguin por si hay comentarios nuevos', { key: 'uno' })).mission).toEqual(first.mission);
+    await p.report((await p.work()).job!.id, { page: page() });
+    expect(await p.get(first.mission!.id)).toMatchObject({ origin: 'extension', status: 'completed', result: 'Piden lavadoras.' });
+  });
+
+  it('"ábrelos tú" goes with what was asked for before, and what was already done does not come back', async () => {
+    const p = await panel();
+    model({ panel: [say('Revisar los grupos'), say('Revisar los grupos'), say('Revisar los grupos')], plan: [planOf(read()), planOf(read()), planOf(read())] });
+    const words = async (instruction: string, history: object[]) => (await p.get((await p.ask(instruction, { history })).mission!.id)).words;
+    const before = (text: string, answer: string, did = false) => [{ who: 'person', text }, { who: 'juanita', text: answer, did }];
+    expect(await words('abrelos tu por favor', before('revisa los grupos de revolico', 'Abre el grupo que quieres revisar.'))).toBe('revisa los grupos de revolico\nabrelos tu por favor');
+    expect(await words('abrelos tu', before('publica mi lavadora', 'Voy a ello.', true))).toBe('abrelos tu');
+    expect(await words('abrelos tu', before('publica mi lavadora', 'Aquí la tienes.'))).toBe('abrelos tu');
+  });
+
+  it('with the permission on, "publica" goes out by itself where the person is, with their photos', async () => {
+    const p = await panel();
+    model({ panel: [say('', [post], 'Aquí la tienes. Pulsa Publicar ahora.')], plan: [(q: string) => (expect(q).toMatch(/Publícalo en: Grupo «Ventas Holguín»[\s\S]*Lavadoras nuevas a 250 USD/), planOf(write, publish()))], think: [text()] });
+    const r = await p.ask('Publica mis lavadoras a 250 USD, 55512345', { page: { ...SEEN, place: 'Grupo «Ventas Holguín»', url: GROUP } });
+    expect(r).toMatchObject({ intent: 'publish', mission: { id: expect.any(String) }, drafts: [] });
+    expect(r.reply).not.toMatch(/Pulsa/);
+    const { publication } = await p.work();
+    expect(publication).toMatchObject({ text: POST, mode: 'publish', missionId: r.mission!.id, destination: { url: GROUP } });
+  });
+
+  it('with the permission off, or without an order, there is a card with its button as always', async () => {
+    const off = await panel(false);
+    model({ panel: [say('', [post])] });
+    const at = { page: { ...SEEN, place: 'Grupo «Ventas Holguín»', url: GROUP } };
+    expect(await off.ask('Publica mis lavadoras a 250 USD, 55512345', at)).toMatchObject({ mission: null, drafts: [{ kind: 'post' }] });
+    const p = await panel();
+    model({ panel: [say('', [post]), say('', [post]), say('Revisar los grupos')] });
+    expect(await p.ask('Escríbeme una publicación de lavadoras', at)).toMatchObject({ mission: null, drafts: [{ kind: 'post' }] });
+    expect(await p.ask('No publiques nada todavía, solo escribe el anuncio', at)).toMatchObject({ mission: null });
+    // The buttons about the screen never open anything.
+    expect(await p.ask('Revisa lo que hay en pantalla', { here: true })).toMatchObject({ mission: null });
+    expect(await prisma.mission.count({ where: { userId: p.user.id } })).toBe(0);
   });
 });
 

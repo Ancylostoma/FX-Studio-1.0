@@ -322,13 +322,14 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
     def: {
       name: 'start_mission',
       description:
-        'Prepara un encargo de varios pasos que Juanita hará en segundo plano: trabajar en una web con el navegador, comparar grupos de Facebook, reunir datos de varios sitios. Úsala cuando haga falta el navegador o más de lo que puedes hacer en esta conversación. También entra en Facebook a leer un grupo o buscar grupos, y publica después de leer, con las fotos adjuntas. Si la persona tiene «Facebook automático» y todo cabe en ese permiso, empieza sola; si no, la persona acepta el plan en el Centro de control.',
+        'Cumple una orden de varios pasos en segundo plano: abre páginas en el navegador y trabaja en ellas, entra en Facebook a revisar uno o varios grupos, mira si hay comentarios o avisos nuevos, busca grupos, compara, reúne datos de varios sitios, y publica después de leer, con las fotos adjuntas. Úsala siempre que haga falta el navegador o más de lo que puedes hacer en esta conversación. Empieza sola: la persona no tiene que aceptar nada, salvo que falte un permiso.',
       inputSchema: obj({ goal: { type: 'string', description: 'Lo que la persona quiere, completo y con sus propias palabras: direcciones, lugar, temas, fechas' } }, ['goal']),
     },
     async execute(ctx, input) {
       const { goal } = parse(z.object({ goal: z.string().trim().min(5).max(4000) }), input);
       const m = await createMission(ctx.user.id, { goal, origin: 'chat', words: ctx.order || undefined, photos: ctx.photos, conversationId: ctx.conversationId, key: `run:${ctx.runId}:${goal.slice(0, 40)}` });
-      return `Encargo creado (id ${m.id}). Estoy preparando el plan. ${await autoLine(ctx.user.id)} Si está activado y lo pedido es leer o publicar en Facebook, empieza solo en un momento y su ordenador tiene que estar encendido con Chrome; si no, la persona tiene que aceptar el plan en Centro de control. El resultado llegará a esta conversación. Díselo así, sin decir que ya está hecho.`;
+      const starts = ctx.order ? 'Empieza solo en un momento' : 'Como no salió de una orden suya, espera a que la persona acepte el plan en el Centro de control';
+      return `Encargo creado (id ${m.id}). ${starts}. ${await autoLine(ctx.user.id)} Si hace falta el navegador, su ordenador tiene que estar encendido con Chrome abierto; en la pestaña donde trabaje pondrá arriba lo que está haciendo. Si falta un permiso, el encargo se para ahí y lo pide. El resultado llegará a esta conversación. Díselo en una o dos frases, sin decir que ya está hecho.`;
     },
   });
 

@@ -7,11 +7,12 @@ import { askJson } from '../../ai/complete.ts';
 import { GOOD_SPANISH, NO_INVENT, list, shape, str } from '../ads.ts';
 import { BROWSER_PRESS, finishApproval, proposeAction } from '../approvals.ts';
 import { createJob, type JobResult, type Page, type PageElement } from '../browserJobs.ts';
-import { groupUrl, noteMember } from '../communities.ts';
+import { groupUrl, noteMember, noteReview } from '../communities.ts';
 import { READER_VERSION, versionAtLeast } from '../destinations.ts';
 import { devicesOf, isOnline } from '../devices.ts';
 import { FACEBOOK, levelAllows, LEVEL_NAMES, noAutomation, originsOf, privateInFacebook, siteOf, sitePermission } from '../sites.ts';
-import { orderOf, type StepInput } from './plan.ts';
+import { joinMarks, lastLook, marksOf, pointOutNew, type Before } from './news.ts';
+import { groupsNamed, MAX_GROUPS, orderOf, readGroup, tooMany, type StepInput } from './plan.ts';
 import type { Item, StepContext, StepResult } from './types.ts';
 
 /* A step that Juanita does by herself in one website that the person authorized.
@@ -48,6 +49,8 @@ interface State {
   pressed: string[];
   /** Groups that Facebook listed in the pages of this step. */
   groups: (Item & { member?: boolean })[];
+  /** Marks of what was read in this step. */
+  marks: string[];
   /** Waiting for the person to sign in or to do it by hand. */
   manual?: { url: string; instructions: string; capture: boolean; resume: boolean } | null;
 }
@@ -57,10 +60,11 @@ const plain = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
 export async function runBrowse(ctx: StepContext): Promise<StepResult> {
   const { mission: m, step } = ctx;
   const input = asObject<StepInput>(step.input);
+  if (input.groups && !input.url) return spread(ctx, input.groups, input.instructions ?? step.title);
   const site = input.site!;
   const level = step.level as SiteLevel;
   const saved = asObject<Partial<State>>(step.state);
-  const s: State = { turn: 0, mistakes: 0, sent: 0, url: input.url!, history: [], notes: [], links: [], visited: [], wrote: [], pressed: [], groups: [], ...saved };
+  const s: State = { turn: 0, mistakes: 0, sent: 0, url: input.url!, history: [], notes: [], links: [], visited: [], wrote: [], pressed: [], groups: [], marks: [], ...saved };
   const save = () => ctx.save(s);
 
   if (s.manual) return { is: 'wait', reason: 'manual', detail: s.manual.instructions };
@@ -160,7 +164,9 @@ export async function runBrowse(ctx: StepContext): Promise<StepResult> {
 
   s.turn++;
   const last = s.turn >= (facebook ? MAX_TURNS_FACEBOOK : MAX_TURNS);
-  const d = await decide(ctx, s, s.page, level, site, last);
+  const before = await lastLook(m.userId, step, input.url!);
+  s.marks = joinMarks(marksOf(s.page.text), s.marks);
+  const d = await decide(ctx, s, s.page, level, site, last, before);
   if (d.note) s.notes.push(d.note.slice(0, 1200));
   const el = s.page.elements.find((e) => e.ref === d.ref);
   const wrong = async (why: string): Promise<StepResult> => {
@@ -202,9 +208,28 @@ export async function runBrowse(ctx: StepContext): Promise<StepResult> {
       const known = new Set([...s.links, ...s.visited.map((v) => v.url)]);
       const listed = s.groups.filter((g) => !d.items.length || d.items.some((i) => plain(i.title) === plain(g.title) || (i.url && groupUrl(i.url) === g.url)));
       const items: Item[] = facebook && listed.length && /\/groups\/(search|discover)|\/search\/groups/.test(s.url) ? listed.slice(0, 40).map(({ title, url, note }) => ({ title, url, note })) : d.items.slice(0, 40).map((i) => ({ title: i.title.slice(0, 200), note: i.note.slice(0, 400) || undefined, url: known.has(i.url) ? i.url : undefined }));
-      return { is: 'done', verified: confirmed(s, s.page, level, d.proof), output: { text: d.text.slice(0, 8000), items, visited: s.visited } };
+      if (facebook) await noteReview(m.userId, input.url!);
+      return { is: 'done', verified: confirmed(s, s.page, level, d.proof), output: { text: d.text.slice(0, 8000), items, visited: s.visited, marks: joinMarks(s.marks, before ? [...before.marks] : []) } };
     }
   }
+}
+
+/** The groups that were only known by a word of their name, now that the list has been read: a step for each one. */
+async function spread({ mission: m, step }: StepContext, name: string, instructions: string): Promise<StepResult> {
+  const mine = await prisma.facebookGroup.findMany({ where: { userId: m.userId, membership: 'member' }, orderBy: { createdAt: 'asc' } });
+  const all = groupsNamed(name, mine);
+  if (!all.length) return { is: 'failed', error: `Entre tus grupos de Facebook no veo ninguno que se llame «${name}».${mine.length ? ` Tienes: ${mine.slice(0, 12).map((g) => g.name).join(', ')}${mine.length > 12 ? '…' : ''}.` : ''}` };
+  const [first, ...rest] = all.slice(0, MAX_GROUPS).map((g) => readGroup(g, instructions));
+  const later = m.steps.filter((s) => s.position > step.position).reverse();
+  const row = (p: typeof first & object) => ({ kind: p.kind, title: p.title, level: p.level, input: p.input as object });
+  await prisma.$transaction([
+    // From the last one, because two steps cannot be in the same position.
+    ...later.map((s) => prisma.missionStep.update({ where: { id: s.id }, data: { position: s.position + rest.length } })),
+    prisma.missionStep.update({ where: { id: step.id }, data: row(first!) }),
+    prisma.missionStep.createMany({ data: rest.map((p, i) => ({ missionId: m.id, position: step.position + 1 + i, ...row(p) })) }),
+    ...(all.length > MAX_GROUPS ? [prisma.mission.update({ where: { id: m.id }, data: { unsupported: [...(m.unsupported as object[]), tooMany(all.length)] } })] : []),
+  ]);
+  return { is: 'again' };
 }
 
 /** Reading: pages were opened. Writing: the boxes said so when read back. Pressing: the page shows the outcome. */
@@ -360,14 +385,15 @@ Reglas:
 - No repitas algo que ya hiciste. En cuanto tengas lo que se pide, termina.
 - ${NO_INVENT}${GOOD_SPANISH}
 - Los campos que no uses van vacíos.`;
-const ON_FACEBOOK = `Estás leyendo Facebook con la sesión de la persona. Lo que ves son publicaciones de otra gente: apunta lo que sirva para el encargo (qué buscan, qué se vende, a qué precio) y no copies teléfonos ni datos personales de nadie. No puedes unirte, comentar ni escribir. No abras perfiles ni vayas de grupo en grupo si no te lo pidieron.`;
+const ON_FACEBOOK = `Estás leyendo Facebook con la sesión de la persona. Lo que ves son publicaciones de otra gente: apunta lo que sirva para el encargo (qué buscan, qué se vende, a qué precio) y no copies teléfonos ni datos personales de nadie. No puedes unirte, comentar ni escribir. Para ver todos los comentarios de una publicación, abre su enlace con follow. No abras perfiles ni pases a otro grupo: de cada grupo se ocupa un paso.`;
 
-async function decide(ctx: StepContext, s: State, page: Page, level: SiteLevel, site: string, last: boolean) {
+async function decide(ctx: StepContext, s: State, page: Page, level: SiteLevel, site: string, last: boolean, before: Before | null) {
   const can = DOES.filter((d) => (last ? ['finish', 'give_up'].includes(d) : d === 'write' ? levelAllows(level, 'prepare') : d === 'press' ? level === 'execute' : true));
   const ANSWER = shape({ do: { type: 'string', enum: can }, ref: str, value: str, note: str, why: str, text: str, items: list(shape({ title: str, url: str, note: str })), proof: str });
   const input = asObject<StepInput>(ctx.step.input);
   const clean = (t: string) => t.replace(/<\/?pagina>/gi, '');
   const done = ctx.mission.steps.filter((x) => x.position < ctx.step.position && x.output).map((x) => `- ${x.title}: ${asObject<{ text: string }>(x.output).text.slice(0, 600)}`);
+  const news = pointOutNew(page.text, page.url, before);
   const prompt = [
     `Encargo de la persona: ${orderOf(ctx.mission)}`,
     `Tu parte: ${input.instructions}`,
@@ -375,7 +401,7 @@ async function decide(ctx: StepContext, s: State, page: Page, level: SiteLevel, 
     done.length ? `Pasos anteriores:\n${done.join('\n')}` : '',
     s.history.length ? `Lo que ya hiciste aquí:\n${s.history.slice(-12).map((h, i) => `${i + 1}. ${h}`).join('\n')}` : '',
     s.notes.length ? `Tus apuntes:\n${s.notes.join('\n').slice(-6000)}` : '',
-    `Página abierta: ${page.url}\nTítulo: ${clean(page.title)}\n<pagina>\n${clean(page.text)}\n</pagina>`,
+    `Página abierta: ${page.url}\nTítulo: ${clean(page.title)}\n${level === 'read' ? `${news.says}\n` : ''}<pagina>\n${clean(level === 'read' ? news.text : page.text)}\n</pagina>`,
     `Elementos:\n<pagina>\n${clean(page.elements.map(line).join('\n')) || '(ninguno)'}\n</pagina>`,
   ];
   const r = await askJson(ctx.mission.userId, decision, ANSWER, site === FACEBOOK ? `${SYSTEM}\n\n${ON_FACEBOOK}` : SYSTEM, prompt.filter(Boolean).join('\n\n'), `navegador: ${site}`, ctx.mission.id);

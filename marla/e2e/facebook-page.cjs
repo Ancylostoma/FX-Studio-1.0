@@ -87,4 +87,7 @@ exports.myGroups = (mine, suggested) => `<!doctype html><html lang="es"><meta ch
 <div role="main"><h1>Todos los grupos a los que te uniste</h1><div role="list">
 ${mine.map(([path, name]) => `<div role="listitem"><a href="${path}/">${name}</a><div>Última visita: hace 2 días</div><a href="${path}/" aria-label="Ver grupo">Ver grupo</a></div>`).join('')}
 <div role="listitem"><a href="${suggested[0]}/">${suggested[1]}</a><div>12 mil miembros</div><div role="button" aria-label="Unirte al grupo" onclick="window.joined=true">Unirte</div></div></div></div></html>`;
+/** The notifications: each one is a link to what somebody said, with what Facebook adds to follow people. */
+exports.notifications = (items) => `<!doctype html><html lang="es"><meta charset="utf-8"><title>(2) Notificaciones | Facebook</title><style>a{display:block;padding:14px;color:#111}</style>
+<div role="main"><h1>Notificaciones</h1><div role="grid">${items.map(([href, text, ago]) => `<div role="row"><a href="${href}&notif_id=1&ref=notif"><span>${text}</span><br><span>${ago}</span></a></div>`).join('')}</div></div></html>`;
 exports.signIn = '<!doctype html><title>Facebook</title><form><input name="email"><input name="pass" type="password"></form>';

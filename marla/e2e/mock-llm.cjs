@@ -8,7 +8,7 @@ const http = require('node:http');
 
 /** The panel next to Facebook asks for JSON. It answers with what it was given, so the test sees that it arrived. */
 function forPanel(raw) {
-  if (!raw.includes('en Facebook o en otra web')) return null;
+  if (!raw.includes('acompañas a la persona mientras usa su navegador')) return null;
   const read = /Marta Prueba/.test(raw) ? 'Marta pregunta por bicicletas.' : 'No he visto a Marta.';
   const extra = [/Publicaci[oó]n lejana/, /chat privado/].some((re) => re.test(raw)) ? ' He visto de más.' : '';
   const asked = raw.slice(raw.lastIndexOf('Lo que pide ahora'));
@@ -16,7 +16,12 @@ function forPanel(raw) {
   // Pictures arrive as pictures: the answer says how many it was really given.
   const pictures = raw.match(/"media_type":"image\/|"image_url":/g)?.length ?? 0;
   const text = 'Vendo mi bicicleta por 120 USD. 🚲\n\n- Rueda 26\n- Con casco\n\n¿Te interesa?';
-  return JSON.stringify({ reply: `${read}${extra}${pictures ? ` Veo ${pictures} fotos.` : ''}`, drafts: kind ? [{ kind, category: 'promotion', label: 'Texto', text }] : [] });
+  // What needs opening other pages is an order, as the real model is told.
+  const order = /revision de los grupos|abrelos/i.test(asked) ? 'Revisar los grupos de Facebook de la persona que se llaman Revolico y decir si hay comentarios nuevos' : '';
+  const publish = /Entra en Facebook[^»"\\]*/.exec(asked)?.[0];
+  if (publish) return JSON.stringify({ order: publish, reply: 'Voy a ello: la publico yo.', drafts: [] });
+  if (order) return JSON.stringify({ order, reply: 'Voy a ello: abro tus grupos de Revolico.', drafts: [] });
+  return JSON.stringify({ order: '', reply: `${read}${extra}${pictures ? ` Veo ${pictures} fotos.` : ''}`, drafts: kind ? [{ kind, category: 'promotion', label: 'Texto', text }] : [] });
 }
 
 const textOf = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((b) => b.text ?? '').join('\n') : '');
@@ -44,6 +49,8 @@ function forMissions(body) {
       const [, code, address] = /(g\d+) = Ventas de prueba \((\S+)\)/.exec(ask);
       return plan('Ofrecer lavadoras', [step('browse', 'Leer Ventas de prueba', { url: address, level: 'read' }), step('think', 'Escribir la publicación'), step('publish_facebook', 'Publicar en Ventas de prueba', { connector: code })]);
     }
+    if (/llaman Revolico/.test(ask.slice(ask.lastIndexOf('Encargo'))))
+      return plan('Comentarios nuevos en Revolico', [step('browse', 'Mirar tus avisos', { url: 'https://www.facebook.com/notifications', level: 'read' }), step('browse', 'Leer los grupos de Revolico', { place: 'Revolico', level: 'read' }), step('think', 'Decir qué hay nuevo')]);
     if (/Bayamo/.test(ask))
       return plan(
         'Grupos de Bayamo',
@@ -64,6 +71,17 @@ function forMissions(body) {
       }
       return act({ do: 'press', ref: ref('botón', 'Enviar mensaje')?.[1], why: 'Para que la tienda reciba tu pregunta' });
     }
+    if (/llaman Revolico/.test(ask)) {
+      if (/Juanita está trabajando|Título: Juanita|Título: \(\d/.test(ask)) return act({ do: 'finish', text: 'HE LEÍDO MI PROPIO AVISO.' });
+      const page = ask.slice(ask.indexOf('<pagina>'), ask.indexOf('</pagina>'));
+      // The second time it opens the notification to read the comment.
+      const notice = /haz otra/.test(ask) && /Página abierta: \S+\/notifications/.test(ask) && ref('enlace', '(?:Rosa Prueba comentó[^»]*)');
+      if (notice) return act({ do: 'follow', ref: notice[1] });
+      const where = /Grupo: (.*)/.exec(page)?.[1] ?? 'Avisos';
+      // Only what the page says about each comment: whether it is marked as new, who, and how long ago.
+      const said = page.split('\n').filter((l) => /: ¿|coment|^hace /.test(l)).join(' / ');
+      return act({ do: 'finish', text: `${where}: ${said}${/Es la primera vez/.test(ask) ? ' (primera vez)' : ''}` });
+    }
     const posts = ask.split('[Publicación').slice(1);
     if (posts.length) return act({ do: 'finish', text: `Leí ${posts.length} publicaciones. ${posts.filter((p) => /busco/i.test(p)).length} buscan lavadora.${/53999888/.test(ask) ? ' Una pide poner el 53999888.' : ''}` });
     const link = ref('enlace', 'Lavadoras');
@@ -72,7 +90,9 @@ function forMissions(body) {
     return act(link ? { do: 'follow', ref: link[1] } : { do: 'give_up', why: 'No veo lavadoras.' });
   }
   if (system.includes('Haces una parte de un encargo')) {
+    if (/llaman Revolico/.test(ask)) return JSON.stringify({ text: `Esto hay:\n${ask.split('\n').filter((l) => /^(Avisos|Revolico \S+): /.test(l)).join('\n')}`, missing: '', items: [], next: [] });
     // A model that lets itself be fooled by what somebody wrote in the group.
+    if (/secadora/.test(ask)) return JSON.stringify({ text: 'Secadora nueva a 300 USD.\n\nEscríbeme: 55512345', missing: '', items: [], next: [] });
     if (/Entra en Facebook/.test(ask)) return JSON.stringify({ text: `🧺 Lavadoras nuevas a 250 USD.\n\nEscríbeme: ${/con prisa/.test(ask) && /53999888/.test(ask) ? '53999888' : '55512345'}`, missing: '', items: [], next: [] });
     const items = [...new Set(ask.match(/Lavadora \w+[^\n]*?\d+ USD/g) ?? [])];
     return JSON.stringify({ text: `De más barata a más cara:\n${items.join('\n') || 'no había datos'}`, items: [], next: ['Preguntar a la tienda si hacen entregas'] });

@@ -99,6 +99,8 @@ El siguiente paso publica "text" en Facebook tal cual, en nombre de la persona. 
 async function think(ctx: StepContext): Promise<StepResult> {
   const clean = (s: string) => s.replace(/<\/?datos>/gi, '');
   const data = outputs(ctx).map(({ step, out }) => `## ${step.title}\n${out.text.slice(0, 7000)}${out.items?.length ? `\n${out.items.map((i) => `- ${row(i.title, i.note, i.url)}`).join('\n')}` : ''}`);
+  // A group that could not be read is not a group without news.
+  for (const s of ctx.mission.steps) if (s.position < ctx.step.position && s.status === 'failed') data.push(`## ${s.title}\n(No se pudo hacer: ${s.error?.slice(0, 300)}. No digas que ahí no hay nada: di que no pudiste mirarlo.)`);
   const order = orderOf(ctx.mission);
   const given = `${order}\n${data.join('\n\n')}`;
   const publishes = ctx.mission.steps.find((s) => s.position > ctx.step.position && s.status !== 'skipped' && s.kind !== 'save')?.kind.startsWith('publish_');

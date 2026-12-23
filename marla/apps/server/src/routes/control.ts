@@ -35,7 +35,8 @@ async function view(missions: WithSteps[]) {
     cost: costs.get(m.id) ?? { usd: 0, inputTokens: 0, outputTokens: 0, requests: 0 },
     steps: m.steps.map(({ state, attempts: _a, ...s }) => {
       const manual = (state as { manual?: { url: string; capture: boolean; resume: boolean } } | null)?.manual;
-      return { ...s, manual: manual ? { url: manual.url, capture: manual.capture, resume: manual.resume } : null };
+      const { marks: _m, ...output } = (s.output ?? {}) as { marks?: string[] };
+      return { ...s, output: s.output && output, manual: manual ? { url: manual.url, capture: manual.capture, resume: manual.resume } : null };
     }),
   }));
 }

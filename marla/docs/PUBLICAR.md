@@ -26,6 +26,10 @@ Se activa una vez en *Publicaciones* o en *Centro de control*. Eliges dónde (gr
 
 Después basta con una orden: *«Entra en Facebook, mira qué busca la gente en Ventas Holguín y publica mi oferta: lavadoras a 250 USD, teléfono 5…»*. Juanita abre Facebook en tu Chrome, lee, escribe, pone las fotos que adjuntaste, publica y te cuenta en el chat cómo quedó. No te enseña el plan ni te pide el visto bueno.
 
+**La orden vale escrita donde sea:** en el chat (también desde el móvil), en *Encargos* o en la pestaña *Hablar* del panel. Si pides algo que no está en la pantalla, no te contesta que abras tú la página: la abre ella y te deja el resultado debajo de tu mensaje.
+
+Si das una orden sin haberlo activado, el encargo se para antes de abrir Facebook y enseña el botón **Activar «Facebook automático»**. Al activarlo sigue solo.
+
 Al activarlo abre tu lista de grupos y los apunta, para que puedas nombrarlos.
 
 **Pregunta igualmente cuando:**
@@ -39,7 +43,22 @@ Al activarlo abre tu lista de grupos y los apunta, para que puedas nombrarlos.
 
 Lee como mucho 8 páginas por paso y 60 al día (`FACEBOOK_PAGES_PER_DAY`). No abre mensajes, ajustes ni pagos. Lo que lee se borra al terminar; queda el resumen.
 
-Hace falta la extensión 1.4.0, el ordenador encendido, Chrome abierto y la sesión de Facebook iniciada. Facebook se abre en una pestaña **delante**, porque en una oculta no se dibuja entero.
+Hace falta la extensión 1.5.0, el ordenador encendido, Chrome abierto y la sesión de Facebook iniciada. Facebook se abre en una pestaña **delante**, porque en una oculta no se dibuja entero.
+
+### «Juanita está trabajando»: el aviso de la pestaña
+
+La pestaña donde trabaja lleva una barra en el borde superior, y el mismo texto en su título, con lo que hace en cada momento: *Buscando tus grupos*, *Mirando tus avisos*, *Leyendo Revolico Holguín*, *Escribiendo la publicación*, *Poniendo las fotos*, *Publicando y comprobando que sale*… Cambia a *Juanita te necesita* cuando le falta algo que solo puedes hacer tú, y a *He terminado* al acabar. El botón **«Parar»** de la barra corta ese encargo; lo que ya hubiera salido no se deshace.
+
+### Revisar grupos: «¿hay comentarios nuevos?»
+
+*«Revisa los grupos de Revolico por si hay comentarios nuevos»* hace esto, sin preguntar nada más si tienes el permiso:
+
+1. Mira tus avisos de Facebook, que es donde salen los comentarios a tus publicaciones.
+2. Abre, uno por uno, tus grupos que se llaman así (6 como mucho por encargo, primero los que lleva más tiempo sin mirar). Si no sabe cuáles son, lee antes tu lista de grupos.
+3. Marca como «(nuevo)» lo que no estaba la última vez. Para eso guarda una huella de cada línea, no el texto. La primera vez no puede saber qué es nuevo y lo dice.
+4. Te lo resume. Si un grupo no se pudo leer, lo dice y sigue con los demás.
+
+Lee, no contesta. «Los grupos de Revolico» son grupos de Facebook; en la web revolico.com no trabaja, porque sus normas lo prohíben.
 
 ## Cómo se usa
 
@@ -109,13 +128,14 @@ Desde el móvil funciona igual. En un grupo o en el perfil, la publicación la h
 | 17 | Las fotos siguen al reintentar | `test/services/publications`, `test/services/media` |
 | 18 | 50 personas a la vez, cada una con lo suyo | `test/services/publications` |
 
-«Facebook automático» se prueba en `e2e/auto.cjs` (permiso, una orden desde el móvil, lectura, publicación con foto, un teléfono ajeno, sesión cerrada y apagado) y en `test/services/facebookAuto`. También con una imitación de Facebook y con un modelo simulado.
+«Facebook automático» se prueba en `e2e/auto.cjs` (permiso, una revisión pedida en el panel, lo nuevo en la segunda, el aviso de la pestaña y su botón «Parar», una orden desde el móvil, otra de publicar desde el panel, lectura, publicación con foto, un teléfono ajeno, sesión cerrada y apagado) y en `test/services/facebookAuto`. También con una imitación de Facebook y con un modelo simulado.
 
 `e2e/composer.cjs` y `e2e/auto.cjs` también pueden usar Lexical, el editor de textos de Meta (`E2E_EDITOR`).
 
 ## Sin comprobar
 
 - **facebook.com real.** Los nombres de los botones se eligieron por cómo los lee un lector de pantalla en español e inglés. Si Facebook los cambia o ignora los clics de un programa, Juanita se para, lo dice y deja el texto y las fotos para copiar.
+- **Los avisos y los comentarios del Facebook real.** Se leen por su estructura y su texto. Si Facebook los presenta de otra forma, puede faltar alguno: el resumen dice qué páginas miró.
 - **Cómo planifica Claude un encargo de Facebook de verdad.** Las pruebas usan un modelo simulado; las reglas que impiden publicar algo raro están en el servidor y no dependen de él.
 - **Una Página real de Meta.** La descripción de las fotos (`alt_text_custom`) no está confirmada en su documentación: si Meta la rechaza, se publica sin ella.
 - **El selector de fotos en un Android físico.** El APK compila con él; en Android 10 o posterior no pide permisos.

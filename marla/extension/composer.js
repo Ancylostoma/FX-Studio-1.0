@@ -10,7 +10,7 @@
 (() => {
 const fb = globalThis.juanitaFacebook;
 if (fb.start) return;
-const { wait, same, labelOf, textOf, write } = fb;
+const { titleOf, wait, same, labelOf, textOf, write } = fb;
 
 /** The tests make it shorter. */
 const PATIENCE = 1;
@@ -79,7 +79,7 @@ function context() {
   const b = barrier();
   const id = groupId();
   const type = id ? 'facebook_group' : /^\/(home\.php)?$/.test(location.pathname) ? 'facebook_profile' : null;
-  const title = document.title.replace(/^\(\d+\+?\)\s*/, '').replace(/\s*\|\s*Facebook$/, '');
+  const title = titleOf().replace(/\s*\|\s*Facebook$/, '');
   const name = id ? (clean(document.querySelector('[role="main"] h1')?.innerText) || title) : type ? 'Mi perfil' : title;
   return { url: location.href, type, id, name: name.slice(0, 150), title, code: b?.code ?? 'ok', reason: b?.message ?? null, box: Boolean(opener()) };
 }

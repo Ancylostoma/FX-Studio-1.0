@@ -95,15 +95,18 @@ export async function claimJob(device: BrowserDevice): Promise<BrowserJob | null
 export const giveBack = (device: BrowserDevice, last?: string) =>
   prisma.browserJob.updateMany({ where: { deviceId: device.id, status: 'leased', ...(last ? { id: { not: last } } : {}) }, data: { status: 'queued', leaseUntil: null, attempts: { decrement: 1 } } });
 
-/** Waits a little for a job while a mission is under way, so that each step does not take half a minute. */
-export async function waitForJob(device: BrowserDevice, seconds: number, gone: () => boolean): Promise<BrowserJob | null> {
+/**
+ * Waits a little for a job while a mission is under way, so that each step does not take half a minute. `changed`
+ * says if there is already something that the browser does not know: what happened before it asked gives no event.
+ */
+export async function waitForJob(device: BrowserDevice, seconds: number, gone: () => boolean, changed: () => Promise<boolean>): Promise<BrowserJob | null> {
   const until = Date.now() + seconds * 1000;
   let over = false;
   for (;;) {
     if (gone()) return null;
     const job = await claimJob(device);
     const left = until - Date.now();
-    if (job || left <= 0 || over) return job;
+    if (job || left <= 0 || over || (await changed())) return job;
     await new Promise<void>((resolve) => {
       const finish = () => {
         clearTimeout(timer);
@@ -111,9 +114,9 @@ export async function waitForJob(device: BrowserDevice, seconds: number, gone: (
         resolve();
       };
       const off = onUserEvent(device.userId, (e) => {
-        // A mission that ended or waits for the person: the browser must say so now, not when the time is up.
-        // Nor when there is a publication to take, which is not one of these jobs.
-        over ||= e.type === 'automation' || (e.type === 'publication' && e.status === 'ready_to_publish') || (e.type === 'mission' && !['planning', 'ready', 'running', 'verifying'].includes(e.status));
+        // A mission that begins another step, ended or waits for the person: the browser must say so now, not when
+        // the time is up. The same when there is a publication to take, which is not one of these jobs.
+        over ||= e.type === 'automation' || (e.type === 'publication' && e.status === 'ready_to_publish') || (e.type === 'mission' && !['planning', 'ready', 'verifying'].includes(e.status));
         if (over || (e.type === 'browser' && e.change === 'job')) finish();
       });
       const timer = setTimeout(finish, Math.min(left, 5000));

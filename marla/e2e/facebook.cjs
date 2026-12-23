@@ -92,10 +92,9 @@ run('Facebook panel test', async (dir, after) => {
   // Looking for groups: the person opens the search and reads it to Juanita, who compares and makes the list.
   await panel.getByRole('tab', { name: /Encargos/ }).click();
   await panel.getByLabel('¿Qué te encargo?').fill('Busca grupos de compraventa de Bayamo y hazme una lista para unirme');
-  await panel.getByRole('button', { name: 'Preparar el plan' }).click();
+  await panel.getByRole('button', { name: 'Encargar' }).click();
   const mission = panel.getByRole('region', { name: 'Grupos de Bayamo' });
   await mission.getByText('Unirme sola a los grupos').waitFor();
-  await mission.getByRole('button', { name: 'Empezar' }).click();
   await facebook.goto(`${origin}/search/groups/?q=bayamo`);
   await mission.getByRole('button', { name: 'Leer lo que veo' }).click();
   await mission.getByText('Llevo 2 grupos.', { exact: false }).waitFor();

@@ -502,6 +502,13 @@ registerActionExecutor(PAGE_PUBLISH, async (payload, c: ConnectorAccount | null)
 
 /* ------------------------------ Groups and profile: the person's browser ------------------------------ */
 
+/** Whether this browser could take one now: there is one waiting, and none under way. */
+export async function publicationReady(device: BrowserDevice): Promise<boolean> {
+  if (!versionAtLeast(device.version, COMPOSER_VERSION)) return false;
+  const all = await prisma.publication.findMany({ where: { userId: device.userId, way: 'browser', status: { in: ['ready_to_publish', 'publishing'] } }, select: { status: true } });
+  return all.length > 0 && all.every((p) => p.status === 'ready_to_publish');
+}
+
 /** The next publication for this browser. `last` is the last one that reached it: any other got lost on the way. */
 export async function claimForBrowser(device: BrowserDevice, last?: string) {
   if (!versionAtLeast(device.version, COMPOSER_VERSION)) return null;
@@ -516,6 +523,8 @@ export async function claimForBrowser(device: BrowserDevice, last?: string) {
   await publishEvent(device.userId, { type: 'publication', publicationId: next.id, status: 'publishing' });
   return {
     id: next.id,
+    /** Its mission works in a tab of its own. */
+    missionId: next.missionId,
     mode: next.mode as 'prepare' | 'publish',
     text: next.text,
     destination: { type: next.destinationType, name: next.destinationName, url: next.destinationUrl },
