@@ -22,7 +22,7 @@ export default function AdsPage() {
   const tab: Tab = wanted === 'mine' || wanted === 'review' ? wanted : 'create';
   const setTab = (next: Tab) => setParams({ tab: next });
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-4">
+    <div className="mx-auto flex max-w-6xl flex-col gap-4">
       <PageHeader title={t('nav.ads')} subtitle={t('ads.subtitle')} />
       <Notice>{t('ads.honest')}</Notice>
       <Tabs

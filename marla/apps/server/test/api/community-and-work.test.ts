@@ -170,6 +170,28 @@ describe('tasks, schedules, documents, dashboard and briefing', () => {
     expect(JSON.stringify(b.json())).toContain('Pagar matrícula');
   });
 
+  it('tells the last things that Juanita did, each one once, and only to their owner', async () => {
+    const { user, auth } = await createUser();
+    const other = await createUser();
+    const at = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+    const [talk, order] = await Promise.all(['Ideas de regalo', 'Revisa los grupos'].map((title) => prisma.conversation.create({ data: { userId: user.id, title } })));
+    const run = { userId: user.id, trigger: 'chat', status: 'completed' as const, input: 'x' };
+    await prisma.agentRun.create({ data: { ...run, conversationId: talk!.id, output: 'Antes', createdAt: at(9), finishedAt: at(9) } });
+    await prisma.agentRun.create({ data: { ...run, conversationId: talk!.id, output: '## Tres ideas [Sugerencia]\n- Un libro', createdAt: at(3), finishedAt: at(3) } });
+    await prisma.agentRun.create({ data: { ...run, conversationId: order!.id, output: 'Me pongo a ello', createdAt: at(2), finishedAt: at(2) } });
+    await prisma.mission.create({ data: { userId: user.id, conversationId: order!.id, goal: 'Revisa los grupos', title: 'Revisar los grupos', status: 'completed', result: 'Hay **dos** comentarios nuevos' } });
+    await prisma.publication.create({ data: { userId: user.id, text: 'Vendo una bicicleta', destinationType: 'facebook_group', destinationName: 'Ventas', status: 'published', updatedAt: at(5) } });
+    const recent = async (headers: object) => (await app.inject({ method: 'GET', url: '/api/dashboard', headers: headers as Record<string, string> })).json().recent;
+    const list = await recent(auth);
+    expect(list.map((r: { title: string; detail: string }) => [r.title, r.detail])).toEqual([
+      ['Revisar los grupos', 'Hay dos comentarios nuevos'], // and not its conversation as well
+      ['Ideas de regalo', 'Tres ideas'],
+      ['Vendo una bicicleta', 'Ventas'],
+    ]);
+    expect(list[1].link).toBe(`/assistant/${talk!.id}`);
+    expect(await recent(other.auth)).toEqual([]);
+  });
+
   it('exports and deletes the account with password + confirmation', async () => {
     const { user, auth } = await createUser();
     await prisma.task.create({ data: { userId: user.id, title: 'Mía' } });

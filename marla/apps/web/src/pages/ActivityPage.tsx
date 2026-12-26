@@ -16,7 +16,7 @@ export default function ActivityPage() {
   const tab = (params.get('tab') as Tab) || (runId ? 'runs' : 'timeline');
   const setTab = (v: Tab) => setParams({ tab: v });
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="mx-auto max-w-6xl">
       <PageHeader title={t('nav.activity')} />
       <Tabs
         value={tab}

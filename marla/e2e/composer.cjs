@@ -224,9 +224,10 @@ run('Facebook composer test', async (dir, after) => {
   step('From the phone');
   await at('/groups/ventas');
   await app.goto(`${BASE}/#/facebook`);
+  await app.locator('details').filter({ hasText: 'Añadir un grupo' }).evaluate((d) => (d.open = true));
   await app.getByLabel('Nombre').fill('Ventas de prueba');
   await app.getByLabel(/Enlace del grupo|URL del grupo/).fill('https://www.facebook.com/groups/ventas');
-  await app.getByRole('button', { name: 'Registrar grupo' }).click();
+  await app.getByRole('button', { name: 'Añadir', exact: true }).click();
   await app.getByRole('link', { name: 'Preparar publicación' }).waitFor();
   const mobile = await chromium.launch();
   after(() => mobile.close());
@@ -236,6 +237,7 @@ run('Facebook composer test', async (dir, after) => {
   await phone.goto(`${BASE}/#/assistant`);
   await phone.getByRole('button', { name: 'Nueva conversación' }).first().click();
   const gallery = phone.waitForEvent('filechooser');
+  await phone.getByRole('button', { name: 'Adjuntar', exact: true }).click();
   await phone.getByRole('button', { name: 'Adjuntar fotografías' }).click();
   await (await gallery).setFiles([file('silla.png', 180, 120, 60), file('mesa.png', 90, 60, 40), file('sobra.png', 0, 0, 0)]);
   await phone.getByText('Subida').nth(2).waitFor();

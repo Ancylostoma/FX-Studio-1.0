@@ -58,7 +58,7 @@ export class GraphError extends HttpError {
 }
 
 function explain(code: number | null, said: string): string {
-  if (code === 190 || code === 102) return 'La conexión con Meta ha caducado o se quitó. Vuelve a conectar «Páginas de Facebook» en Aplicaciones conectadas.';
+  if (code === 190 || code === 102) return 'La conexión con Meta ha caducado o se quitó. Vuelve a conectar «Páginas de Facebook» en Conexiones.';
   if (code === 10 || (code !== null && code >= 200 && code <= 299)) return `Meta no da permiso para esto con tu cuenta o tu aplicación (${said}).`;
   if (code === 506) return 'Meta dice que esta publicación es igual a la última. Cambia algo del texto antes de repetirla.';
   if (code === 368) return `Meta ha bloqueado esta acción por ahora (${said}). No insistas: espera y revisa los avisos de tu Página.`;

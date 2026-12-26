@@ -7,7 +7,7 @@
  */
 globalThis.juanitaSign ??= (() => {
   const HEAD = { working: 'Juanita está trabajando', waits: 'Juanita te necesita', over: 'Juanita' };
-  const COLOR = { working: '#4338ca', waits: '#92400e', over: '#065f46' };
+  const COLOR = { working: '#6d28d9', waits: '#92400e', over: '#065f46' };
   const NAMED = /^Juanita: .*? — /;
   const host = document.createElement('juanita-sign');
   const root = host.attachShadow({ mode: 'closed' });

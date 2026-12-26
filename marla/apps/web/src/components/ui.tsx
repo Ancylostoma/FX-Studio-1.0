@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { AlertTriangle, Loader2, X } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Loader2, X } from 'lucide-react';
 import { useI18n } from '../i18n/index.tsx';
 import { errMsg } from '../lib/api.ts';
 
@@ -42,7 +42,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 
 export function Card({ title, actions, children, className = '' }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 ${className}`}>
+    <section className={`rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 ${className}`}>
       {(title || actions) && (
         <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
           {title && <h2 className="text-base font-semibold">{title}</h2>}
@@ -51,6 +51,29 @@ export function Card({ title, actions, children, className = '' }: { title?: Rea
       )}
       {children}
     </section>
+  );
+}
+
+/** Something that is there but not in the way: only its title, until the person opens it. */
+export function Fold({ title, hint, icon, badge, open = false, id, children }: { title: ReactNode; hint?: ReactNode; icon?: ReactNode; badge?: ReactNode; open?: boolean; id?: string; children: ReactNode }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  // It opens when asked to, and the person can close it again.
+  useEffect(() => {
+    if (ref.current && open) ref.current.open = true;
+  }, [open]);
+  return (
+    <details ref={ref} id={id} className="group scroll-mt-4 rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl p-4 [&::-webkit-details-marker]:hidden">
+        {icon && <span className="shrink-0 text-brand-600">{icon}</span>}
+        <span className="min-w-0 flex-1">
+          <h2 className="text-base font-semibold">{title}</h2>
+          {hint && <span className="block text-xs text-slate-500">{hint}</span>}
+        </span>
+        {badge}
+        <ChevronDown className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="px-4 pb-4">{children}</div>
+    </details>
   );
 }
 

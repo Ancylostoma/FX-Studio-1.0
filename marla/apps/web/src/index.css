@@ -1,15 +1,39 @@
 @import "tailwindcss";
 
+/* The person chooses in Ajustes: dark (as it comes), light, or as the phone or the computer. See lib/theme.ts. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
-  --color-brand-50: #eef2ff;
-  --color-brand-100: #e0e7ff;
-  --color-brand-500: #6366f1;
-  --color-brand-600: #4f46e5;
-  --color-brand-700: #4338ca;
+  --color-brand-50: #f5f0ff;
+  --color-brand-100: #ebe1ff;
+  --color-brand-300: #c4a5ff;
+  --color-brand-500: #8b5cf6;
+  --color-brand-600: #7c3aed;
+  --color-brand-700: #6d28d9;
+  /* The greys of the whole app, towards the night blue of the drawing. */
+  --color-slate-50: #f7f7fd;
+  --color-slate-100: #eeeefa;
+  --color-slate-200: #dedff0;
+  --color-slate-300: #c3c5de;
+  --color-slate-400: #9a9cc0;
+  --color-slate-500: #65678e;
+  --color-slate-600: #4c4e74;
+  --color-slate-700: #2b2f58;
+  --color-slate-800: #191e3e;
+  --color-slate-900: #080c20;
+  --color-slate-950: #01040f;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 @layer base {
+  :root {
+    color-scheme: light;
+  }
+  .dark {
+    color-scheme: dark;
+    /* The same class is read on white and on the night blue: here it needs to be lighter. */
+    --color-slate-500: #9295ba;
+  }
   html,
   body,
   #root {
@@ -44,6 +68,47 @@
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+@layer components {
+  /* A small window next to its button: the browser opens it, and closes it with a touch outside. */
+  .menu {
+    @apply fixed inset-auto m-0 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100;
+  }
+}
+
+@layer components {
+  /* Thin, in the colour of its text. */
+  .bar {
+    @apply block h-1.5 w-full appearance-none overflow-hidden rounded-full bg-slate-200 text-brand-500 dark:bg-slate-800;
+  }
+  .bar::-webkit-progress-bar {
+    background: transparent;
+  }
+  .bar::-webkit-progress-value {
+    border-radius: 9999px;
+    background: currentColor;
+  }
+  .bar::-moz-progress-bar {
+    background: currentColor;
+  }
+}
+
+@layer utilities {
+  .dark .text-brand-600 {
+    color: var(--color-brand-300);
+  }
+  .dark .text-red-600 {
+    color: var(--color-red-400);
+  }
+  .dark .text-amber-600,
+  .dark .text-amber-700 {
+    color: var(--color-amber-300);
+  }
+  .dark .text-emerald-600,
+  .dark .text-emerald-700 {
+    color: var(--color-emerald-400);
   }
 }
 

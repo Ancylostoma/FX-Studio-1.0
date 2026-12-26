@@ -50,6 +50,7 @@ run('Facebook panel test', async (dir, after) => {
   await panel.getByRole('button', { name: 'Abrir Juanita' }).waitFor();
 
   await app.goto(`${BASE}/#/facebook`);
+  await app.locator('summary').filter({ hasText: 'Juanita dentro de Facebook' }).click();
   await app.getByRole('button', { name: 'Conectar la extensión' }).click();
   await app.getByText(/^Conectada\./).waitFor();
   await app.screenshot({ path: path.join(OUT, '13-facebook-connect.png') });

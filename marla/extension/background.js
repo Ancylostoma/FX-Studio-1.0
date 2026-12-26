@@ -457,7 +457,7 @@ chrome.notifications.onClicked.addListener(async (id) => {
 });
 
 async function badge({ asks = 0, paused, stopped, off }) {
-  const [text, color, title] = stopped ? ['■', '#b91c1c', 'Juanita: todo parado'] : off ? ['!', '#b45309', 'Juanita: sin conexión'] : paused ? ['II', '#475569', 'Juanita: este navegador está en pausa'] : asks ? [String(asks), '#4f46e5', `Juanita: ${asks} ${asks === 1 ? 'cosa te espera' : 'cosas te esperan'}`] : ['', '#4f46e5', 'Abrir Juanita'];
+  const [text, color, title] = stopped ? ['■', '#b91c1c', 'Juanita: todo parado'] : off ? ['!', '#b45309', 'Juanita: sin conexión'] : paused ? ['II', '#475569', 'Juanita: este navegador está en pausa'] : asks ? [String(asks), '#7c3aed', `Juanita: ${asks} ${asks === 1 ? 'cosa te espera' : 'cosas te esperan'}`] : ['', '#7c3aed', 'Abrir Juanita'];
   await chrome.action.setBadgeText({ text });
   await chrome.action.setBadgeBackgroundColor({ color });
   await chrome.action.setTitle({ title });

@@ -450,3 +450,28 @@ export interface DocumentItem {
   text?: string;
   createdAt: string;
 }
+
+/** Something that Juanita did, is doing or could not do, for the list in the home page. */
+export interface Recent {
+  id: string;
+  kind: 'mission' | 'publication' | 'chat' | 'review';
+  title: string;
+  detail: string | null;
+  status: string;
+  at: string;
+  link: string;
+}
+
+export interface Dashboard {
+  user: { name: string; timezone: string; automationStopped: boolean; aiConsent: boolean };
+  priorities: Task[];
+  upcoming: Task[];
+  approvals: Approval[];
+  alerts: Notification[];
+  recent: Recent[];
+  nextSchedule: { id: string; name: string; nextRunAt: string; description: string } | null;
+  briefing: Briefing | null;
+  connectors: { id: string; type: string; label: string; status: string; lastError: string | null; aiAllowed: boolean }[];
+  unreadNotifications: number;
+  setup: { hasProvider: boolean; hasConnector: boolean; failingSchedules: number };
+}

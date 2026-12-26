@@ -22,7 +22,7 @@ Unirse a grupos, comentar, reaccionar y escribir mensajes siguen siendo cosa tuy
 
 ## Facebook automático: un permiso y después solo órdenes
 
-Se activa una vez en *Publicaciones* o en *Centro de control*. Eliges dónde (grupos, perfil, Páginas), cuántas publicaciones al día (5 si no lo cambias) y durante cuántos días (30; 90 como mucho).
+Se activa una vez en *Publicaciones* o en *Encargos → Permisos*. Eliges dónde (grupos, perfil, Páginas), cuántas publicaciones al día (5 si no lo cambias) y durante cuántos días (30; 90 como mucho).
 
 Después basta con una orden: *«Entra en Facebook, mira qué busca la gente en Ventas Holguín y publica mi oferta: lavadoras a 250 USD, teléfono 5…»*. Juanita abre Facebook en tu Chrome, lee, escribe, pone las fotos que adjuntaste, publica y te cuenta en el chat cómo quedó. No te enseña el plan ni te pide el visto bueno.
 
@@ -109,7 +109,7 @@ Desde el móvil funciona igual. En un grupo o en el perfil, la publicación la h
 
 - **Cada vez** (por defecto).
 - **«Facebook automático»:** un permiso para tus grupos, tu perfil y tus Páginas, cuando tú das la orden.
-- **Con límites, para una sola Página conectada:** Página, tipo de contenido, si puede llevar fotos y cuántas, veces en total y al día, horario y fecha de fin. Se ve y se quita en *Centro de control → Permisos*.
+- **Con límites, para una sola Página conectada:** Página, tipo de contenido, si puede llevar fotos y cuántas, veces en total y al día, horario y fecha de fin. Se ve y se quita en *Encargos → Permisos*.
 
 ## Las fotos
 
@@ -155,4 +155,4 @@ Desde el móvil funciona igual. En un grupo o en el perfil, la publicación la h
 - **Una Página real de Meta.** La descripción de las fotos (`alt_text_custom`) no está confirmada en su documentación: si Meta la rechaza, se publica sin ella.
 - **El selector de fotos en un Android físico.** El APK compila con él; en Android 10 o posterior no pide permisos.
 
-Para probar una Página de verdad: crea una Página de pruebas, conéctala en *Aplicaciones conectadas* y publica primero un texto, luego una foto y luego tres.
+Para probar una Página de verdad: crea una Página de pruebas, conéctala en *Conexiones* y publica primero un texto, luego una foto y luego tres.

@@ -288,10 +288,10 @@ export function settlePlan(raw: Raw, connectors: Usable[], groups: Groups = {}):
       case 'check':
       case 'publish_page': {
         const c = connectorOf(s.connector);
-        if (!c) leaveOut(title, 'Ese servicio no está conectado con Juanita.', 'Conéctalo en Aplicaciones conectadas y repite el encargo.');
+        if (!c) leaveOut(title, 'Ese servicio no está conectado con Juanita.', 'Conéctalo en Conexiones y repite el encargo.');
         else if (s.kind === 'check') add('check', 'read', { connectorId: c.id });
         else if (c.type !== 'facebook_pages') leaveOut(title, `${c.label} no es una Página de Facebook.`, 'Juanita te deja el texto preparado para que lo publiques tú.');
-        else if (!c.action) leaveOut(title, `${c.label} no tiene activado el permiso de acciones.`, 'Actívalo en Aplicaciones conectadas.');
+        else if (!c.action) leaveOut(title, `${c.label} no tiene activado el permiso de acciones.`, 'Actívalo en Conexiones.');
         else add('publish_page', 'execute', { connectorId: c.id });
         break;
       }

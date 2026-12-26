@@ -10,7 +10,7 @@
 | **Totalmente operativo** | Probado de punta a punta con cuenta real, incluidas las acciones aprobadas. |
 | **Bloqueado** | No es posible por una restricción de la plataforma. |
 
-**A fecha de esta versión, ningún conector ha pasado de "Probado con datos simulados".** No se ha usado ninguna credencial real durante el desarrollo. Cada instalación pasa a "Conectado" cuando su propietario añade sus credenciales; la pantalla *Aplicaciones conectadas* muestra el estado de ejecución real de cada cuenta (última comprobación, último error, desconectado).
+**A fecha de esta versión, ningún conector ha pasado de "Probado con datos simulados".** No se ha usado ninguna credencial real durante el desarrollo. Cada instalación pasa a "Conectado" cuando su propietario añade sus credenciales; la pantalla *Conexiones* muestra el estado de ejecución real de cada cuenta (última comprobación, último error, desconectado).
 
 | Conector | Estado del código | Autenticación | Lectura autónoma | Acciones (siempre con aprobación) |
 |---|---|---|---|---|
@@ -34,7 +34,7 @@
 
 **Autorizar con token personal (lo más simple):**
 1. En Canvas: *Cuenta → Configuración → Nuevo token de acceso*. Algunas instituciones lo desactivan.
-2. En Juanita: *Aplicaciones conectadas → Canvas LMS*, pon la URL (`https://tuinstitucion.instructure.com`) y el token.
+2. En Juanita: *Conexiones → Canvas LMS*, pon la URL (`https://tuinstitucion.instructure.com`) y el token.
 
 **Autorizar con OAuth2:** el administrador de Canvas de tu institución crea una *Developer Key* con la URI de redirección `${PUBLIC_API_URL}/api/oauth/callback`. Después, en el servidor: `CANVAS_OAUTH_CLIENT_ID`, `CANVAS_OAUTH_CLIENT_SECRET` y `CANVAS_OAUTH_BASE_URL`.
 
@@ -48,7 +48,7 @@ Documentación oficial: https://developerdocs.instructure.com/services/canvas
 
 **Conectar:**
 1. En el ordenador donde está instalada Juanita, abre `http://localhost:8787` (Canva devuelve la respuesta a esa dirección, así que desde el móvil no funciona este paso; una vez conectado, sí se usa desde el móvil).
-2. *Aplicaciones conectadas → Canva → Conectar*. Inicias sesión en la web de Canva y aceptas. Juanita nunca ve tu contraseña.
+2. *Conexiones → Canva → Conectar*. Inicias sesión en la web de Canva y aceptas. Juanita nunca ve tu contraseña.
 3. En la tarjeta de Canva, *Activar lo recomendado* y después el permiso *Enviar datos a la IA*.
 
 **Permisos recomendados:** lectura para buscar, leer y consultar; aprobación para `create-design` y `export-design`; todo lo demás (comentar, mover, editar, borrar…) queda bloqueado hasta que lo cambies en *Herramientas MCP*. Las herramientas nuevas que Canva publique empiezan bloqueadas.
@@ -101,7 +101,7 @@ Qué hace la sección **Anuncios** (y `create_ad` / `list_ads` en el chat):
 - **Publica lo que apruebes.** Abre el cuadro, escribe el texto, pone las fotos y pulsa «Publicar» una vez, solo después de «Publicar ahora» en Juanita o de una orden tuya con «Facebook automático». «Preparar en Facebook» llega hasta el último paso y lo deja ahí. Ver [docs/PUBLICAR.md](docs/PUBLICAR.md).
 - **Comentarios, respuestas y correcciones:** los escribe en el cuadro que la persona abrió, y el botón lo pulsa ella.
 - **Riesgo que hay que conocer:** Meta [solo permite](https://developers.facebook.com/docs/development/terms-and-policies/automated-data-collection/) que un programa acceda a sus datos por su API o con permiso escrito, y ha demandado a empresas cuyas extensiones [recogían datos](https://about.fb.com/news/2021/01/combating-scraping-by-malicious-browser-extensions/). Leer una pantalla a petición de su dueño no es lo mismo, pero Meta no lo autoriza expresamente, y publicar con un programa en un grupo o en el perfil, tampoco. Podría limitar la cuenta.
-- **Conexión:** en *Centro de control* o en *Comunidades de Facebook* → «Conectar la extensión». Si Juanita está en otra dirección, «Conectar con un código». «Desconectar» está en la pestaña *Permisos* del panel y en *Centro de control*.
+- **Conexión:** en *Encargos* o en *Comunidades* → «Conectar la extensión». Si Juanita está en otra dirección, «Conectar con un código». «Desconectar» está en la pestaña *Permisos* del panel y en *Encargos → Permisos*.
 - **Sin comprobar:** la página real de Facebook, que no es accesible desde el entorno de desarrollo. Está probada contra una imitación (`e2e/facebook.cjs`, `e2e/composer.cjs`, `e2e/auto.cjs`), también con Lexical, el editor de textos de Meta. Si Facebook no acepta el texto, el panel lo dice y queda el botón de copiar.
 
 **En Revolico.** Abre el sitio y, cuando la persona lo pide, escribe título, descripción, precio, moneda y teléfono en el formulario que tiene delante. **Nunca pulsa Publicar, ni renueva, ni navega por el sitio.** Con el texto seleccionado en cualquier página, el menú del botón derecho lo lleva a Juanita para revisarlo o responderlo.

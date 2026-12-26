@@ -1,13 +1,13 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, ClipboardCopy, ExternalLink, FileUp, Megaphone, MessageSquareReply, Plus, Sparkles, Trash2, Users, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ClipboardCopy, ExternalLink, FileUp, Megaphone, MessageSquareReply, Plug, Plus, Search, Sparkles, Trash2, Users, XCircle } from 'lucide-react';
 import { api, errMsg } from '../lib/api.ts';
 import { ConnectBrowser } from '../components/browser.tsx';
 import { isNative } from '../lib/platform.ts';
 import { useI18n } from '../i18n/index.tsx';
 import type { Connector, Draft } from '../lib/types.ts';
-import { Badge, Button, Card, EmptyState, ErrorState, Field, Markdown, Notice, PageHeader, Spinner, Tabs } from '../components/ui.tsx';
+import { Badge, Button, Card, EmptyState, ErrorState, Field, Fold, Markdown, Notice, PageHeader, Spinner, Tabs } from '../components/ui.tsx';
 import { When } from '../components/common.tsx';
 
 interface Capability {
@@ -90,68 +90,72 @@ export default function FacebookPage() {
   return (
     <div className="mx-auto max-w-6xl">
       <PageHeader title={t('nav.facebook')} />
-      <div className="mb-4">
-        <Notice tone="amber" icon={<AlertTriangle className="h-4 w-4" />}>
-          {t('fb.honest')}
-        </Notice>
-      </div>
-      {!isNative && (
-        <div className="mb-4">
-          <Card title={t('fb.ext')}>
-            <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">{t('fb.extWhat')}</p>
-            <ConnectBrowser />
-            <p className="mt-3 text-xs text-slate-500">{t('fb.extRisk')}</p>
-          </Card>
+      {/* On the phone the chosen group goes right under the list, before what is folded. */}
+      <div className="grid gap-4 lg:grid-cols-[18rem_1fr] lg:grid-rows-[auto_1fr]">
+        <Card title={t('fb.groups')}>
+          {groups.isLoading && <Spinner />}
+          {groups.isError && <ErrorState error={groups.error} onRetry={() => void groups.refetch()} />}
+          <ul className="flex flex-col gap-1">
+            {groups.data?.map((g) => (
+              <li key={g.id}>
+                <button
+                  type="button"
+                  onClick={() => setSelected(g.id)}
+                  className={`w-full rounded-lg px-3 py-2 text-left text-sm ${current?.id === g.id ? 'bg-brand-50 dark:bg-brand-600/20' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                >
+                  <div className="font-medium">{g.name}</div>
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {g.membership === 'member' ? <Badge tone="blue">{t('fb.capAssisted')}</Badge> : <Badge>{t(`fb.member.${g.membership}`)}</Badge>}
+                    {g.stats.openQuestions > 0 && <Badge tone="amber">{g.stats.openQuestions} ?</Badge>}
+                    {g.stats.urgent > 0 && <Badge tone="red">{g.stats.urgent} !</Badge>}
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {groups.data?.length === 0 && <p className="text-sm text-slate-500">{t('fb.noGroups')}</p>}
+        </Card>
+        <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          {current ? (
+            <GroupView key={current.id} group={current} onDelete={() => window.confirm(t('common.confirm')) && remove.mutate(current.id)} />
+          ) : (
+            groups.isSuccess && (
+              <div className="hidden lg:block">
+                <EmptyState icon={<Users className="h-6 w-6" />}>{t('fb.noGroups')}</EmptyState>
+              </div>
+            )
+          )}
         </div>
-      )}
-      <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
         <div className="flex flex-col gap-4">
-          <FindGroups />
-          <Card title={t('fb.groups')}>
-            {groups.isLoading && <Spinner />}
-            {groups.isError && <ErrorState error={groups.error} onRetry={() => void groups.refetch()} />}
-            <ul className="flex flex-col gap-1">
-              {groups.data?.map((g) => (
-                <li key={g.id}>
-                  <button
-                    type="button"
-                    onClick={() => setSelected(g.id)}
-                    className={`w-full rounded-lg px-3 py-2 text-left text-sm ${current?.id === g.id ? 'bg-brand-50 dark:bg-brand-600/20' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}`}
-                  >
-                    <div className="font-medium">{g.name}</div>
-                    <div className="mt-1 flex flex-wrap gap-1">
-                      {g.membership === 'member' ? <Badge tone="blue">{t('fb.capAssisted')}</Badge> : <Badge>{t(`fb.member.${g.membership}`)}</Badge>}
-                      {g.stats.openQuestions > 0 && <Badge tone="amber">{g.stats.openQuestions} ?</Badge>}
-                      {g.stats.urgent > 0 && <Badge tone="red">{g.stats.urgent} !</Badge>}
-                    </div>
-                  </button>
-                </li>
-              ))}
-            </ul>
+          <Fold title={t('fb.addGroup')} icon={<Plus className="h-5 w-5" />} open={groups.data?.length === 0}>
             <form
               onSubmit={(e: FormEvent) => {
                 e.preventDefault();
                 add.mutate();
               }}
-              className="mt-3 flex flex-col gap-2 border-t border-slate-200 pt-3 dark:border-slate-800"
+              className="flex flex-col gap-2"
             >
               <Field label={t('common.name')}>{(id) => <input id={id} required value={name} onChange={(e) => setName(e.target.value)} />}</Field>
               <Field label={t('fb.groupUrl')}>{(id) => <input id={id} type="url" required placeholder="https://facebook.com/groups/…" value={url} onChange={(e) => setUrl(e.target.value)} />}</Field>
               <MembershipSelect value={membership} onChange={setMembership} />
               {add.isError && <p className="text-xs text-red-600">{errMsg(add.error)}</p>}
-              <Button type="submit" loading={add.isPending} icon={<Plus className="h-4 w-4" />}>
-                {t('fb.addGroup')}
+              <Button type="submit" variant="primary" loading={add.isPending}>
+                {t('fb.add')}
               </Button>
             </form>
-          </Card>
+          </Fold>
+          <FindGroups />
           <PagesCard />
-        </div>
-        <div className="min-w-0">
-          {current ? (
-            <GroupView key={current.id} group={current} onDelete={() => window.confirm(t('common.confirm')) && remove.mutate(current.id)} />
-          ) : (
-            !groups.isLoading && <EmptyState icon={<Users className="h-6 w-6" />}>{t('common.none')}</EmptyState>
+          {!isNative && (
+            <Fold title={t('fb.ext')} icon={<Plug className="h-5 w-5" />}>
+              <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">{t('fb.extWhat')}</p>
+              <ConnectBrowser />
+              <p className="mt-3 text-xs text-slate-500">{t('fb.extRisk')}</p>
+            </Fold>
           )}
+          <Fold title={t('fb.limits')} icon={<AlertTriangle className="h-5 w-5" />}>
+            <p className="text-sm text-slate-600 dark:text-slate-400">{t('fb.honest')}</p>
+          </Fold>
         </div>
       </div>
     </div>
@@ -163,7 +167,7 @@ function FindGroups() {
   const { t } = useI18n();
   const [topic, setTopic] = useState('');
   return (
-    <Card title={t('fb.find')}>
+    <Fold title={t('fb.find')} icon={<Search className="h-5 w-5" />}>
       <form
         className="flex flex-col gap-2"
         onSubmit={(e: FormEvent) => {
@@ -178,7 +182,7 @@ function FindGroups() {
           {t('fb.findOpen')}
         </Button>
       </form>
-    </Card>
+    </Fold>
   );
 }
 
@@ -307,12 +311,7 @@ function GroupView({ group, onDelete }: { group: Group; onDelete: () => void }) 
           </>
         }
       >
-        <ul className="grid gap-2 sm:grid-cols-3">
-          <CapabilityRow label={t('fb.capOfficial')} cap={group.capabilities.official} />
-          <CapabilityRow label={t('fb.capAssisted')} cap={group.capabilities.assisted} />
-          <CapabilityRow label={t('fb.capImport')} cap={group.capabilities.import} />
-        </ul>
-        <div className="mt-3 flex flex-wrap gap-4 text-sm">
+        <div className="flex flex-wrap gap-4 text-sm">
           <span>
             {t('fb.total')}: <strong>{group.stats.total}</strong>
           </span>
@@ -323,6 +322,14 @@ function GroupView({ group, onDelete }: { group: Group; onDelete: () => void }) 
             {t('fb.urgent')}: <strong>{group.stats.urgent}</strong>
           </span>
         </div>
+        <details className="mt-3 text-sm">
+          <summary className="cursor-pointer text-slate-500">{t('fb.can')}</summary>
+          <ul className="mt-2 grid gap-2 sm:grid-cols-3">
+            <CapabilityRow label={t('fb.capOfficial')} cap={group.capabilities.official} />
+            <CapabilityRow label={t('fb.capAssisted')} cap={group.capabilities.assisted} />
+            <CapabilityRow label={t('fb.capImport')} cap={group.capabilities.import} />
+          </ul>
+        </details>
       </Card>
       {group.membership !== 'member' && <JoinCard key={group.id} group={group} />}
       <Tabs
@@ -631,7 +638,7 @@ function PagesCard() {
     onSuccess: (r) => void nav(`/approvals/${r.approvalId}`),
   });
   return (
-    <Card title={t('fb.pages')}>
+    <Fold title={t('fb.pages')} icon={<Megaphone className="h-5 w-5" />}>
       <p className="mb-2 text-xs text-slate-500">{t('fb.pagesHint')}</p>
       {pagesConnectors.length === 0 ? null : (
         <div className="flex flex-col gap-2">
@@ -660,6 +667,6 @@ function PagesCard() {
           </Button>
         </div>
       )}
-    </Card>
+    </Fold>
   );
 }

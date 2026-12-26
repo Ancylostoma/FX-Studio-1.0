@@ -328,7 +328,7 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
     async execute(ctx, input) {
       const { goal } = parse(z.object({ goal: z.string().trim().min(5).max(4000) }), input);
       const m = await createMission(ctx.user.id, { goal, origin: 'chat', words: ctx.order || undefined, photos: ctx.photos, conversationId: ctx.conversationId, key: `run:${ctx.runId}:${goal.slice(0, 40)}` });
-      const starts = ctx.order ? 'Empieza solo en un momento' : 'Como no salió de una orden suya, espera a que la persona acepte el plan en el Centro de control';
+      const starts = ctx.order ? 'Empieza solo en un momento' : 'Como no salió de una orden suya, espera a que la persona acepte el plan en Encargos';
       return `Encargo creado (id ${m.id}). ${starts}. ${await autoLine(ctx.user.id)} Si hace falta el navegador, su ordenador tiene que estar encendido con Chrome abierto; en la pestaña donde trabaje pondrá arriba lo que está haciendo. Si falta un permiso, el encargo se para ahí y lo pide. El resultado llegará a esta conversación. Díselo en una o dos frases, sin decir que ya está hecho.`;
     },
   });
@@ -516,7 +516,7 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
       const payload = parse(spec.schema, p.payload) as Record<string, unknown>;
       const c = await prisma.connectorAccount.findFirst({ where: { id: p.connectorId, userId: ctx.user.id } });
       if (!c || c.type !== spec.connectorType) return `Se necesita un conector ${spec.connectorType} válido.`;
-      if (!permissionsOf(c).action) return `El conector "${c.label}" no tiene habilitado el permiso de acciones. La persona puede activarlo en Aplicaciones conectadas.`;
+      if (!permissionsOf(c).action) return `El conector "${c.label}" no tiene habilitado el permiso de acciones. La persona puede activarlo en Conexiones.`;
       const a = await proposeAction({
         userId: ctx.user.id,
         runId: ctx.runId,

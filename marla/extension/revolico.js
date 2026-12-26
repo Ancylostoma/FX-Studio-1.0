@@ -79,10 +79,10 @@ function show(ad) {
   const root = box.attachShadow({ mode: 'open' });
   root.innerHTML = `<style>
     section{position:fixed;right:16px;bottom:16px;z-index:2147483647;width:300px;box-sizing:border-box;padding:14px;border-radius:14px;background:#fff;color:#0f172a;border:1px solid #c7d2fe;box-shadow:0 8px 30px #0003;font:14px/1.45 system-ui,sans-serif}
-    header{display:flex;justify-content:space-between;align-items:center;font-weight:700;color:#4f46e5}
+    header{display:flex;justify-content:space-between;align-items:center;font-weight:700;color:#7c3aed}
     p{margin:8px 0} .t{font-weight:600}
     button{font:inherit;cursor:pointer;border:0;border-radius:9px}
-    .go{width:100%;padding:9px;background:#4f46e5;color:#fff;font-weight:600} .x{background:none;color:#475569;padding:2px 6px}
+    .go{width:100%;padding:9px;background:#7c3aed;color:#fff;font-weight:600} .x{background:none;color:#475569;padding:2px 6px}
     button:focus-visible{outline:2px solid #0f172a;outline-offset:2px}
   </style>
   <section role="region" aria-label="Juanita"><header>Juanita <button class="x">Quitar</button></header>

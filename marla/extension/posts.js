@@ -171,7 +171,7 @@ export function publicationCard(first, { then, published } = {}) {
       await chrome.storage.local.set({ paused: false });
       setTimeout(() => void again(), 1500);
     });
-    return ['connect_page', 'page_actions'].includes(c?.fix) ? button('Abrir Aplicaciones conectadas', async () => chrome.tabs.create({ url: await address('/#/connectors') })) : null;
+    return ['connect_page', 'page_actions'].includes(c?.fix) ? button('Abrir Conexiones', async () => chrome.tabs.create({ url: await address('/#/connectors') })) : null;
   }
 
   function draw() {

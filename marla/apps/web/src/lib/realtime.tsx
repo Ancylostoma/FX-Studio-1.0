@@ -48,6 +48,7 @@ export function RealtimeProvider({ children, enabled }: { children: ReactNode; e
           fresh(['runs']);
           if (e.conversationId) fresh(['conversation', e.conversationId]);
           fresh(['tasks']);
+          fresh(['dashboard']);
           break;
         case 'message':
           fresh(['conversation', e.conversationId]);
@@ -63,6 +64,7 @@ export function RealtimeProvider({ children, enabled }: { children: ReactNode; e
         case 'publication':
           fresh(['publication', e.publicationId]);
           fresh(['publications']);
+          fresh(['dashboard']);
           break;
         case 'browser':
           fresh(['control']);
@@ -71,6 +73,7 @@ export function RealtimeProvider({ children, enabled }: { children: ReactNode; e
         case 'mission':
         case 'suggestion':
           fresh(['control']);
+          fresh(['dashboard']);
           break;
         case 'automation':
           fresh(['control']);

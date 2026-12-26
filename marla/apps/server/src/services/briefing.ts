@@ -166,7 +166,7 @@ export async function generateBriefing(userId: string, kind: 'daily' | 'weekly' 
       kind: 'briefing',
       title: greeting,
       body: (aiSummary ?? sections.map((s) => `${s.title}: ${s.lines[0] ?? ''}`).join('\n')).slice(0, 1000),
-      link: '/',
+      link: '/day',
       dedupeKey: `briefing:${kind}:${now.toISOString().slice(0, 13)}`,
     });
   }

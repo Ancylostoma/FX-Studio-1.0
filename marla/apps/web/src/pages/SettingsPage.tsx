@@ -1,13 +1,14 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Brain, Download, Globe, KeyRound, Pin, PinOff, Plus, ShieldAlert, Trash2 } from 'lucide-react';
+import { Bell, Bot, Brain, Download, Globe, HardDrive, KeyRound, OctagonX, Pin, PinOff, Plus, ShieldAlert, ShieldCheck, Trash2, UserRound, type LucideIcon } from 'lucide-react';
 import { api, apiBase, errMsg, setBaseUrl } from '../lib/api.ts';
 import { isNative, serverStore } from '../lib/platform.ts';
 import { useI18n } from '../i18n/index.tsx';
 import { useSession } from '../lib/session.tsx';
 import type { Memory, Provider, User } from '../lib/types.ts';
-import { Badge, Button, Card, ErrorState, Field, Modal, Notice, PageHeader, Spinner, Toggle } from '../components/ui.tsx';
+import { Badge, Button, ErrorState, Field, Fold, Modal, Notice, PageHeader, Spinner, Toggle } from '../components/ui.tsx';
+import { ThemeSelect } from '../components/account.tsx';
 import { StopButton } from '../components/StopButton.tsx';
 import { When } from '../components/common.tsx';
 
@@ -31,7 +32,7 @@ export default function SettingsPage() {
   const { user, capabilities } = settings.data!;
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4">
+    <div className="mx-auto flex max-w-3xl flex-col gap-3">
       <PageHeader title={t('nav.settings')} />
       <Profile user={user} />
       <Providers />
@@ -43,6 +44,17 @@ export default function SettingsPage() {
       <DataSection user={user} />
       {isNative && <ServerSection />}
     </div>
+  );
+}
+
+/** One subject of the settings. Closed, unless the person came by a link that names it (/settings#privacy). */
+function Part({ id, icon: Icon, title, hint, actions, children }: { id: string; icon: LucideIcon; title: ReactNode; hint?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+  const { hash } = useLocation();
+  return (
+    <Fold id={id} title={title} hint={hint} icon={<Icon className="h-5 w-5" />} open={hash === `#${id}`}>
+      {actions && <div className="mb-3 flex flex-wrap gap-2">{actions}</div>}
+      {children}
+    </Fold>
   );
 }
 
@@ -67,9 +79,9 @@ function Profile({ user }: { user: User }) {
   const [locale, setLocale] = useState(user.locale);
   const zones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [timezone];
   return (
-    <Card title={t('set.profile')}>
+    <Part id="profile" icon={UserRound} title={t('set.profile')} hint={t('set.profileHint')}>
       <form
-        className="grid gap-3 sm:grid-cols-3"
+        className="grid gap-3 sm:grid-cols-2"
         onSubmit={(e: FormEvent) => {
           e.preventDefault();
           save.mutate({ name, timezone, locale });
@@ -93,7 +105,8 @@ function Profile({ user }: { user: User }) {
             </select>
           )}
         </Field>
-        <div className="flex items-center gap-2 sm:col-span-3">
+        <ThemeSelect />
+        <div className="flex items-center gap-2 sm:col-span-2">
           <Button type="submit" variant="primary" loading={save.isPending}>
             {t('common.save')}
           </Button>
@@ -102,7 +115,7 @@ function Profile({ user }: { user: User }) {
         </div>
       </form>
       <p className="mt-2 text-xs text-slate-500">{user.email}</p>
-    </Card>
+    </Part>
   );
 }
 
@@ -130,8 +143,8 @@ function Providers() {
   const del = useMutation({ mutationFn: (id: string) => api(`/api/providers/${id}`, { method: 'DELETE' }), onSuccess: invalidate });
 
   return (
-    <section id="providers" className="scroll-mt-4">
-      <Card title={t('set.providers')} actions={<Button size="sm" variant="primary" onClick={() => setEditing('new')} icon={<Plus className="h-3.5 w-3.5" />}>{t('set.addProvider')}</Button>}>
+    <>
+      <Part id="providers" icon={Bot} title={t('set.providers')} hint={t('set.providersHint')} actions={<Button size="sm" variant="primary" onClick={() => setEditing('new')} icon={<Plus className="h-3.5 w-3.5" />}>{t('set.addProvider')}</Button>}>
         <p className="mb-3 text-xs text-slate-500">{t('set.apiKeyHint')}</p>
         {list.isLoading && <Spinner />}
         {list.isError && <ErrorState error={list.error} />}
@@ -166,9 +179,9 @@ function Providers() {
             </li>
           ))}
         </ul>
-      </Card>
+      </Part>
       {editing && <ProviderModal provider={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={invalidate} />}
-    </section>
+    </>
   );
 }
 
@@ -294,20 +307,18 @@ function Privacy({ user }: { user: User }) {
   const { t } = useI18n();
   const save = useSaveSettings();
   return (
-    <section id="privacy" className="scroll-mt-4">
-      <Card title={t('set.privacy')}>
-        <div className="flex flex-col gap-3">
-          <Toggle checked={user.aiConsent} onChange={(v) => save.mutate({ aiConsent: v })} label={t('set.aiConsent')} hint={t('set.aiConsentHint')} />
-          {user.aiConsentAt && (
-            <p className="text-xs text-slate-500">
-              ✓ <When date={user.aiConsentAt} relative={false} />
-            </p>
-          )}
-          <Toggle checked={user.agentMemoryWrites} onChange={(v) => save.mutate({ agentMemoryWrites: v })} label={t('set.memoryWrites')} />
-          {save.isError && <p className="text-sm text-red-600">{errMsg(save.error)}</p>}
-        </div>
-      </Card>
-    </section>
+    <Part id="privacy" icon={ShieldCheck} title={t('set.privacy')}>
+      <div className="flex flex-col gap-3">
+        <Toggle checked={user.aiConsent} onChange={(v) => save.mutate({ aiConsent: v })} label={t('set.aiConsent')} hint={t('set.aiConsentHint')} />
+        {user.aiConsentAt && (
+          <p className="text-xs text-slate-500">
+            ✓ <When date={user.aiConsentAt} relative={false} />
+          </p>
+        )}
+        <Toggle checked={user.agentMemoryWrites} onChange={(v) => save.mutate({ agentMemoryWrites: v })} label={t('set.memoryWrites')} />
+        {save.isError && <p className="text-sm text-red-600">{errMsg(save.error)}</p>}
+      </div>
+    </Part>
   );
 }
 
@@ -328,12 +339,10 @@ function MemorySection() {
   const del = useMutation({ mutationFn: (id: string) => api(`/api/memory/${id}`, { method: 'DELETE' }), onSuccess: invalidate });
   const clear = useMutation({ mutationFn: () => api('/api/memory', { method: 'DELETE' }), onSuccess: invalidate });
   return (
-    <Card
-      title={
-        <span className="flex items-center gap-2">
-          <Brain className="h-4 w-4" /> {t('set.memory')}
-        </span>
-      }
+    <Part
+      id="memory"
+      icon={Brain}
+      title={t('set.memory')}
       actions={
         <Button size="sm" variant="ghost" disabled={!list.data?.length} onClick={() => window.confirm(t('common.confirm')) && clear.mutate()}>
           {t('set.memoryClear')}
@@ -366,7 +375,7 @@ function MemorySection() {
           </li>
         ))}
       </ul>
-    </Card>
+    </Part>
   );
 }
 
@@ -374,22 +383,22 @@ function Notifications({ user, capabilities }: { user: User; capabilities: Setti
   const { t } = useI18n();
   const save = useSaveSettings();
   return (
-    <Card title={t('set.notifications')}>
+    <Part id="notifications" icon={Bell} title={t('set.notifications')}>
       <div className="flex flex-col gap-3">
         <Toggle checked={user.notifyEmail} disabled={!capabilities.email} onChange={(v) => save.mutate({ notifyEmail: v })} label={t('set.notifyEmail')} hint={capabilities.email ? undefined : t('set.notConfigured')} />
         <Toggle checked={user.notifyPush} disabled={!capabilities.push} onChange={(v) => save.mutate({ notifyPush: v })} label={t('set.notifyPush')} hint={capabilities.push ? undefined : t('set.notConfigured')} />
       </div>
-    </Card>
+    </Part>
   );
 }
 
 function Automation() {
   const { t } = useI18n();
   return (
-    <Card title={t('set.automation')}>
+    <Part id="automation" icon={OctagonX} title={t('set.automation')}>
       <p className="mb-3 text-sm text-slate-500">{t('stop.confirm')}</p>
       <StopButton />
-    </Card>
+    </Part>
   );
 }
 
@@ -409,12 +418,10 @@ function Security() {
     },
   });
   return (
-    <Card
-      title={
-        <span className="flex items-center gap-2">
-          <KeyRound className="h-4 w-4" /> {t('set.security')}
-        </span>
-      }
+    <Part
+      id="security"
+      icon={KeyRound}
+      title={t('set.security')}
     >
       <h3 className="mb-2 text-sm font-semibold">{t('set.sessions')}</h3>
       {sessions.isLoading && <Spinner />}
@@ -458,7 +465,7 @@ function Security() {
           {change.isError && <span className="text-sm text-red-600">{errMsg(change.error)}</span>}
         </div>
       </form>
-    </Card>
+    </Part>
   );
 }
 
@@ -487,7 +494,7 @@ function DataSection({ user }: { user: User }) {
     onSuccess: () => void signOut(),
   });
   return (
-    <Card title={t('set.data')}>
+    <Part id="data" icon={HardDrive} title={t('set.data')}>
       <div className="flex flex-col gap-4">
         <form
           className="flex flex-wrap items-end gap-2"
@@ -533,7 +540,7 @@ function DataSection({ user }: { user: User }) {
           </div>
         </form>
       </Modal>
-    </Card>
+    </Part>
   );
 }
 
@@ -542,13 +549,7 @@ function ServerSection() {
   const { signOut } = useSession();
   const [url, setUrl] = useState(apiBase());
   return (
-    <Card
-      title={
-        <span className="flex items-center gap-2">
-          <Globe className="h-4 w-4" /> {t('set.server')}
-        </span>
-      }
-    >
+    <Part id="server" icon={Globe} title={t('set.server')}>
       <form
         className="flex flex-wrap items-end gap-2"
         onSubmit={async (e: FormEvent) => {
@@ -562,6 +563,6 @@ function ServerSection() {
         <Field label={t('auth.server')}>{(id) => <input id={id} type="url" required value={url} onChange={(e) => setUrl(e.target.value)} className="w-72" />}</Field>
         <Button type="submit">{t('common.save')}</Button>
       </form>
-    </Card>
+    </Part>
   );
 }

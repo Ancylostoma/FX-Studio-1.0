@@ -95,7 +95,11 @@ Interfaz común `complete()` con herramientas:
 
 ## Frontend
 
-15 secciones: Inicio/Briefing, Asistente, Centro de control, Tareas, Comunidades de Facebook, Publicaciones, Anuncios, Académico (Canvas), Aplicaciones conectadas, Revisiones programadas, Documentos, Notificaciones, Historial de actividad, Centro de IA, y Ajustes y seguridad. Además están las pantallas de aprobación y de inicio de sesión. Incluye estados de carga, vacío y error, navegación por teclado, `aria-*`, modo oscuro según el sistema y diseño adaptable (cajón de navegación en el móvil). La PWA cachea solo los recursos estáticos (nunca `/api`).
+11 secciones en el menú (`components/sections.ts`, la única lista): Inicio, Encargos, Tareas (con Estudios, de Canvas LMS), Comunidades, Publicaciones (con Anuncios), Conversaciones, Documentos, Calendario (Mi día y Revisiones programadas), Conexiones, Estadísticas (Uso de IA e Historial) y Ajustes. Lo que va entre paréntesis son pestañas dentro de la sección. En el móvil hay cinco botones (Inicio, Chat, Encargos, Publicaciones y Más); en *Más* está el resto.
+
+La portada tiene una caja para dar órdenes (`components/composer.tsx`, la misma que la conversación), cuatro atajos y lo que Juanita tiene entre manos (`services/recent.ts` y `/api/control`). «Agente activo», arriba en todas las páginas, dice si está en marcha y contiene **PARAR TODO**. Lo secundario va plegado (`Fold` en `components/ui.tsx`); un enlace con ancla (`/settings#privacy`) abre su apartado.
+
+Además están las pantallas de aprobación y de inicio de sesión. Incluye estados de carga, vacío y error, navegación por teclado, `aria-*`, aspecto oscuro, claro o como el dispositivo (`lib/theme.ts`) y diseño adaptable. La PWA cachea solo los recursos estáticos (nunca `/api`).
 
 ## Despliegue
 

@@ -117,7 +117,7 @@ export async function runAgent(input: RunAgentInput, providerOverride?: AiProvid
 
   // Emergency STOP halts every kind of agent work (chat included) until the user resumes.
   if (user.automationStopped) {
-    const msg = 'La parada de emergencia está activa. Reanuda las automatizaciones en Ajustes y seguridad para que pueda trabajar.';
+    const msg = 'La parada de emergencia está activa. Reanuda las automatizaciones en Ajustes para que pueda trabajar.';
     await setStatus('paused', { error: 'Parada de emergencia activa', finishedAt: new Date() });
     if (run.conversationId) {
       await persistMessage(run.conversationId, run.id, { role: 'user', content: input.input }, { media: (await ownMedia(user.id, input.mediaIds ?? [])).map((m) => m.id), documents: input.documentIds });

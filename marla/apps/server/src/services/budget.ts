@@ -56,12 +56,12 @@ export async function reserve(ctx: UsageContext, req: { provider: string; model:
     if (budget.blockedReason && !opts.ignoreBlock) {
       if (budget.blockedAt && monthOf(budget.blockedAt) !== month) {
         await tx.aiBudget.update({ where: { userId: ctx.userId }, data: { blockedReason: null, blockedAt: null } });
-      } else throw new BudgetError(`El proveedor de IA no acepta más peticiones: ${budget.blockedReason} Cuando lo resuelvas, pulsa «Volver a intentarlo» en Centro de IA.`);
+      } else throw new BudgetError(`El proveedor de IA no acepta más peticiones: ${budget.blockedReason} Cuando lo resuelvas, pulsa «Volver a intentarlo» en Estadísticas.`);
     }
     const { spent, reserved } = await monthTotals(ctx.userId, month, tx);
     if (spent + reserved + req.micros > budget.stopMicros) {
       throw new BudgetError(
-        `Presupuesto de IA: este mes van ${usd(spent)} de ${usd(budget.stopMicros)} y esta petición podría costar hasta ${usd(req.micros)}. No la he enviado. Puedes esperar al mes que viene o cambiar el límite en Centro de IA.`,
+        `Presupuesto de IA: este mes van ${usd(spent)} de ${usd(budget.stopMicros)} y esta petición podría costar hasta ${usd(req.micros)}. No la he enviado. Puedes esperar al mes que viene o cambiar el límite en Estadísticas.`,
       );
     }
     const row = await tx.aiUsage.create({
@@ -162,7 +162,7 @@ async function warnIfNeeded(userId: string) {
   const steps = [
     { at: budget.stopMicros, title: 'Presupuesto de IA agotado', body: 'No enviaré más peticiones de pago este mes. Lo que no necesita IA sigue funcionando.' },
     { at: budget.criticalMicros, title: 'Queda muy poco presupuesto de IA', body: 'Cerca del límite usaré el modelo más barato y después pararé.' },
-    { at: budget.warnMicros, title: 'Aviso de gasto de IA', body: 'Puedes ver en qué se va en Centro de IA.' },
+    { at: budget.warnMicros, title: 'Aviso de gasto de IA', body: 'Puedes ver en qué se va en Estadísticas.' },
   ];
   // Once the room left is smaller than a cent, no request fits: that is the real end of the budget.
   const hit = steps.find((s, i) => spent >= s.at - (i === 0 ? 10_000 : 0));

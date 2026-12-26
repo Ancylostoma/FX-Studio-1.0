@@ -140,7 +140,7 @@ describe('a publication', () => {
     openPage();
     const c = within(await card());
     expect(await c.findByText(/Falta conectar la extensión/)).toBeInTheDocument();
-    expect(c.getByRole('link', { name: 'Ver cómo, en el Centro de control' })).toHaveAttribute('href', '/control');
+    expect(c.getByRole('link', { name: 'Ver cómo, en Encargos' })).toHaveAttribute('href', '/control');
     expect(c.queryByRole('button', { name: 'Publicar ahora' })).toBeNull();
     expect(c.getByRole('button', { name: 'Ya la publiqué yo' })).toBeInTheDocument();
   });
@@ -200,7 +200,8 @@ describe('the chat', () => {
   it('sends the photos themselves with the message, once they have gone up, in the chosen order', async () => {
     const calls = chat();
     open();
-    await userEvent.upload(await screen.findByLabelText('Elegir fotografías'), [jpg('a.jpg'), jpg('b.jpg')]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Adjuntar' }));
+    await userEvent.upload(screen.getByLabelText('Elegir fotografías'), [jpg('a.jpg'), jpg('b.jpg')]);
     expect(screen.getAllByRole('progressbar')).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled();
     act(() => FakeXhr.all[0]!.upload.onprogress!({ lengthComputable: true, loaded: 1, total: 4 }));
@@ -219,7 +220,8 @@ describe('the chat', () => {
   it('an upload can be cancelled, and one that failed can be sent again', async () => {
     chat();
     open();
-    await userEvent.upload(await screen.findByLabelText('Elegir fotografías'), [jpg('a.jpg'), jpg('b.jpg')]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Adjuntar' }));
+    await userEvent.upload(screen.getByLabelText('Elegir fotografías'), [jpg('a.jpg'), jpg('b.jpg')]);
     await userEvent.click(screen.getByRole('button', { name: 'Cancelar a.jpg' }));
     expect(FakeXhr.all[0]!.aborted).toBe(true);
     FakeXhr.all[1]!.end(413, { error: 'quota', message: 'No te queda espacio' });

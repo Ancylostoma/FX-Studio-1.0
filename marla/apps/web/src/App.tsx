@@ -22,6 +22,8 @@ const AiPage = lazy(() => import('./pages/AiPage.tsx'));
 const AdsPage = lazy(() => import('./pages/AdsPage.tsx'));
 const PublicationsPage = lazy(() => import('./pages/PublicationsPage.tsx'));
 const ApprovalPage = lazy(() => import('./pages/ApprovalPage.tsx'));
+const DayPage = lazy(() => import('./pages/DayPage.tsx'));
+const MorePage = lazy(() => import('./pages/MorePage.tsx'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage.tsx'));
 
 export function App() {
@@ -66,6 +68,8 @@ export function App() {
             <Route path="approvals/:id" element={<ApprovalPage />} />
             <Route path="ai" element={<AiPage />} />
             <Route path="settings" element={<SettingsPage />} />
+            <Route path="day" element={<DayPage />} />
+            <Route path="more" element={<MorePage />} />
             <Route path="*" element={<HomePage />} />
           </Route>
         </Routes>

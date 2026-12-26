@@ -18,8 +18,8 @@ export default defineConfig({
         short_name: 'Juanita',
         description: 'Asistente personal proactivo: tareas, estudios, comunidades y revisiones programadas.',
         lang: 'es',
-        theme_color: '#4f46e5',
-        background_color: '#0b1020',
+        theme_color: '#01040f',
+        background_color: '#01040f',
         display: 'standalone',
         start_url: '/',
         scope: '/',
@@ -31,7 +31,7 @@ export default defineConfig({
       },
       workbox: {
         // Only static assets are cached. API responses (private data) are never cached.
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [],

@@ -45,7 +45,7 @@ export default function SchedulesPage() {
   const del = useMutation({ mutationFn: (id: string) => api(`/api/schedules/${id}`, { method: 'DELETE' }), onSuccess: invalidate });
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="mx-auto max-w-6xl">
       <PageHeader title={t('nav.schedules')} subtitle={t('sched.serverNote')} actions={<Button variant="primary" onClick={() => setCreating(true)} icon={<Plus className="h-4 w-4" />}>{t('sched.new')}</Button>} />
       {automation.data?.stopped && (
         <div className="mb-4">

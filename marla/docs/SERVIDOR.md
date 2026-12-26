@@ -42,7 +42,7 @@ Hay tres frenos, y cada uno funciona aunque falle el anterior:
 
 | Freno | Quién lo aplica | Dónde |
 |---|---|---|
-| 9,50 USD al mes | Juanita, antes de cada petición | Centro de IA |
+| 9,50 USD al mes | Juanita, antes de cada petición | Estadísticas → Uso de IA |
 | 10 USD al mes | Anthropic | Límite del espacio de trabajo |
 | El saldo que pusiste | Anthropic | Recarga automática apagada |
 
@@ -133,6 +133,6 @@ La base de datos anterior no se borra: queda guardada con otro nombre. Si la apl
 
 - Si el servidor o su centro de datos cae, Juanita cae hasta que vuelva. Con copias diarias puedes perder hasta un día de cambios.
 - En 2 GB no cabe Ollama con un modelo útil. Para usar el de tu ordenador, instala Tailscale en los dos y pon en Juanita la dirección privada del ordenador. Nunca abras Ollama a internet: no pide contraseña.
-- **Centro de IA → Estado del servidor** muestra procesador, memoria, disco, conexiones y copias. Juanita avisa con el disco al 85 % o la memoria al 92 %.
+- **Estadísticas → Uso de IA → Estado del servidor** muestra procesador, memoria, disco, conexiones y copias. Juanita avisa con el disco al 85 % o la memoria al 92 %.
 
 Cuándo crecer: primero, a 4 GB (en DigitalOcean se cambia de tamaño sin reinstalar). Después, la base de datos en un servicio gestionado, cambiando `DATABASE_URL`. Más adelante, API y worker en máquinas distintas: ya son procesos separados y varios workers no repiten trabajos.

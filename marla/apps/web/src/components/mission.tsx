@@ -208,7 +208,7 @@ export function MissionCard({ m, approvals, full }: { m: Mission; approvals: App
             <Plan key={m.steps[0]?.id} m={m} act={act} />
           ) : (
             <>
-              {m.approvedAt && !over && m.steps.length > 0 && <progress className="h-1.5 w-full accent-brand-600" max={m.steps.length} value={done} aria-label={t('mis.progress', { done, all: m.steps.length })} />}
+              {m.approvedAt && !over && m.steps.length > 0 && <progress className="bar" max={m.steps.length} value={done} aria-label={t('mis.progress', { done, all: m.steps.length })} />}
               <Steps steps={m.steps} full={full} />
               {m.waitReason === 'manual' && step ? <ByHand key={step.id} m={m} step={step} act={act} /> : m.waitReason === 'choose' && step?.options ? <Which m={m} step={step} act={act} /> : m.waitDetail && !over && <p className="text-sm text-slate-600 dark:text-slate-300">{onFacebook ? t('mis.facebook') : m.waitDetail}</p>}
               {/* On Facebook there is one permission for everything, so that nobody is asked again at the next step. */}

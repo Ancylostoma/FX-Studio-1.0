@@ -12,7 +12,7 @@ export default function DocumentsPage() {
   const { t } = useI18n();
   const [tab, setTab] = useState<'documents' | 'drafts'>('documents');
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="mx-auto max-w-6xl">
       <PageHeader title={t('nav.documents')} />
       <Tabs
         value={tab}

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '../db.ts';
 import { generateBriefing } from '../services/briefing.ts';
+import { recentWork } from '../services/recent.ts';
 import { describeSchedule } from '../services/scheduleMath.ts';
 import { requireAuth } from '../http/auth.ts';
 import { permissionsOf } from '../connectors/base.ts';
@@ -12,7 +13,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
     const userId = req.user!.id;
     const now = new Date();
     const in7 = new Date(now.getTime() + 7 * 86400_000);
-    const [priorities, upcoming, approvals, alerts, activity, nextSchedule, briefing, connectors, unread, providers, failingSchedules] = await Promise.all([
+    const [priorities, upcoming, approvals, alerts, recent, nextSchedule, briefing, connectors, unread, providers, failingSchedules] = await Promise.all([
       prisma.task.findMany({
         where: { userId, status: { notIn: ['completed'] }, OR: [{ priority: { in: ['urgent', 'high'] } }, { dueAt: { lte: new Date(now.getTime() + 86400_000) } }] },
         orderBy: [{ dueAt: { sort: 'asc', nulls: 'last' } }],
@@ -21,7 +22,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
       prisma.task.findMany({ where: { userId, status: { notIn: ['completed'] }, dueAt: { gte: now, lte: in7 } }, orderBy: { dueAt: 'asc' }, take: 10 }),
       prisma.approval.findMany({ where: { userId, status: 'pending' }, orderBy: { createdAt: 'desc' }, take: 5 }),
       prisma.notification.findMany({ where: { userId, readAt: null, important: true }, orderBy: { createdAt: 'desc' }, take: 5 }),
-      prisma.activityEvent.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: 8 }),
+      recentWork(userId),
       prisma.schedule.findFirst({ where: { userId, enabled: true, paused: false, nextRunAt: { not: null } }, orderBy: { nextRunAt: 'asc' } }),
       prisma.briefing.findFirst({ where: { userId }, orderBy: { createdAt: 'desc' } }),
       prisma.connectorAccount.findMany({ where: { userId } }),
@@ -35,7 +36,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
       upcoming,
       approvals,
       alerts,
-      activity,
+      recent,
       nextSchedule: nextSchedule ? { id: nextSchedule.id, name: nextSchedule.name, nextRunAt: nextSchedule.nextRunAt, description: describeSchedule(nextSchedule) } : null,
       briefing,
       connectors: connectors.map((c) => ({ id: c.id, type: c.type, label: c.label, status: c.status, lastError: c.lastError, aiAllowed: permissionsOf(c).ai })),

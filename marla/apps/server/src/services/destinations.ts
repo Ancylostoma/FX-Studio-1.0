@@ -102,14 +102,14 @@ const page: Adapter = {
     const { found, errors } = await pagesOf(userId, d.connectorId);
     const mine = found.find((f) => f.page.id === d.id);
     if (!mine) {
-      const reason = errors[0] ?? 'Para publicar en una Página por la vía oficial hay que conectarla en Aplicaciones conectadas → «Páginas de Facebook».';
+      const reason = errors[0] ?? 'Para publicar en una Página por la vía oficial hay que conectarla en Conexiones → «Páginas de Facebook».';
       if (!d.url) return { ...base, way: 'by_hand', capabilities: ['permission_required', 'user_assisted_only'], ready: false, fix: 'connect_page', reason };
       // The page is known by its address: the browser can do it, if the person acts as the Page there.
       const b = await throughBrowser(userId, 'Esta Página, sin conectarla,');
       return { ...b, capabilities: ['permission_required', ...b.capabilities.filter((c) => c !== 'permission_required')], reason: `${reason} Mientras tanto: ${b.reason}` };
     }
     if (!permissionsOf(mine.connector).action) {
-      return { ...base, capabilities: ['permission_required'], ready: false, fix: 'page_actions', reason: `«${mine.connector.label}» está conectada solo para leer. Activa su permiso de acciones en Aplicaciones conectadas.` };
+      return { ...base, capabilities: ['permission_required'], ready: false, fix: 'page_actions', reason: `«${mine.connector.label}» está conectada solo para leer. Activa su permiso de acciones en Conexiones.` };
     }
     if (mine.missing.length) {
       const task = mine.missing.includes('CREATE_CONTENT') ? 'tu cuenta no puede crear contenido en esa Página' : '';

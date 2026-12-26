@@ -26,14 +26,14 @@ const overview = (over: Partial<ControlOverview> = {}): ControlOverview => ({
   stopped: false, missions: [], approvals: [], devices: [], sites: [], authorizations: [], suggestions: [], mutedSuggestions: [], browser: [], schedules: [], budget: { spentUsd: 0.5, limitUsd: 9.5 }, ...over,
 });
 const auto = (over: Partial<FacebookAuto> = {}): FacebookAuto => ({ on: false, perDay: 5, places: ['groups', 'profile', 'pages'], expiresAt: null, usedToday: 0, maxPerDay: 20, groups: 0, ...over });
-const show = (over: Partial<ControlOverview>, routes: Record<string, unknown> = {}) => {
+const show = (over: Partial<ControlOverview>, routes: Record<string, unknown> = {}, tab = '') => {
   const calls = mockFetch({ '/api/control': overview(over), '/api/control/facebook-auto': auto(), ...routes });
   renderWithProviders(
     <Routes>
       <Route path="/control" element={<ControlPage />} />
       <Route path="/tasks" element={<p>Las tareas</p>} />
     </Routes>,
-    { route: '/control' },
+    { route: `/control${tab && `?tab=${tab}`}` },
   );
   return () => calls.filter((c) => c.method !== 'GET').map(({ method, url, body }) => [`${method} ${url}`, body]);
 };
@@ -112,7 +112,7 @@ describe('control center', () => {
 
   it('accepting an idea opens where it leads; muting stops that kind', async () => {
     const idea = { id: 's1', type: 'overdue_tasks' as const, title: 'Tienes 2 tareas vencidas', reason: 'Su fecha ya pasó.', context: null, benefit: null, permissions: [], action: { kind: 'link' as const } };
-    const sent = show({ suggestions: [idea], mutedSuggestions: ['group_stale'] }, { 'PUT /api/control/suggestions/muted': {}, 'POST /api/control/suggestions/s1/accept': { link: '/tasks' } });
+    const sent = show({ suggestions: [idea], mutedSuggestions: ['group_stale'] }, { 'PUT /api/control/suggestions/muted': {}, 'POST /api/control/suggestions/s1/accept': { link: '/tasks' } }, 'ideas');
     await userEvent.click(await screen.findByRole('button', { name: 'Volver a sugerir' }));
     await waitFor(() => expect(sent()).toEqual([['PUT /api/control/suggestions/muted', { type: 'group_stale', muted: false }]]));
     await userEvent.click(screen.getByRole('button', { name: 'Ver' }));
@@ -125,7 +125,7 @@ describe('control center', () => {
       '/api/control/facebook-auto': () => state,
       'PUT /api/control/facebook-auto': () => (state = auto({ on: true, perDay: 3, places: ['groups', 'profile'], expiresAt: now, usedToday: 1, groups: 7 })),
       'DELETE /api/control/facebook-auto': () => (state = auto()),
-    });
+    }, 'perms');
     await userEvent.click(await screen.findByLabelText('Mis Páginas'));
     await userEvent.clear(screen.getByLabelText('Publicaciones al día'));
     await userEvent.type(screen.getByLabelText('Publicaciones al día'), '3');
@@ -142,9 +142,8 @@ describe('control center', () => {
   });
 
   it('says what it does not know about the browser instead of guessing', async () => {
-    show({ devices: [{ id: 'd1', name: 'Chrome en Windows', version: '1.3.0', online: true, paused: false, lastSeenAt: now, currentSite: null }], sites: [{ id: 'p1', site: 'tienda.com', level: 'read', account: null, expiresAt: null, inChrome: false }] });
+    show({ devices: [{ id: 'd1', name: 'Chrome en Windows', version: '1.3.0', online: true, paused: false, lastSeenAt: now, currentSite: null }], sites: [{ id: 'p1', site: 'tienda.com', level: 'read', account: null, expiresAt: null, inChrome: false }] }, {}, 'perms');
     expect(await screen.findByText(/La web abierta no se ve/)).toBeTruthy();
     expect(screen.getByText(/Falta el permiso de Chrome/)).toBeTruthy();
-    expect(screen.getByText('0.50 de 9.50 USD')).toBeTruthy();
   });
 });

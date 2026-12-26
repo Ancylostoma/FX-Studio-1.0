@@ -36,6 +36,11 @@ const step = async (name, fn) => {
     await page.getByRole('heading', { name: heading, level: 1 }).waitFor();
   };
 
+  /** What is folded, by its title. */
+  const unfold = async (title) => {
+    await page.locator('summary').filter({ hasText: title }).first().click();
+  };
+
   try {
     await step('first run: register the owner account', async () => {
       await page.goto(BASE);
@@ -53,7 +58,7 @@ const step = async (name, fn) => {
     });
 
     await step('settings: add a local OpenAI-compatible provider and test it', async () => {
-      await go('/settings', 'Ajustes y seguridad');
+      await go('/settings#providers', 'Ajustes');
       await page.getByRole('button', { name: 'Añadir proveedor' }).click();
       const dlg = page.getByRole('dialog');
       await dlg.getByLabel('Tipo').selectOption('openai_compatible');
@@ -68,7 +73,7 @@ const step = async (name, fn) => {
     await step('assistant: message → tool call (create_task) → answer with provenance badges', async () => {
       await page.goto(`${BASE}/#/assistant`);
       await page.getByRole('button', { name: 'Nueva conversación' }).first().click();
-      await page.getByLabel(/Escribe a Juanita/).fill('Crea una tarea para estudiar');
+      await page.getByLabel(/Escribe una orden/).fill('Crea una tarea para estudiar');
       await page.getByRole('button', { name: 'Enviar' }).click();
       await page.getByText('Creé la tarea', { exact: false }).waitFor({ timeout: 30_000 });
       await page.getByText('Verificado', { exact: true }).first().waitFor();
@@ -77,16 +82,18 @@ const step = async (name, fn) => {
     });
 
     await step('tasks: the task created by the agent is listed', async () => {
-      await go('/tasks', 'Mis tareas');
+      await go('/tasks', 'Tareas');
       await page.locator('main').getByText('Estudiar para el examen de prueba', { exact: true }).waitFor();
     });
 
     await step('facebook: honest banner, group with capability indicators, assisted paste + analysis', async () => {
-      await go('/facebook', 'Comunidades de Facebook');
-      await page.getByText(/retiró la API de Grupos|removed the Groups API|no puede leer ni publicar/i).first().waitFor();
+      await go('/facebook', 'Comunidades');
+      await unfold('Lo que Facebook permite');
+      await page.getByText(/retiró la API de Grupos/).first().waitFor();
       await page.getByLabel('Nombre').fill('Vecinos del barrio');
       await page.getByLabel(/Enlace del grupo/).fill('https://www.facebook.com/groups/vecinos-prueba');
-      await page.getByRole('button', { name: 'Registrar grupo' }).click();
+      await page.getByRole('button', { name: 'Añadir', exact: true }).click();
+      await unfold('Qué puede hacer Juanita en este grupo');
       await page.getByText('No disponible').first().waitFor();
       await page.getByRole('tab', { name: 'Pegar publicaciones' }).click();
       await page.getByLabel('Pegar publicaciones').fill('Luis: ¿Alguien sabe a qué hora abre la oficina?\n\nMarta: Perdí mi perro cerca del parque, es urgente');
@@ -100,7 +107,7 @@ const step = async (name, fn) => {
       await page.getByLabel('Nombre').fill('Ventas de la zona');
       await page.getByLabel(/Enlace del grupo/).fill('https://www.facebook.com/groups/ventas-prueba');
       await page.getByLabel('¿Eres miembro?').selectOption('to_join');
-      await page.getByRole('button', { name: 'Registrar grupo' }).click();
+      await page.getByRole('button', { name: 'Añadir', exact: true }).click();
       await page.getByRole('heading', { name: 'Entrar en este grupo' }).waitFor();
       await page.screenshot({ path: path.join(OUT, '03a-facebook-join.png'), fullPage: true });
     });
@@ -152,7 +159,7 @@ const step = async (name, fn) => {
     });
 
     await step('connectors: catalog shows maturity, Canvas demo account listed', async () => {
-      await go('/connectors', 'Aplicaciones conectadas');
+      await go('/connectors', 'Conexiones');
       await page.getByText('Probado con datos simulados').first().waitFor();
       await page.getByText('Canvas (demo)').waitFor();
     });
@@ -169,6 +176,7 @@ const step = async (name, fn) => {
     });
 
     await step('emergency STOP pauses everything and resume restores it', async () => {
+      await page.getByRole('button', { name: 'Agente activo' }).click(); // one touch from any page
       await page.getByRole('button', { name: 'PARAR TODO' }).click();
       await page.getByText('Parada de emergencia activa', { exact: false }).first().waitFor();
       await page.screenshot({ path: path.join(OUT, '05-stopped.png') });
@@ -177,12 +185,13 @@ const step = async (name, fn) => {
     });
 
     await step('claude: needs permission, talks with Sonnet, tests with Haiku and counts every cent', async () => {
-      await go('/settings', 'Ajustes y seguridad');
+      await go('/settings#providers', 'Ajustes');
       await page.getByRole('button', { name: 'Añadir proveedor' }).click();
       const dlg = page.getByRole('dialog');
       await dlg.getByLabel('Clave de API').fill('sk-ant-e2e-not-real');
       await dlg.getByRole('button', { name: 'Guardar' }).click();
       await page.getByText('Externo (los datos salen de tu servidor)').waitFor();
+      await unfold('Privacidad');
       await page.getByLabel(/Autorizo enviar mi información/).click();
       await page.getByRole('button', { name: 'Probar' }).last().click();
       await page.getByText(/Conexión correcta \(claude-haiku-5-5\)/).waitFor();
@@ -190,11 +199,11 @@ const step = async (name, fn) => {
       await page.goto(`${BASE}/#/assistant`);
       await page.getByRole('button', { name: 'Nueva conversación' }).first().click();
       for (const text of ['Apunta la tarea del dentista', 'Y otra tarea igual']) {
-        await page.getByLabel(/Escribe a Juanita/).fill(text);
+        await page.getByLabel(/Escribe una orden/).fill(text);
         await page.getByRole('button', { name: 'Enviar' }).click();
         await page.getByText('Apunté la tarea del dentista.', { exact: false }).nth(text.startsWith('Y') ? 1 : 0).waitFor({ timeout: 30_000 });
       }
-      await go('/ai', 'Centro de IA');
+      await go('/ai', 'Uso de IA');
       // Haiku once and Sonnet four times: 0.00151 + 4 × 0.0301 = 0.12191.
       await page.getByText('0,12 USD', { exact: true }).first().waitFor();
       await page.getByRole('cell', { name: 'claude-sonnet-5-6' }).waitFor();
@@ -203,30 +212,67 @@ const step = async (name, fn) => {
     });
 
     await step('activity timeline and audit log contain the session events', async () => {
-      await go('/activity', 'Historial de actividad');
+      await go('/activity', 'Historial');
       await page.getByText('create_task', { exact: false }).first().waitFor();
       await page.getByRole('tab', { name: 'Auditoría' }).click();
       await page.getByText('auth.register').waitFor();
     });
 
-    await step('language switch to English', async () => {
-      await page.getByLabel('Idioma').first().selectOption('en');
-      await page.getByRole('link', { name: 'Activity History' }).first().waitFor();
-      await page.getByLabel('Language').first().selectOption('es');
+    await step('home: an order in the box, its conversation, and the list of what was done', async () => {
+      await go('/', /Hola, Ana/);
+      await page.getByText('IA lista').waitFor();
+      await page.getByText('Falta conectar el navegador').waitFor();
+      await page.getByText('0,12 / 9,50 USD').waitFor();
+      await page.screenshot({ path: path.join(OUT, '01-home.png') });
+      await page.getByRole('button', { name: /Investigar tema/ }).click(); // leaves the order begun, and sends nothing
+      const box = page.getByLabel(/Escribe una orden/);
+      if (!(await box.inputValue()).startsWith('Investiga sobre')) throw new Error('the order was not written');
+      await box.fill('Apunta la tarea del dentista');
+      await page.getByRole('button', { name: 'Enviar' }).click();
+      await page.getByText('Apunté la tarea del dentista.', { exact: false }).first().waitFor({ timeout: 30_000 });
+      await go('/', /Hola, Ana/);
+      await page.locator('main').getByRole('link', { name: /Apunta la tarea del dentista/ }).first().click();
+      await page.getByRole('heading', { name: 'Apunta la tarea del dentista', level: 1 }).waitFor();
     });
 
-    await step('mobile layout: drawer navigation works', async () => {
+    await step('every section of the menu opens, and its tabs', async () => {
+      const menu = page.getByRole('navigation', { name: 'Menú' }).first();
+      for (const [name, tabs] of [['Inicio'], ['Encargos'], ['Tareas', ['Estudios (Canvas)']], ['Comunidades'], ['Publicaciones', ['Anuncios']], ['Conversaciones'], ['Documentos'], ['Calendario', ['Mi día', 'Revisiones programadas']], ['Conexiones'], ['Estadísticas', ['Uso de IA', 'Historial']], ['Ajustes']]) {
+        await menu.getByRole('link', { name, exact: true }).click();
+        for (const tab of tabs ?? []) {
+          await page.locator('main').getByRole('navigation', { name, exact: true }).getByRole('link', { name: tab, exact: true }).click();
+          await page.locator('main').getByRole('heading', { level: 1 }).waitFor();
+        }
+      }
+    });
+
+    await step('language, look and logout are under the name', async () => {
+      const me = page.getByRole('button', { name: /Ana Prueba/ });
+      await me.click();
+      await page.getByLabel('Aspecto').first().selectOption('light');
+      if (await page.locator('html.dark').count()) throw new Error('still dark');
+      await page.getByLabel('Aspecto').first().selectOption('dark');
+      await page.getByLabel('Idioma').first().selectOption('en');
+      await page.getByRole('link', { name: 'Conversations' }).first().waitFor();
+      await page.getByLabel('Language').first().selectOption('es');
+      await page.keyboard.press('Escape');
+    });
+
+    await step('phone: five buttons, and the rest behind «Más»', async () => {
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto(`${BASE}/#/`);
-      await page.getByRole('button', { name: 'Menú' }).click();
-      await page.getByRole('dialog', { name: 'Menú' }).getByRole('link', { name: 'Mis tareas' }).click();
-      await page.getByRole('heading', { name: 'Mis tareas' }).waitFor();
+      await go('/', /Hola, Ana/);
       await page.screenshot({ path: path.join(OUT, '06-mobile.png') });
+      const bar = page.getByRole('navigation', { name: 'Menú' }).last();
+      if ((await bar.getByRole('link').count()) !== 5) throw new Error('the bar has more than five buttons');
+      await bar.getByRole('link', { name: 'Más' }).click();
+      for (const name of ['Tareas', 'Comunidades', 'Documentos', 'Calendario', 'Conexiones', 'Estadísticas', 'Ajustes']) await page.locator('main').getByRole('link', { name: new RegExp(`^${name}`) }).waitFor();
+      await page.screenshot({ path: path.join(OUT, '06b-mobile-more.png') });
+      await page.locator('main').getByRole('link', { name: /^Tareas/ }).click();
+      await page.getByRole('heading', { name: 'Tareas', level: 1 }).waitFor();
     });
 
     await step('logout returns to the login screen', async () => {
-      await page.setViewportSize({ width: 1280, height: 860 });
-      await page.goto(`${BASE}/#/`);
+      await go('/more', 'Más');
       await page.getByRole('button', { name: 'Cerrar sesión' }).click();
       await page.getByRole('button', { name: 'Iniciar sesión' }).waitFor();
     });

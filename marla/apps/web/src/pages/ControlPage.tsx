@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Globe, Lightbulb, MonitorCheck, Send } from 'lucide-react';
 import { SITE_LEVELS, type SiteLevel } from '@marla/shared';
@@ -11,8 +11,8 @@ import { ApprovalCard } from '../components/approval.tsx';
 import { ConnectBrowser } from '../components/browser.tsx';
 import { ActivityItem, When } from '../components/common.tsx';
 import { FacebookAutoCard } from '../components/facebookAuto.tsx';
-import { isOver, MissionCard, useControl } from '../components/mission.tsx';
-import { Badge, Button, Card, EmptyState, ErrorState, Field, PageHeader, Spinner } from '../components/ui.tsx';
+import { isOver, MissionBadge, MissionCard, useControl } from '../components/mission.tsx';
+import { Badge, Button, Card, EmptyState, ErrorState, Field, Fold, PageHeader, Spinner, Tabs } from '../components/ui.tsx';
 
 /** Only tells one request from another: it is not a secret (and randomUUID is missing on plain HTTP). */
 const newKey = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -55,75 +55,107 @@ function OneMission({ id }: { id: string }) {
   );
 }
 
+type Tab = 'now' | 'ideas' | 'perms';
+
 function Overview() {
   const { t } = useI18n();
+  const [params, setParams] = useSearchParams();
   const q = useQuery({ queryKey: ['control'], queryFn: () => api<ControlOverview>('/api/control'), refetchInterval: 30_000 });
   if (q.isLoading) return <Spinner />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const d = q.data!;
-  const active = d.missions.filter((m) => !isOver(m));
-  const past = d.missions.filter(isOver);
-  const loose = d.approvals.filter((a) => !a.missionId);
+  const tab = (['ideas', 'perms'] as const).find((x) => x === params.get('tab')) ?? 'now';
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto max-w-3xl">
       <PageHeader title={t('nav.control')} subtitle={t('ctl.subtitle')} />
-      <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
-        <div className="flex min-w-0 flex-col gap-4">
-          <NewMission />
-          {loose.map((a) => (
-            <ApprovalCard key={a.id} a={a} facts />
-          ))}
-          <h2 className="font-semibold">{t('ctl.active')}</h2>
-          {active.length ? active.map((m) => <MissionCard key={m.id} m={m} approvals={d.approvals.filter((a) => a.missionId === m.id)} />) : <EmptyState icon={<MonitorCheck className="h-6 w-6" />}>{t('ctl.noActive')}</EmptyState>}
-          {past.length > 0 && (
-            <>
-              <h2 className="font-semibold">{t('ctl.past')}</h2>
-              {past.map((m) => (
-                <MissionCard key={m.id} m={m} approvals={[]} />
-              ))}
-            </>
-          )}
-        </div>
-        <div className="flex min-w-0 flex-col gap-4">
-          <FacebookAutoCard />
-          <Ideas ideas={d.suggestions} muted={d.mutedSuggestions} />
-          <Browsers devices={d.devices} />
-          <Sites d={d} />
-          <Authorizations d={d} />
-          <Card title={t('ctl.spent')} actions={<Link to="/ai" className="text-xs text-brand-600 hover:underline">{t('nav.ai')}</Link>}>
-            <p className="text-sm">{t('ctl.spentOf', { spent: d.budget.spentUsd.toFixed(2), limit: d.budget.limitUsd.toFixed(2) })}</p>
-          </Card>
-          <Card title={t('ctl.next')} actions={<Link to="/schedules" className="text-xs text-brand-600 hover:underline">{t('nav.schedules')}</Link>}>
-            {d.schedules.length ? (
-              <ul className="flex flex-col gap-1 text-sm">
-                {d.schedules.map((s) => (
-                  <li key={s.id} className="flex justify-between gap-2">
-                    <span className="min-w-0 break-words">{s.name}</span>
-                    <span className="shrink-0 text-xs text-slate-500"><When date={s.nextRunAt} /></span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-slate-500">{t('common.none')}</p>
-            )}
-          </Card>
-          <Card title={t('ctl.recent')} actions={<Link to="/activity" className="text-xs text-brand-600 hover:underline">{t('nav.activity')}</Link>}>
-            {d.browser.length ? (
-              <ul className="flex flex-col gap-1 text-sm">
-                {d.browser.map((j) => (
-                  <li key={j.id}>
-                    {t(`ctl.job.${j.kind}` as MessageKey)} · {j.site} <span className={`text-xs ${j.status === 'failed' ? 'text-red-600' : 'text-slate-500'}`}>{t(`ctl.jobStatus.${j.status}` as MessageKey)} · <When date={j.createdAt} /></span>
-                    {j.error && <p className="text-xs text-slate-500">{j.error}</p>}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-slate-500">{t('ctl.noRecent')}</p>
-            )}
-          </Card>
-        </div>
+      <Tabs<Tab>
+        value={tab}
+        onChange={(x) => setParams(x === 'now' ? {} : { tab: x })}
+        items={[
+          { value: 'now', label: t('ctl.tab.now') },
+          { value: 'ideas', label: d.suggestions.length ? `${t('ctl.ideas')} (${d.suggestions.length})` : t('ctl.ideas') },
+          { value: 'perms', label: t('ctl.tab.perms') },
+        ]}
+      />
+      <div className="flex flex-col gap-4">
+        {tab === 'now' && <Now d={d} />}
+        {tab === 'ideas' && <Ideas ideas={d.suggestions} muted={d.mutedSuggestions} />}
+        {tab === 'perms' && (
+          <>
+            <FacebookAutoCard />
+            <Browsers devices={d.devices} />
+            <Sites d={d} />
+            <Authorizations d={d} />
+            <LastJobs d={d} />
+          </>
+        )}
       </div>
     </div>
+  );
+}
+
+function Now({ d }: { d: ControlOverview }) {
+  const { t } = useI18n();
+  // Without a browser she can hardly do anything, so connecting it goes first, and stays to say that it worked.
+  // The next time it is only in the permissions.
+  const [connecting] = useState(!d.devices.length && !isNative);
+  const active = d.missions.filter((m) => !isOver(m));
+  const [last, ...older] = d.missions.filter(isOver);
+  return (
+    <>
+      <NewMission />
+      {connecting && <Browsers devices={d.devices} />}
+      {d.approvals.filter((a) => !a.missionId).map((a) => (
+        <ApprovalCard key={a.id} a={a} facts />
+      ))}
+      <h2 className="font-semibold">{t('ctl.active')}</h2>
+      {active.length ? active.map((m) => <MissionCard key={m.id} m={m} approvals={d.approvals.filter((a) => a.missionId === m.id)} />) : <EmptyState icon={<MonitorCheck className="h-6 w-6" />}>{t('ctl.noActive')}</EmptyState>}
+      {last && (
+        <>
+          <h2 className="font-semibold">{t('ctl.past')}</h2>
+          <MissionCard m={last} approvals={[]} />
+          {older.length > 0 && (
+            <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white px-4 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+              {older.map((m) => (
+                <li key={m.id}>
+                  <Link to={`/control/${m.id}`} className="flex items-center gap-2 py-3 text-sm hover:underline">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{m.title}</span>
+                      <span className="block truncate text-xs text-slate-500">
+                        <When date={m.finishedAt ?? m.createdAt} />
+                        {(m.error ?? m.result) && ` · ${m.error ?? m.result}`}
+                      </span>
+                    </span>
+                    <MissionBadge status={m.status} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+/** What the browser was asked for lately, and how it went. */
+function LastJobs({ d }: { d: ControlOverview }) {
+  const { t } = useI18n();
+  return (
+    <Fold title={t('ctl.recent')}>
+      {d.browser.length ? (
+        <ul className="flex flex-col gap-1 text-sm">
+          {d.browser.map((j) => (
+            <li key={j.id}>
+              {t(`ctl.job.${j.kind}` as MessageKey)} · {j.site} <span className={`text-xs ${j.status === 'failed' ? 'text-red-600' : 'text-slate-500'}`}>{t(`ctl.jobStatus.${j.status}` as MessageKey)} · <When date={j.createdAt} /></span>
+              {j.error && <p className="text-xs text-slate-500">{j.error}</p>}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-slate-500">{t('ctl.noRecent')}</p>
+      )}
+    </Fold>
   );
 }
 
@@ -214,6 +246,7 @@ function Ideas({ ideas, muted }: { ideas: Suggestion[]; muted: ControlOverview['
 function Browsers({ devices }: { devices: BrowserDevice[] }) {
   const { t } = useI18n();
   const qc = useQueryClient();
+  const [first] = useState(!devices.length); // it stays open to say that it worked
   const remove = useMutation({ mutationFn: (id: string) => api(`/api/extension/devices/${id}`, { method: 'DELETE' }), onSettled: () => void qc.invalidateQueries({ queryKey: ['control'] }) });
   return (
     <Card title={t('ctl.browsers')}>
@@ -235,7 +268,18 @@ function Browsers({ devices }: { devices: BrowserDevice[] }) {
         ))}
       </ul>
       {remove.isError && <p role="alert" className="text-sm text-red-600">{errMsg(remove.error)}</p>}
-      <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-800">{isNative ? <p className="text-sm text-slate-500">{t('ctl.onPc')}</p> : <ConnectBrowser />}</div>
+      <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-800">
+        {isNative ? (
+          <p className="text-sm text-slate-500">{t('ctl.onPc')}</p>
+        ) : first ? (
+          <ConnectBrowser />
+        ) : (
+          <details className="text-sm">
+            <summary className="mb-2 cursor-pointer text-slate-500">{t('ctl.another')}</summary>
+            <ConnectBrowser />
+          </details>
+        )}
+      </div>
     </Card>
   );
 }
@@ -245,11 +289,12 @@ function Sites({ d }: { d: ControlOverview }) {
   const act = useControl();
   const [site, setSite] = useState('');
   const [level, setLevel] = useState<SiteLevel>('read');
+  const mine = d.sites.filter((s) => s.site !== 'facebook.com');
   return (
-    <Card title={t('ctl.sites')}>
+    <Fold title={t('ctl.sites')} badge={<Badge>{mine.length}</Badge>}>
       <p className="mb-3 text-xs text-slate-500">{t('ctl.sitesHint')}</p>
       <ul className="mb-3 flex flex-col gap-2">
-        {d.sites.filter((s) => s.site !== 'facebook.com').map((s) => (
+        {mine.map((s) => (
           <li key={s.id} className="flex items-start gap-2 text-sm">
             <Globe className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden />
             <div className="min-w-0 flex-1">
@@ -286,7 +331,7 @@ function Sites({ d }: { d: ControlOverview }) {
         </Button>
       </form>
       {act.isError && <p role="alert" className="mt-2 text-sm text-red-600">{errMsg(act.error)}</p>}
-    </Card>
+    </Fold>
   );
 }
 
@@ -294,7 +339,7 @@ function Authorizations({ d }: { d: ControlOverview }) {
   const { t } = useI18n();
   const act = useControl();
   return (
-    <Card title={t('ctl.rules')}>
+    <Fold title={t('ctl.rules')} badge={<Badge>{d.authorizations.length}</Badge>}>
       {!d.authorizations.length && <p className="text-sm text-slate-500">{t('ctl.noRules')}</p>}
       <ul className="flex flex-col gap-2">
         {d.authorizations.map((a) => (
@@ -316,6 +361,6 @@ function Authorizations({ d }: { d: ControlOverview }) {
           </li>
         ))}
       </ul>
-    </Card>
+    </Fold>
   );
 }

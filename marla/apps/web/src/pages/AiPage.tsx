@@ -53,7 +53,7 @@ export default function AiPage() {
       {ai.isLoading && <Spinner />}
       {ai.isError && <ErrorState error={ai.error} onRetry={() => void ai.refetch()} />}
       {ai.data && (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-4 *:min-w-0 lg:grid-cols-2">
           <Budget ai={ai.data} onChange={refresh} />
           <Routing ai={ai.data} onChange={refresh} />
           <Usage ai={ai.data} />

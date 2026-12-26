@@ -40,7 +40,7 @@ for (const [name, k] of Object.entries({ mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3
     if (!fs.existsSync(file)) continue;
     const png = fs.readFileSync(file); // keeps the size it had
     const [w, h] = [png.readUInt32BE(16), png.readUInt32BE(20)];
-    await draw(file, w, h, logo, Math.round(Math.min(w, h) * 0.32), '#4f46e5');
+    await draw(file, w, h, logo, Math.round(Math.min(w, h) * 0.32), '#01040f');
   }
   await browser.close();
 })();

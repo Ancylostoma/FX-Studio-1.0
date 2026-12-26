@@ -8,13 +8,14 @@ const config: CapacitorConfig = {
   appId: 'com.juanita.assistant',
   appName: 'Juanita',
   webDir: 'dist',
+  backgroundColor: '#01040f', // before the first paint
   server: { androidScheme: 'https' },
   android: {
     allowMixedContent: false,
     webContentsDebuggingEnabled: false,
   },
   plugins: {
-    SplashScreen: { launchShowDuration: 600, backgroundColor: '#4f46e5', showSpinner: false },
+    SplashScreen: { launchShowDuration: 600, backgroundColor: '#01040f', showSpinner: false },
     PushNotifications: { presentationOptions: ['badge', 'sound', 'alert'] },
   },
 };

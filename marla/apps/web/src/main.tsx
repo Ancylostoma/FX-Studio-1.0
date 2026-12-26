@@ -4,6 +4,7 @@ import { HashRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiError, initApi } from './lib/api.ts';
 import { isNative } from './lib/platform.ts';
+import { applyTheme } from './lib/theme.ts';
 import { I18nProvider } from './i18n/index.tsx';
 import { SessionProvider } from './lib/session.tsx';
 import { App } from './App.tsx';
@@ -20,6 +21,7 @@ const queryClient = new QueryClient({
 });
 
 async function start() {
+  applyTheme();
   await initApi();
   document.documentElement.lang = localStorage.getItem('marla.locale') === 'en' ? 'en' : 'es';
   // The service worker (installable PWA) is only used on the web; the Android app bundles its assets.

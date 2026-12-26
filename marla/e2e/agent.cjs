@@ -133,6 +133,8 @@ run('Browser agent test', async (dir, after) => {
   await app.screenshot({ path: path.join(OUT, '21-control-center-phone.png') });
   await app.setViewportSize({ width: 1100, height: 800 });
   app.on('dialog', (d) => void d.accept());
+  await app.getByRole('tab', { name: 'Permisos' }).click();
+  await app.screenshot({ path: path.join(OUT, '22-control-permissions.png'), fullPage: true });
   await app.getByRole('button', { name: 'Desconectar', exact: true }).click();
   await panel.getByRole('button', { name: 'Abrir Juanita' }).waitFor({ timeout: 45_000 });
 

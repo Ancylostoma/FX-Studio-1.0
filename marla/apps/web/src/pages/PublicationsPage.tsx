@@ -29,7 +29,7 @@ export default function PublicationsPage() {
   const waiting = list.data?.filter((p) => p.status !== 'published').length ?? 0;
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4">
+    <div className="mx-auto flex max-w-6xl flex-col gap-4">
       <PageHeader
         title={t('nav.publications')}
         subtitle={t('pub.subtitle')}

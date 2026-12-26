@@ -30,7 +30,7 @@ async function findPlace(userId: string, words: string, d: { type: Place['type']
   if (found.length === 1) return { place: found[0]! };
   const kind = d.type === 'facebook_page' ? 'Páginas' : 'grupos';
   if (found.length > 1) return { place: null, doubt: said?.all ? `Son varios (${found.map((f) => f.name).join(', ')}) y los quiere todos: para publicar en todos usa start_mission.` : `Hay varios: ${found.slice(0, 12).map((f) => f.name).join(', ')}. Pregúntale en cuál, con esos nombres.` };
-  return { place: null, doubt: `${wordsOf(name).length ? `No encuentro «${d.name}» entre sus ${kind}` : `No tiene ${kind} en Juanita`}${known.length ? ` (${known.map((k) => k.name).slice(0, 10).join(', ')})` : ''}. ${errors[0] ?? (d.type === 'facebook_page' ? 'Se conectan en Aplicaciones conectadas.' : 'Si es un grupo suyo, usa start_mission: mira sus grupos y publica. O pídele el enlace.')}` };
+  return { place: null, doubt: `${wordsOf(name).length ? `No encuentro «${d.name}» entre sus ${kind}` : `No tiene ${kind} en Juanita`}${known.length ? ` (${known.map((k) => k.name).slice(0, 10).join(', ')})` : ''}. ${errors[0] ?? (d.type === 'facebook_page' ? 'Se conectan en Conexiones.' : 'Si es un grupo suyo, usa start_mission: mira sus grupos y publica. O pídele el enlace.')}` };
 }
 
 export const listPhotos: AgentTool = {

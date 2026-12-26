@@ -194,6 +194,7 @@ run('Automatic Facebook test', async (dir, after) => {
     await phone.getByRole('button', { name: 'Nueva conversación' }).first().click();
     if (photo) {
       const gallery = phone.waitForEvent('filechooser');
+      await phone.getByRole('button', { name: 'Adjuntar', exact: true }).click();
       await phone.getByRole('button', { name: 'Adjuntar fotografías' }).click();
       await (await gallery).setFiles([photo]);
       await phone.getByText('Subida').waitFor();
@@ -299,8 +300,8 @@ run('Automatic Facebook test', async (dir, after) => {
   await app.getByRole('button', { name: 'Activar', exact: true }).click();
   await until(() => visits.filter((v) => v === GROUP).length > groupBefore, 30);
   await app.goto(`${BASE}/#/control`);
-  const last = app.getByRole('region', { name: 'Ofrecer lavadoras' }).first();
-  await last.getByText(/Esto mismo ya se publicó en Ventas de prueba hace poco/).first().waitFor({ timeout: 30_000 }); // and it does not repeat a post
+  await app.locator('main').getByRole('link', { name: /^Ofrecer lavadoras/ }).first().click(); // its result, whole
+  await app.locator('main').getByText(/Esto mismo ya se publicó en Ventas de prueba hace poco/).first().waitFor({ timeout: 30_000 }); // and it does not repeat a post
   assert.equal(await worker.evaluate(async () => (await chrome.storage.local.get('publishing')).publishing ?? null), null);
   // The suite that comes after works for the same person: this browser must not look available.
   await panel.getByRole('button', { name: 'Desconectar' }).click();

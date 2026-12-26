@@ -11,21 +11,23 @@ Asistente personal de IA, autoalojado y extensible: conversa, planifica, gestion
 | ![Inicio](docs/screenshots/01-home.png) | ![Asistente](docs/screenshots/02-assistant.png) | ![Facebook](docs/screenshots/03-facebook.png) |
 | **Académico (Canvas)** | **STOP de emergencia** | **Móvil** |
 | ![Académico](docs/screenshots/04-academic.png) | ![Detenido](docs/screenshots/05-stopped.png) | ![Móvil](docs/screenshots/06-mobile.png) |
-| **Centro de IA** (servidor simulado) | | |
-| ![Centro de IA](docs/screenshots/07-ai.png) | | |
+| **Uso de IA** (servidor simulado) | | |
+| ![Uso de IA](docs/screenshots/07-ai.png) | | |
+
+El aspecto y la ilustración salen de un boceto facilitado por el dueño del proyecto. Todo lo que muestra la portada es real: si no hay encargos, sugerencias o conexiones, lo dice o no aparece.
 
 ## Qué hace
 
 - **Asistente IA** con herramientas internas (tareas, memoria, recordatorios, documentos, borradores, conectores), delegación a especialistas, entrada por voz (Web Speech API) y etiquetas de procedencia visibles: *Verificado*, *Dado por ti*, *Suposición*, *Sugerencia*.
 - **Proveedores de IA elegibles por usuario:** Anthropic (Sonnet para conversar y Haiku para lo sencillo), cualquier API compatible con OpenAI, y **Ollama** local. No existe una clave de IA global del servidor y nunca se usa una suscripción de forma implícita.
-- **Presupuesto de IA con tope real**: 10 USD al mes, avisos a los 7 y a los 9, y parada a los 9,50. Cada petición reserva su coste antes de salir. El **Centro de IA** muestra el gasto por modelo y por tipo de trabajo y deja elegir la estrategia (automática, económica, primero tu ordenador o modelo fijo).
+- **Presupuesto de IA con tope real**: 10 USD al mes, avisos a los 7 y a los 9, y parada a los 9,50. Cada petición reserva su coste antes de salir. **Uso de IA** muestra el gasto por modelo y por tipo de trabajo y deja elegir la estrategia (automática, económica, primero tu ordenador o modelo fijo).
 - **Servidor propio 24 horas** con un solo comando: HTTPS, cortafuegos y copias cifradas que se comprueban solas. Ver [docs/SERVIDOR.md](docs/SERVIDOR.md).
 - **Tareas y proyectos** con estados *Pendiente, En curso, Esperando aprobación, Completada, Fallida, Pausada* y línea de tiempo de actividad.
 - **Revisiones programadas** (briefing diario, informe semanal, revisión de conectores, vigilancia de fechas límite, instrucción personalizada al agente) cada 1/2/4/6/12 h, diarias, semanales o cron; con zona horaria, claves de idempotencia, reintentos con backoff y recuperación tras reinicio.
 - **Aprobaciones**: toda acción externa muestra acción, cuenta, contenido exacto, destino y consecuencias; una aprobación vale **una sola vez** y caduca. Registro de auditoría y **botón STOP** que detiene toda la automatización.
 - **Publicar en Facebook con fotos**: dices qué y dónde, adjuntas las fotos (también desde el móvil) y Juanita escribe, prepara y publica cuando pulsas «Publicar ahora». Páginas por la API oficial; grupos y perfil en tu propio Chrome, **sin vía oficial**. Con «Facebook automático» das permiso una vez, con tope diario y fecha de fin, y después basta con una orden: entra, lee y publica sola. Ver [docs/PUBLICAR.md](docs/PUBLICAR.md).
 - **Comunidades de Facebook**: ordena y resume lo que pegas o importas de tus grupos, porque la API de Grupos se retiró en abril de 2024. Nunca se muestra un grupo como "conectado". Ayuda a encontrar grupos y prepara las respuestas a las preguntas de entrada; **entrar lo haces tú**.
-- **Encargos en el navegador** (extensión de Chrome): le das una orden, escrita en el chat o en el panel, y la hace en las webs que autorices, en una pestaña aparte que dice arriba lo que está haciendo; **pregunta antes de pulsar**, salvo lo que ya autorizaste. Si cierras Chrome, espera y sigue después. Se maneja desde el panel lateral, la web o Android (*Centro de control*). En Facebook solo leen y publican; en Revolico no trabajan. Ver [docs/BROWSER_AGENT.md](docs/BROWSER_AGENT.md).
+- **Encargos en el navegador** (extensión de Chrome): le das una orden, escrita en el chat o en el panel, y la hace en las webs que autorices, en una pestaña aparte que dice arriba lo que está haciendo; **pregunta antes de pulsar**, salvo lo que ya autorizaste. Si cierras Chrome, espera y sigue después. Se maneja desde el panel lateral, la web o Android (*Encargos*). En Facebook solo leen y publican; en Revolico no trabajan. Ver [docs/BROWSER_AGENT.md](docs/BROWSER_AGENT.md).
 - **Juanita al lado de Facebook** (extensión de Chrome): lee lo que tienes en pantalla cuando se lo pides, publica con sus fotos lo que apruebes u ordenes y escribe comentarios y correcciones en el cuadro que abras; **el botón de los comentarios lo pulsas tú.** Ver [CONNECTORS.md](CONNECTORS.md#extensión-de-chrome-carpeta-extension).
 - **Anuncios (Revolico y grupos de Facebook)**: redacta el anuncio con los datos que das, propone respuestas a compradores, revisa anuncios ajenos y puede pedir un cartel a Canva. En Facebook se publica desde la misma pantalla; en Revolico la extensión rellena el formulario y **publicas tú**, porque sus normas prohíben hacerlo con programas. Ver [CONNECTORS.md](CONNECTORS.md#anuncios-revolico-y-grupos-de-facebook).
 - **Canvas LMS**: cursos, tareas, entregas próximas, anuncios, módulos, plan de estudio. **Nunca entrega tareas ni exámenes.** (Canvas LMS ≠ Canva.)
