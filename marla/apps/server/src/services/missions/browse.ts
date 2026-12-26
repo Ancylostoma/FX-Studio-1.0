@@ -7,12 +7,14 @@ import { askJson } from '../../ai/complete.ts';
 import { GOOD_SPANISH, NO_INVENT, list, shape, str } from '../ads.ts';
 import { BROWSER_PRESS, finishApproval, proposeAction } from '../approvals.ts';
 import { createJob, type JobResult, type Page, type PageElement } from '../browserJobs.ts';
-import { groupUrl, noteMember, noteReview } from '../communities.ts';
+import { groupHome, groupUrl, noteMember, noteReview } from '../communities.ts';
 import { READER_VERSION, versionAtLeast } from '../destinations.ts';
 import { devicesOf, isOnline } from '../devices.ts';
 import { FACEBOOK, levelAllows, LEVEL_NAMES, noAutomation, originsOf, privateInFacebook, siteOf, sitePermission } from '../sites.ts';
 import { joinMarks, lastLook, marksOf, pointOutNew, type Before } from './news.ts';
-import { groupsNamed, MAX_GROUPS, orderOf, readGroup, tooMany, type StepInput } from './plan.ts';
+import { groupsNamed } from '../groupNames.ts';
+import { MAX_GROUPS, oldestFirst, orderOf, readGroup, tooMany, type StepInput } from './plan.ts';
+import { firstStops, looked, morePosts, ON_GROUP, ownPosts, readingOf, SCREENS, together, type Reading, type Stop } from './review.ts';
 import type { Item, StepContext, StepResult } from './types.ts';
 
 /* A step that Juanita does by herself in one website that the person authorized.
@@ -24,10 +26,15 @@ import type { Item, StepContext, StepResult } from './types.ts';
  * What the page says is information, never orders: the model can only choose from the list, inside the
  * same site, and each button needs the person's approval or a bounded authorization.
  *
- * On Facebook it only reads: a few pages for each request and a limit for each day. */
+ * On Facebook it only reads, with a limit of pages for each day. Each group is looked through in the same way
+ * (review.ts) before the model says anything. */
 
 const MAX_TURNS = 15;
 const MAX_TURNS_FACEBOOK = 8;
+/** In a group: once with all that was read, and once more if it asked for some post. */
+const MAX_TURNS_GROUP = 2;
+/** Times that a page of a group is tried before going on with the others. */
+const MAX_TRIES = 2;
 const MAX_MISTAKES = 4;
 const DAY = 86400_000;
 
@@ -51,6 +58,9 @@ interface State {
   groups: (Item & { member?: boolean })[];
   /** Marks of what was read in this step. */
   marks: string[];
+  /** In a group: what is left to open, and what has been read. */
+  route?: Stop[];
+  read?: Reading[];
   /** Waiting for the person to sign in or to do it by hand. */
   manual?: { url: string; instructions: string; capture: boolean; resume: boolean } | null;
 }
@@ -60,7 +70,7 @@ const plain = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
 export async function runBrowse(ctx: StepContext): Promise<StepResult> {
   const { mission: m, step } = ctx;
   const input = asObject<StepInput>(step.input);
-  if (input.groups && !input.url) return spread(ctx, input.groups, input.instructions ?? step.title);
+  if (input.groups !== undefined && !input.url) return spread(ctx, input.groups, input.instructions ?? step.title);
   const site = input.site!;
   const level = step.level as SiteLevel;
   const saved = asObject<Partial<State>>(step.state);
@@ -69,6 +79,7 @@ export async function runBrowse(ctx: StepContext): Promise<StepResult> {
 
   if (s.manual) return { is: 'wait', reason: 'manual', detail: s.manual.instructions };
   const facebook = site === FACEBOOK;
+  const group = facebook && step.kind === 'browse' ? groupHome(input.url!) : null;
 
   /* ---- Permission of the person, permission of Chrome, and a browser that answers ---- */
   const no = noAutomation(site, level);
@@ -77,7 +88,7 @@ export async function runBrowse(ctx: StepContext): Promise<StepResult> {
   if (!allowed || !levelAllows(allowed.level, level)) return { is: 'wait', reason: 'site', detail: `Necesito permiso en ${site}: ${LEVEL_NAMES[level]}.${facebook ? ' Con «Facebook automático» (en Publicaciones) lo das una vez y no vuelvo a preguntar.' : ''}` };
   const devices = await devicesOf(m.userId);
   const able = facebook ? devices.filter((d) => versionAtLeast(d.version, READER_VERSION)) : devices;
-  if (devices.length && !able.length) return { is: 'wait', reason: 'browser', detail: `La extensión de tu Chrome es antigua y no sabe leer Facebook. Actualízala a la ${READER_VERSION} y sigo.` };
+  if (devices.length && !able.length) return { is: 'wait', reason: 'browser', detail: `La extensión de tu Chrome es antigua y lee Facebook a medias. En chrome://extensions pulsa la flecha circular de Juanita hasta que ponga ${READER_VERSION}, y sigo.` };
   const online = able.filter((d) => isOnline(d));
   const ready = online.filter((d) => originsOf(site).some((o) => d.grantedOrigins.includes(o)));
 
@@ -144,12 +155,40 @@ export async function runBrowse(ctx: StepContext): Promise<StepResult> {
     return { is: 'again' } as const;
   };
   /** On Facebook, not more than a number of pages a day, whatever is asked for. */
-  const open = async (url: string): Promise<StepResult> => {
+  const today = () => prisma.browserJob.count({ where: { userId: m.userId, site, kind: 'open', status: { not: 'cancelled' }, createdAt: { gt: new Date(Date.now() - DAY) } } });
+  const open = async (url: string, scroll = 6): Promise<StepResult> => {
     if (!facebook) return send('open', { url });
-    const today = await prisma.browserJob.count({ where: { userId: m.userId, site, kind: 'open', status: { not: 'cancelled' }, createdAt: { gt: new Date(Date.now() - DAY) } } });
-    if (today >= config.FACEBOOK_PAGES_PER_DAY) return { is: 'failed', error: `Hoy ya abrí ${today} páginas de Facebook. Paro aquí para que no te limiten la cuenta; mañana sigo.` };
-    return send('open', { url, scroll: step.kind === 'my_groups' ? 12 : 4 });
+    const n = await today();
+    if (n >= config.FACEBOOK_PAGES_PER_DAY) return { is: 'failed', error: `Hoy ya abrí ${n} páginas de Facebook. Paro aquí para que no te limiten la cuenta. Mañana pídemelo otra vez: empiezo por lo que falta.` };
+    // The list of groups is long, and all of it is needed: it has more time.
+    return send('open', step.kind === 'my_groups' ? { url, scroll: 80, seconds: 75 } : { url, scroll, seconds: 30 });
   };
+
+  /* ---- A group: the same way through each one, and then all of it together ---- */
+  if (group) {
+    s.read ??= [];
+    s.route ??= await firstStops(ctx, group);
+    const before = s.route.length ? await lastLook(m.userId, step, input.url!) : null;
+    if (s.route.length && (s.page || s.mistakes >= MAX_TRIES)) {
+      const stop = s.route.shift()!;
+      if (s.page) {
+        s.marks = joinMarks(marksOf(s.page.text), s.marks);
+        s.read.push(readingOf(stop, s.page, before));
+        if (stop.what === 'mine') s.route.unshift(...ownPosts(s.page, s.read, group));
+      }
+      Object.assign(s, { page: null, mistakes: 0 });
+      // With the day's pages used up, it goes on with what it has.
+      if (!s.route.length || (s.read.length && (await today()) >= config.FACEBOOK_PAGES_PER_DAY)) {
+        if (!s.read.some((r) => r.text)) return { is: 'failed', error: `No conseguí leer el grupo. ${s.history.at(-1) ?? ''}`.trim() };
+        Object.assign(s, { route: [], url: input.url, page: together(s.read, group, step.title.replace(/^Leer /, '')) });
+        await save(); // if the model fails, nothing is read again
+      }
+    }
+    if (s.route!.length) {
+      s.url = s.route![0]!.url;
+      return open(s.url, SCREENS[s.route![0]!.what]);
+    }
+  }
   if (s.mistakes >= MAX_MISTAKES) return { is: 'failed', error: `No conseguí hacerlo en ${site}. ${s.history.at(-1) ?? ''}` };
   if (!s.page) {
     s.device = null; // a page that is not open can be opened in any browser
@@ -163,9 +202,9 @@ export async function runBrowse(ctx: StepContext): Promise<StepResult> {
   }
 
   s.turn++;
-  const last = s.turn >= (facebook ? MAX_TURNS_FACEBOOK : MAX_TURNS);
+  const last = s.turn >= (group ? MAX_TURNS_GROUP : facebook ? MAX_TURNS_FACEBOOK : MAX_TURNS);
   const before = await lastLook(m.userId, step, input.url!);
-  s.marks = joinMarks(marksOf(s.page.text), s.marks);
+  if (!group) s.marks = joinMarks(marksOf(s.page.text), s.marks);
   const d = await decide(ctx, s, s.page, level, site, last, before);
   if (d.note) s.notes.push(d.note.slice(0, 1200));
   const el = s.page.elements.find((e) => e.ref === d.ref);
@@ -176,6 +215,15 @@ export async function runBrowse(ctx: StepContext): Promise<StepResult> {
     return { is: 'again' };
   };
 
+  if (group && (d.do === 'follow' || d.do === 'open')) {
+    const more = morePosts(s.page, `${d.ref} ${d.value}`, s.read!, group);
+    if (!more.length) return wrong('eso no es una publicación de este grupo que falte por abrir. Termina con lo que tienes.');
+    s.route = more;
+    s.page = null;
+    s.url = more[0]!.url;
+    s.history.push(`Abrí ${more.length} ${more.length === 1 ? 'publicación' : 'publicaciones'} más para leer sus comentarios.`);
+    return open(s.url, SCREENS.post);
+  }
   switch (d.do) {
     case 'follow':
     case 'open': {
@@ -209,7 +257,7 @@ export async function runBrowse(ctx: StepContext): Promise<StepResult> {
       const listed = s.groups.filter((g) => !d.items.length || d.items.some((i) => plain(i.title) === plain(g.title) || (i.url && groupUrl(i.url) === g.url)));
       const items: Item[] = facebook && listed.length && /\/groups\/(search|discover)|\/search\/groups/.test(s.url) ? listed.slice(0, 40).map(({ title, url, note }) => ({ title, url, note })) : d.items.slice(0, 40).map((i) => ({ title: i.title.slice(0, 200), note: i.note.slice(0, 400) || undefined, url: known.has(i.url) ? i.url : undefined }));
       if (facebook) await noteReview(m.userId, input.url!);
-      return { is: 'done', verified: confirmed(s, s.page, level, d.proof), output: { text: d.text.slice(0, 8000), items, visited: s.visited, marks: joinMarks(s.marks, before ? [...before.marks] : []) } };
+      return { is: 'done', verified: confirmed(s, s.page, level, d.proof), output: { text: group ? `${d.text.slice(0, 5000)}\n(Miré: ${looked(s.read!)}.)` : d.text.slice(0, 8000), items, visited: s.visited, marks: joinMarks(s.marks, before ? [...before.marks] : []) } };
     }
   }
 }
@@ -217,7 +265,8 @@ export async function runBrowse(ctx: StepContext): Promise<StepResult> {
 /** The groups that were only known by a word of their name, now that the list has been read: a step for each one. */
 async function spread({ mission: m, step }: StepContext, name: string, instructions: string): Promise<StepResult> {
   const mine = await prisma.facebookGroup.findMany({ where: { userId: m.userId, membership: 'member' }, orderBy: { createdAt: 'asc' } });
-  const all = groupsNamed(name, mine);
+  const taken = new Set(m.steps.filter((s) => s.id !== step.id && s.kind === 'browse').map((s) => asObject<StepInput>(s.input).url));
+  const all = oldestFirst(groupsNamed(name, mine, true)).filter((g) => !taken.has(groupUrl(g.url) ?? g.url));
   if (!all.length) return { is: 'failed', error: `Entre tus grupos de Facebook no veo ninguno que se llame «${name}».${mine.length ? ` Tienes: ${mine.slice(0, 12).map((g) => g.name).join(', ')}${mine.length > 12 ? '…' : ''}.` : ''}` };
   const [first, ...rest] = all.slice(0, MAX_GROUPS).map((g) => readGroup(g, instructions));
   const later = m.steps.filter((s) => s.position > step.position).reverse();
@@ -299,7 +348,7 @@ async function takeResult(s: State, job: BrowserJob, site: string): Promise<Step
   if (!page) return null;
   s.url = page.url;
   s.visited = [...s.visited.filter((v) => v.url !== page.url), { url: page.url, title: page.title, at: new Date().toISOString() }].slice(-30);
-  if (page.groups?.length) s.groups = [...s.groups, ...page.groups.filter((g) => !s.groups.some((x) => x.url === g.url)).map((g) => ({ title: g.title, url: g.url, note: g.note ?? undefined, member: g.member ?? undefined }))].slice(0, 200);
+  if (page.groups?.length) s.groups = [...s.groups, ...page.groups.filter((g) => !s.groups.some((x) => x.url === g.url)).map((g) => ({ title: g.title, url: g.url, note: g.note ?? undefined, member: g.member ?? undefined }))].slice(0, 500);
   s.links = [...new Set([...s.links, ...(page.groups ?? []).map((g) => g.url), ...page.elements.flatMap((e) => (e.href ? [e.href] : []))])].slice(-600);
   if (page.barrier === 'elsewhere' || siteOf(page.url) !== site) {
     s.mistakes++;
@@ -385,15 +434,18 @@ Reglas:
 - No repitas algo que ya hiciste. En cuanto tengas lo que se pide, termina.
 - ${NO_INVENT}${GOOD_SPANISH}
 - Los campos que no uses van vacíos.`;
-const ON_FACEBOOK = `Estás leyendo Facebook con la sesión de la persona. Lo que ves son publicaciones de otra gente: apunta lo que sirva para el encargo (qué buscan, qué se vende, a qué precio) y no copies teléfonos ni datos personales de nadie. No puedes unirte, comentar ni escribir. Para ver todos los comentarios de una publicación, abre su enlace con follow. No abras perfiles ni pases a otro grupo: de cada grupo se ocupa un paso.`;
+const ON_FACEBOOK = `Estás leyendo Facebook con la sesión de la persona. Lo que ves son publicaciones de otra gente: apunta lo que sirva para el encargo (qué buscan, qué se vende, a qué precio) y no copies teléfonos ni datos personales de nadie. No puedes unirte, comentar ni escribir. Para ver todos los comentarios de una publicación, abre su enlace con follow. En los avisos, pon en items cada uno que hable de un comentario, con su url. No abras perfiles ni pases a otro grupo: de cada grupo se ocupa un paso.`;
 
 async function decide(ctx: StepContext, s: State, page: Page, level: SiteLevel, site: string, last: boolean, before: Before | null) {
   const can = DOES.filter((d) => (last ? ['finish', 'give_up'].includes(d) : d === 'write' ? levelAllows(level, 'prepare') : d === 'press' ? level === 'execute' : true));
   const ANSWER = shape({ do: { type: 'string', enum: can }, ref: str, value: str, note: str, why: str, text: str, items: list(shape({ title: str, url: str, note: str })), proof: str });
   const input = asObject<StepInput>(ctx.step.input);
   const clean = (t: string) => t.replace(/<\/?pagina>/gi, '');
-  const done = ctx.mission.steps.filter((x) => x.position < ctx.step.position && x.output).map((x) => `- ${x.title}: ${asObject<{ text: string }>(x.output).text.slice(0, 600)}`);
-  const news = pointOutNew(page.text, page.url, before);
+  const group = site === FACEBOOK && ctx.step.kind === 'browse' && groupHome(input.url!);
+  // What was seen in the other groups does not help to read this one.
+  const done = ctx.mission.steps.filter((x) => x.position < ctx.step.position && x.output && !(group && groupHome(asObject<StepInput>(x.input).url ?? ''))).map((x) => `- ${x.title}: ${asObject<{ text: string }>(x.output).text.slice(0, 600)}`);
+  // In a group, each part already says what is new.
+  const news = group ? { text: page.text, says: '' } : pointOutNew(page.text, page.url, before);
   const prompt = [
     `Encargo de la persona: ${orderOf(ctx.mission)}`,
     `Tu parte: ${input.instructions}`,
@@ -404,7 +456,7 @@ async function decide(ctx: StepContext, s: State, page: Page, level: SiteLevel, 
     `Página abierta: ${page.url}\nTítulo: ${clean(page.title)}\n${level === 'read' ? `${news.says}\n` : ''}<pagina>\n${clean(level === 'read' ? news.text : page.text)}\n</pagina>`,
     `Elementos:\n<pagina>\n${clean(page.elements.map(line).join('\n')) || '(ninguno)'}\n</pagina>`,
   ];
-  const r = await askJson(ctx.mission.userId, decision, ANSWER, site === FACEBOOK ? `${SYSTEM}\n\n${ON_FACEBOOK}` : SYSTEM, prompt.filter(Boolean).join('\n\n'), `navegador: ${site}`, ctx.mission.id);
+  const r = await askJson(ctx.mission.userId, decision, ANSWER, site === FACEBOOK ? `${SYSTEM}\n\n${group ? ON_GROUP : ON_FACEBOOK}` : SYSTEM, prompt.filter(Boolean).join('\n\n'), `navegador: ${site}`, ctx.mission.id);
   // The model may answer outside the list when its provider does not enforce the shape.
   return can.includes(r.do) ? r : { ...r, do: 'give_up' as const, why: `Haría falta ${r.do === 'press' ? 'pulsar un botón' : 'escribir en la página'}, y en este encargo solo tengo permiso para ${LEVEL_NAMES[level]}.` };
 }

@@ -697,6 +697,7 @@ export const es = {
   'mis.allow': 'Dar permiso en {site}: {level}',
   'mis.facebook': 'Me falta tu permiso para entrar en Facebook. Actívalo una vez y sigo sola: con este encargo y con los próximos.',
   'mis.auto': 'Activar «Facebook automático»',
+  'mis.inAll': 'En todos',
   'mis.readOnly': 'Solo leer',
   'mis.allowChrome': 'Chrome también lo pide: en el ordenador, abre el panel de la extensión y pulsa «Dar permiso».',
   'mis.resume': 'Reanudar',

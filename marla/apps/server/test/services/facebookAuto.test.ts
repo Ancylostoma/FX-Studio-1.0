@@ -97,10 +97,10 @@ async function person(opts: { on?: false | object; groups?: boolean; version?: s
   };
   const last: { last?: string; lastPublication?: string } = {};
   const work = async (extra = {}) => {
-    const r = await ext('/work', { version: opts.version ?? '1.4.0', origins: FB, publishes: true, ...last, ...extra });
+    const r = await ext('/work', { version: opts.version ?? '1.6.0', origins: FB, publishes: true, ...last, ...extra });
     if (r.job) last.last = r.job.id;
     if (r.publication) last.lastPublication = r.publication.id;
-    return r as { job: null | { id: string; kind: string; payload: Record<string, any> }; publication: null | { id: string; text: string; mode: string; photos: unknown[]; destination: { url: string } }; more: boolean; asks: { body: string }[] };
+    return r as { job: null | { id: string; kind: string; words: string; payload: Record<string, any> }; publication: null | { id: string; text: string; mode: string; photos: unknown[]; destination: { url: string } }; more: boolean; asks: { body: string }[] };
   };
   const report = (id: string, result: Partial<JobResult>) => ext(`/jobs/${id}/result`, { ok: true, ...result });
   const outcome = (id: string, result: object) => ext(`/publications/${id}/result`, result);
@@ -118,8 +118,20 @@ async function person(opts: { on?: false | object; groups?: boolean; version?: s
   const order = async (goal = ORDER) => (await call('POST', '/control/missions', { goal })).body.id as string;
   const get = async (id: string) => (await call('GET', `/control/missions/${id}`)).body;
   const state = async () => (await call('GET', '/control/facebook-auto')).body;
+  /** The browser opens what it is asked for, one page after another, until there is nothing else to open. */
+  const visit = async (answer: (url: string) => Partial<Page> = () => ({})) => {
+    const opened: [string, string][] = [];
+    for (let w = await work(); w.job; w = await work()) {
+      const { url } = w.job.payload as { url: string };
+      opened.push([url, w.job.words]);
+      await report(w.job.id, { page: page({ url, ...answer(url) }) });
+    }
+    return opened;
+  };
+  /** As if the list of groups had been read a while ago. */
+  const listed = () => prisma.mission.create({ data: { userId: u.user.id, title: 'Tus grupos', goal: 'Mirar', status: 'completed', finishedAt: new Date(), steps: { create: { position: 0, kind: 'my_groups', title: 'Buscar tus grupos', level: 'read', input: {}, status: 'completed', finishedAt: new Date() } } } });
   const kinds = (m: { steps: { kind: string; status: string }[] }) => m.steps.map((s) => `${s.kind}:${s.status}`);
-  return { ...u, call, ext, work, report, outcome, auto, order, get, state, kinds };
+  return { ...u, call, ext, work, report, outcome, auto, order, get, state, kinds, visit, listed };
 }
 
 describe('one order and nothing else', () => {
@@ -132,9 +144,9 @@ describe('one order and nothing else', () => {
     expect(await p.get(id)).toMatchObject({ status: 'running', waitReason: 'job' });
 
     const open = await p.work();
-    expect(open).toMatchObject({ job: { kind: 'open', payload: { url: GROUP, scroll: 4 } }, publication: null, more: true });
+    expect(open).toMatchObject({ job: { kind: 'open', payload: { url: `${GROUP}?sorting_setting=RECENT_ACTIVITY`, scroll: 10 } }, publication: null, more: true });
     await p.report(open.job!.id, { page: page() });
-    expect(prompts.browse[0]).toMatch(/Leyendo Facebook|leyendo Facebook/);
+    expect(prompts.browse[0]).toMatch(/revisando UN grupo[\s\S]*MURO DEL GRUPO[\s\S]*Busco lavadora/);
     expect(prompts.think[0]).toMatch(/publica "text" en Facebook tal cual/);
 
     const { publication, job } = await p.work();
@@ -241,7 +253,7 @@ describe('one order and nothing else', () => {
     expect(body).toMatchObject({ on: true, groups: 0 });
     // Turning it on already asks for the list. It is not asked twice.
     const list = (await p.work()).job!;
-    expect(list.payload).toEqual({ url: MY_GROUPS, scroll: 12 });
+    expect(list.payload).toEqual({ url: MY_GROUPS, scroll: 80, seconds: 75 });
     await p.report(list.id, { page: page({ url: MY_GROUPS, groups: [{ title: 'Compras Gibara', url: 'https://www.facebook.com/groups/gibara', member: true }, { title: 'Sugerido', url: 'https://www.facebook.com/groups/sugerido', member: false }] }) });
     expect((await prisma.facebookGroup.findMany()).map((g) => [g.name, g.membership])).toEqual([['Compras Gibara', 'member']]);
     expect((await prisma.mission.findFirstOrThrow()).status).toBe('completed');
@@ -361,31 +373,73 @@ describe('reviewing groups', () => {
   const named = (place: string) => step('browse', { title: 'Leer los grupos', place, level: 'read', instructions: 'Busca comentarios nuevos' });
   const sum = step('think', { title: 'Decir qué hay nuevo' });
 
-  it('opens by herself each group with that name, and the one that fails does not stop the others', async () => {
+  it('goes through each group with that name: what the person posted, all its comments, and the wall', async () => {
     const p = await person();
+    await p.listed();
     await prisma.facebookGroup.createMany({ data: [1, 2].map((n) => ({ userId: p.user.id, ...revolico(n) })) });
-    const prompts = model({ plan: [planOf(notices, named('Revolico'), sum)], browse: [{ do: 'finish', text: 'Ana comentó en Revolico 1.' }, { do: 'give_up', why: 'No carga' }, { do: 'finish', text: 'Nada nuevo en Revolico 2.' }], think: [{ text: 'Ana te comentó. En Revolico 1 no pude mirar.' }] });
+    const [one, two] = [revolico(1).url, revolico(2).url];
+    const noticed = `${one}/posts/9?comment_id=3`;
+    const prompts = model({
+      plan: [planOf(notices, named('Revolico'), sum)],
+      browse: [
+        { do: 'finish', text: 'Ana comentó en Revolico 1.', items: [{ title: 'Ana comentó', url: noticed, note: '' }] },
+        { do: 'follow', ref: 'e4, e6, e1' },
+        { do: 'finish', text: 'Ana y Leo preguntan el precio.', items: [{ title: 'Leo: ¿precio?', url: `${one}/posts/11`, note: '250 USD' }] },
+        { do: 'finish', text: 'Sin comentarios.' },
+      ],
+      think: [{ text: 'Tienes 2 comentarios en Revolico 1.' }],
+    });
     const id = await p.order(REVIEW);
     expect((await p.get(id)).steps.map((s: { title: string }) => s.title)).toEqual(['Mirar tus avisos', 'Leer Revolico 1', 'Leer Revolico 2', 'Decir qué hay nuevo']);
-    const opened = [];
-    for (let i = 0; i < 3; i++) {
-      const w = (await p.work()) as unknown as { job: { id: string; payload: { url: string }; words: string } };
-      opened.push([w.job.payload.url, w.job.words]);
-      await p.report(w.job.id, { page: page({ url: w.job.payload.url, text: 'Ana comentó tu publicación' }) });
-    }
+    const link = (n: number, url: string) => ({ ref: `e${n}`, role: 'link' as const, name: `Publicación ${n}: algo`, href: url });
+    const opened = await p.visit((url) => {
+      if (url.includes('/notifications')) return { text: 'Ana comentó tu publicación', elements: [link(1, noticed)] };
+      if (url.startsWith(`${one}/my_posted_content`)) return { text: 'Grupo: Revolico 1\n\n[Publicación 1]\nVendo lavadora\n\n[Publicación 2]\nVendo nevera\n\n[Publicación 3]\nVendo cocina', elements: [1, 2, 3].map((n) => link(n, `${one}/posts/${n + 9}`)), posts: [{ url: `${one}/posts/10`, comments: 0 }, { url: `${one}/posts/11?comment_id=1`, comments: 4 }, { url: `${one}/posts/12`, comments: null }] };
+      if (/\/posts\/11$/.test(url)) return { text: '[Publicación 1]\nVendo nevera\n↳ Comentario de Leo hace 2 h: ¿precio?' };
+      if (/\/posts\/9$/.test(url)) return { text: '[Publicación 1]\nVendo moto\n↳ Comentario de Ana hace 1 h: me interesa' };
+      if (url.startsWith(two)) return url.includes('my_posted_content') ? { url: two, text: '[Publicación 1]\nNo es suya' } : { text: '[Publicación 1]\nVendo pan' };
+      return { text: '[Publicación 1]\nBusco lavadora', elements: [link(1, `${one}/posts/20`)] };
+    });
+    // The post that the notification spoke of, the one that has comments, and then what the model asked for: posts of
+    // that group that were not read yet, without the ones of any other place.
     expect(opened).toEqual([
       ['https://www.facebook.com/notifications', 'Mirando tus avisos'],
-      [revolico(1).url, 'Leyendo Revolico 1'],
-      [revolico(2).url, 'Leyendo Revolico 2'],
+      [`${one}/posts/9`, 'Leyendo Revolico 1 (1 de 2)'],
+      [`${one}/my_posted_content`, 'Leyendo Revolico 1 (1 de 2)'],
+      [`${one}/posts/11`, 'Leyendo Revolico 1 (1 de 2)'],
+      [`${one}?sorting_setting=RECENT_ACTIVITY`, 'Leyendo Revolico 1 (1 de 2)'],
+      [`${one}/posts/12`, 'Leyendo Revolico 1 (1 de 2)'],
+      [`${one}/posts/20`, 'Leyendo Revolico 1 (1 de 2)'],
+      [`${two}/my_posted_content`, 'Leyendo Revolico 2 (2 de 2)'],
+      [`${two}?sorting_setting=RECENT_ACTIVITY`, 'Leyendo Revolico 2 (2 de 2)'],
     ]);
-    expect(prompts.think[0]).toMatch(/Ana comentó en Revolico 1[\s\S]*Leer Revolico 1\n\(No se pudo hacer: No carga/);
-    expect(await p.get(id)).toMatchObject({ status: 'partially_completed', result: 'Ana te comentó. En Revolico 1 no pude mirar.' });
+    // All of it in one question, each part with its name and its link.
+    expect(prompts.browse[1]).toMatch(/UNA PUBLICACIÓN DE LA PERSONA CON SUS COMENTARIOS \(e1\)[\s\S]*Comentario de Ana[\s\S]*PUBLICACIONES DE LA PERSONA[\s\S]*\[Suya 3\]\nVendo cocina[\s\S]*Comentario de Leo[\s\S]*MURO DEL GRUPO[\s\S]*\[Muro 1\]\nBusco lavadora/);
+    // A page that is not the one that was asked for is not taken for the person's posts.
+    expect(prompts.browse[3]).toMatch(/Facebook no enseña ninguna/);
+    expect(prompts.browse[3]).not.toMatch(/No es suya/);
+    expect(prompts.think[0]).toMatch(/resumen de una revisión de grupos[\s\S]*Ana y Leo preguntan el precio\.\n\(Miré: 3 publicaciones tuyas, 4 abiertas con sus comentarios, 1 del muro\.\)[\s\S]*Leo: ¿precio\?[\s\S]*no vi publicaciones tuyas, 1 del muro/);
+    expect(await p.get(id)).toMatchObject({ status: 'completed', result: 'Tienes 2 comentarios en Revolico 1.\n\nMiré 2 grupos: Revolico 1, Revolico 2.' });
+  });
+
+  it('one that fails does not stop the others, nor a part of a group the rest of it', async () => {
+    const p = await person();
+    await p.listed();
+    await prisma.facebookGroup.createMany({ data: [1, 2].map((n) => ({ userId: p.user.id, ...revolico(n) })) });
+    const prompts = model({ plan: [planOf(named('Revolico'), sum)], browse: [{ do: 'finish', text: 'Nada nuevo en Revolico 2.' }], think: [{ text: 'Sin comentarios.' }] });
+    const id = await p.order(REVIEW);
+    const opened = await p.visit((url) => (url.includes('revolico1') || url.includes('my_posted_content') ? { barrier: 'error', detail: 'no se pudo abrir', text: '' } : {}));
+    // Twice each one, and no more.
+    expect(opened.map(([url]) => url.replace('https://www.facebook.com/groups/', '').replace(/\?.*/, ''))).toEqual(['revolico1/my_posted_content', 'revolico1/my_posted_content', 'revolico1', 'revolico1', 'revolico2/my_posted_content', 'revolico2/my_posted_content', 'revolico2']);
+    expect(prompts.think[0]).toMatch(/Leer Revolico 1\n\(No se pudo hacer: No conseguí leer el grupo/);
+    expect(await p.get(id)).toMatchObject({ status: 'partially_completed', result: 'Sin comentarios.\n\nMiré 1 grupo: Revolico 2.\nNo pude mirar 1: Revolico 1 (No conseguí leer el grupo).' });
     // Next time she starts with the ones that have gone longest without a look.
     expect((await prisma.facebookGroup.findMany({ where: { lastReviewAt: { not: null } } })).map((g) => g.name)).toEqual(['Revolico 2']);
   });
 
   it('takes "los grupos de Revolico" for groups although the plan says the website', async () => {
     const p = await person();
+    await p.listed();
     await prisma.facebookGroup.create({ data: { userId: p.user.id, ...revolico(1) } });
     model({ plan: [planOf(step('browse', { url: 'https://www.revolico.com/', level: 'read' }), sum), planOf(step('browse', { url: 'https://www.revolico.com/', level: 'read' }), sum)] });
     expect((await p.get(await p.order(REVIEW))).steps[0]).toMatchObject({ kind: 'browse', title: 'Leer Revolico 1' });
@@ -400,22 +454,158 @@ describe('reviewing groups', () => {
     const list = { url: MY_GROUPS, groups: [1, 2].map((n) => ({ title: revolico(n).name, url: revolico(n).url, member: true })) };
     await p.report((await p.work()).job!.id, { page: page(list) });
     expect((await p.get(id)).steps.map((s: { title: string }) => s.title)).toEqual(['Buscar tus grupos', 'Leer Revolico 1', 'Leer Revolico 2', 'Paso think'].map((x, i) => (i === 3 ? 'Decir qué hay nuevo' : x)));
-    for (let i = 0; i < 2; i++) await p.report((await p.work()).job!.id, { page: page() });
-    expect(await p.get(id)).toMatchObject({ status: 'completed', result: 'Nada nuevo.' });
+    await p.visit();
+    expect(await p.get(id)).toMatchObject({ status: 'completed', result: 'Nada nuevo.\n\nMiré 2 grupos: Revolico 1, Revolico 2.' });
 
     const none = await p.order('Revisa mis grupos de Gibara');
     await p.report((await p.work()).job!.id, { page: page(list) });
-    expect(await p.get(none)).toMatchObject({ status: 'partially_completed', error: expect.stringMatching(/no veo ninguno que se llame «Gibara»[\s\S]*Revolico 1/) });
+    expect(await p.get(none)).toMatchObject({ status: 'failed', result: null, error: expect.stringMatching(/no veo ninguno que se llame «Gibara»[\s\S]*Revolico 1/) });
   });
 
-  it('all of them: six at a time, and it says that there are more', async () => {
+  it('with an old list, or a group that joined yesterday: looks at the list first, and then at all with that name', async () => {
     const p = await person();
-    await prisma.facebookGroup.createMany({ data: Array.from({ length: 8 }, (_, n) => ({ userId: p.user.id, ...revolico(n), lastReviewAt: new Date(2026, 0, 20 - n) })) });
+    await prisma.facebookGroup.create({ data: { userId: p.user.id, ...revolico(1) } });
+    const nothing = Array.from({ length: 5 }, () => ({ do: 'finish', text: 'Nada.' }));
+    // The model picked the only one that it saw. The person spoke of all of them.
+    model({ plan: [planOf(step('browse', { title: 'Leer', connector: 'g3', level: 'read' }), sum), planOf(named('Revolico'), sum)], browse: nothing, think: [{ text: 'Nada.' }, { text: 'Nada.' }] });
+    const id = await p.order(REVIEW);
+    expect(p.kinds(await p.get(id))).toEqual(['my_groups:running', 'browse:created', 'think:created']);
+    await p.visit((url) => (url === MY_GROUPS ? { groups: [1, 2, 3].map((n) => ({ title: revolico(n).name, url: revolico(n).url, member: true })) } : {}));
+    expect((await p.get(id)).result).toMatch(/Miré 3 grupos: Revolico 1, Revolico 2, Revolico 3\.$/);
+    // If the list cannot be read, the ones that she knew are still read.
+    await prisma.missionStep.updateMany({ data: { finishedAt: new Date(Date.now() - 2 * 86400_000) } });
+    await prisma.facebookGroup.deleteMany({ where: { name: { in: ['Revolico 2', 'Revolico 3'] } } });
+    const again = await p.order(REVIEW);
+    await p.visit((url) => (url === MY_GROUPS ? { barrier: 'captcha', text: '' } : {}));
+    expect(await p.get(again)).toMatchObject({ status: 'partially_completed', result: expect.stringContaining('Miré 1 grupo: Revolico 1.') });
+  });
+
+  it('all of them, however many there are, starting with the ones that have gone longest without a look', async () => {
+    const p = await person();
+    await p.listed();
+    await prisma.facebookGroup.createMany({ data: Array.from({ length: 43 }, (_, n) => ({ userId: p.user.id, ...revolico(n), lastReviewAt: new Date(2026, 0, 50 - n) })) });
     model({ plan: [planOf(named('todos'))] });
     const m = await p.get(await p.order('Revisa todos mis grupos'));
+    const titles = m.steps.map((s: { title: string }) => s.title);
     // The two without a date first, and then from the oldest look. A summary is added at the end.
-    expect(m.steps.map((s: { title: string }) => s.title)).toEqual(['Leer Ventas Holguín', 'Leer Otro', 'Leer Revolico 7', 'Leer Revolico 6', 'Leer Revolico 5', 'Leer Revolico 4', 'Resumir lo encontrado']);
-    expect(m.unsupported[0]).toMatchObject({ what: 'Mirar 10 grupos de una vez' });
+    expect([titles.length, ...titles.slice(0, 4), titles.at(-1)]).toEqual([41, 'Leer Ventas Holguín', 'Leer Otro', 'Leer Revolico 42', 'Leer Revolico 41', 'Resumir lo encontrado']);
+    expect(m.unsupported[0]).toMatchObject({ what: 'Mirar 45 grupos de una vez' });
+  });
+});
+
+describe('in which group it goes', () => {
+  const pokemon = (name: string, id: string) => ({ name, url: `https://www.facebook.com/groups/${id}`, membership: 'member', mode: 'assisted' });
+  const LATAM = pokemon('Pokémon Latinoamérica', 'latam');
+  const CUBA = pokemon('Pokemon Cuba Oficial', 'cuba');
+  const CARDS = 'Vendo cartas a 5 USD. Escríbeme: 55512345';
+  const SAY = 'publica en el grupo de pokemon que vendo cartas a 5 usd, 55512345';
+  const at = (connector: string, place = '') => step('publish_facebook', { title: 'Publicar', connector, place });
+  const add = (p: { user: { id: string } }, ...g: ReturnType<typeof pokemon>[]) => prisma.facebookGroup.createMany({ data: g.map((x) => ({ userId: p.user.id, ...x })) });
+  const chosenIn = (m: { steps: { options?: { id: string; name: string }[] }[] }) => m.steps.find((s) => s.options)!.options!;
+
+  it('a part of the name is enough when only one fits, whatever the model writes', async () => {
+    const p = await person();
+    await add(p, LATAM);
+    for (const guess of [at('g3'), at('', 'Pokémon'), at('', 'grupo de pokemon'), step('publish_facebook', { title: 'Publicar', url: LATAM.url })]) {
+      model({ plan: [planOf(write, guess)], think: [text(`${CARDS} ${'🙂'.repeat(1 + (await prisma.publication.count()))}`)] });
+      const id = await p.order(SAY);
+      expect(p.kinds(await p.get(id))).toEqual(['think:completed', 'publish_facebook:running']);
+      const { publication } = await p.work();
+      expect(publication).toMatchObject({ destination: { url: LATAM.url } });
+      await p.outcome(publication!.id, { outcome: 'published' });
+    }
+  });
+
+  it('several fit: asks in which one before writing anything, although the model picked one, and goes on by itself', async () => {
+    const p = await person();
+    await add(p, LATAM, CUBA);
+    model({ plan: [planOf(write, at('g3'))], think: [text(CARDS)] });
+    const id = await p.order(SAY);
+    const m = await p.get(id);
+    expect(p.kinds(m)).toEqual(['choose_group:waiting_approval', 'think:created', 'publish_facebook:created']);
+    expect(m).toMatchObject({ status: 'waiting_approval', waitReason: 'choose', waitDetail: '¿En cuál publico? Tienes 2 grupos con «pokemon» en el nombre' });
+    expect(await prisma.notification.findFirst({ where: { title: { contains: '¿En qué grupo?' } } })).toBeTruthy();
+    const w = await p.work();
+    expect(w).toMatchObject({ job: null, publication: null, asks: [{ title: '¿En qué grupo?' }] });
+    const options = chosenIn(m);
+    expect(options.map((o) => o.name)).toEqual([LATAM.name, CUBA.name]);
+    const choose = (groups: string[]) => p.call('POST', `/control/missions/${id}/steps/${m.steps[0].id}/choose`, { groups });
+    // Only one of those, and only the person that it is asked to.
+    expect((await choose(['otro'])).status).toBe(400);
+    const stranger = await person({ on: false });
+    expect((await stranger.call('POST', `/control/missions/${id}/steps/${m.steps[0].id}/choose`, { groups: [options[1]!.id] })).status).toBe(404);
+    expect((await choose([options[1]!.id])).status).toBe(200);
+    expect((await p.work()).publication).toMatchObject({ text: CARDS, destination: { url: CUBA.url } });
+    expect((await p.get(id)).steps.at(-1).title).toBe('Publicar en Pokemon Cuba Oficial');
+    expect((await choose([options[0]!.id])).status).toBe(409);
+  });
+
+  it('spoke of all of them: one post in each, without asking', async () => {
+    const p = await person();
+    await add(p, LATAM, CUBA);
+    model({ plan: [planOf(write, at('g3'))], think: [text(CARDS)] });
+    const id = await p.order('publica en los grupos de pokemon que vendo cartas a 5 usd, 55512345');
+    expect((await p.get(id)).steps.map((s: { title: string }) => s.title)).toEqual(['Escribir', 'Publicar en Pokémon Latinoamérica', 'Publicar en Pokemon Cuba Oficial']);
+  });
+
+  it('nobody named any: asks, with the one that the model thought first', async () => {
+    const p = await person();
+    await add(p, LATAM);
+    model({ plan: [planOf(write, at('g3'))], think: [text(CARDS)] });
+    const m = await p.get(await p.order('publica en Facebook que vendo cartas a 5 usd, 55512345'));
+    expect(m).toMatchObject({ waitReason: 'choose', waitDetail: '¿En cuál publico? No me dijiste el grupo' });
+    expect(chosenIn(m).map((o) => o.name)).toEqual([LATAM.name, 'Ventas Holguín', 'Otro']);
+  });
+
+  it('none with that name: looks at the list of groups first, and says so if there is none', async () => {
+    const p = await person();
+    model({ plan: [planOf(write, at('', 'Pokemon')), planOf(write, at('', 'Digimon'))], think: [text(CARDS)] });
+    const id = await p.order(SAY);
+    expect(p.kinds(await p.get(id))).toEqual(['my_groups:running', 'choose_group:created', 'think:created', 'publish_facebook:created']);
+    const list = { url: MY_GROUPS, groups: [{ title: LATAM.name, url: LATAM.url, member: true }] };
+    await p.report((await p.work()).job!.id, { page: page(list) });
+    // Only one: it is that one.
+    const { publication } = await p.work();
+    expect(publication).toMatchObject({ destination: { url: LATAM.url } });
+    await p.outcome(publication!.id, { outcome: 'published' });
+    const none = await p.order('publica en el grupo de digimon que vendo cartas a 5 usd, 55512345');
+    await p.report((await p.work()).job!.id, { page: page(list) });
+    expect(await p.get(none)).toMatchObject({ status: 'failed', error: expect.stringMatching(/no veo ninguno que se llame «Digimon»[\s\S]*Pokémon Latinoamérica/) });
+    expect((await p.work()).publication).toBeNull();
+  });
+
+  it('is answered with words in the same conversation, and another question is not taken for the answer', async () => {
+    const p = await person();
+    await add(p, LATAM, CUBA);
+    const conversation = await prisma.conversation.create({ data: { userId: p.user.id, title: 'Prueba' } });
+    const say = (input: string) => runAgent({ userId: p.user.id, input, trigger: 'chat', conversationId: conversation.id }).then(async (r) => (await settle(), r.output));
+    const start = { tool: 'start_mission', input: { goal: 'Publicar las cartas en el grupo de Pokemon' } };
+    model({ chat: [start, { say: 'Voy a ello.' }, { say: 'Hace sol.' }, start, { say: 'Voy a ello.' }], plan: [planOf(write, at('g4')), planOf(write, at('g4'))], think: [text(CARDS)] });
+    await say(SAY);
+    const last = async () => (await prisma.message.findFirstOrThrow({ where: { conversationId: conversation.id }, orderBy: { createdAt: 'desc' } })).content;
+    expect(await last()).toBe('¿En cuál publico? Tienes 2 grupos con «pokemon» en el nombre:\n1. Pokémon Latinoamérica\n2. Pokemon Cuba Oficial\n\nContéstame aquí con el nombre, o di «todos».');
+    expect(await say('el de latinoamerica')).toBe('Voy a ello: lo publico en Pokémon Latinoamérica. Te digo aquí cómo queda.');
+    const { publication } = await p.work();
+    expect(publication).toMatchObject({ destination: { url: LATAM.url } });
+    await p.outcome(publication!.id, { outcome: 'published' });
+    expect(await last()).toMatch(/Publicado en Pokémon Latinoamérica/);
+    // Nothing is being asked now: it is only a message.
+    expect(await say('el de latinoamerica')).toBe('Hace sol.');
+  });
+
+  it('from the chat, straight to a post: infers it, or tells the model to ask', async () => {
+    const p = await person();
+    await add(p, LATAM);
+    const ask = async (input: string, destination: object) => {
+      const prompts = model({ chat: [{ tool: 'prepare_publication', input: { text: `${CARDS} ${await prisma.publication.count()}`, intent: 'publish', destination } }, { say: 'Hecho.' }] });
+      await runAgent({ userId: p.user.id, input, trigger: 'chat' });
+      return prompts.chat[1]!;
+    };
+    expect(await ask(SAY, { type: 'facebook_group', name: 'pokemon' })).toMatch(/Pokémon Latinoamérica/);
+    await add(p, CUBA);
+    // The model completed the name by itself.
+    expect(await ask(SAY, { type: 'facebook_group', name: 'Pokémon Latinoamérica' })).toMatch(/Hay varios: Pokemon Cuba Oficial, Pokémon Latinoamérica\. Pregúntale en cuál/);
+    expect(await ask('publica en pokemon cuba que vendo cartas a 5 usd, 55512345', { type: 'facebook_group', name: 'pokemon cuba' })).toMatch(/Pokemon Cuba Oficial/);
   });
 });
 
@@ -431,14 +621,15 @@ describe('orders written next to the page, in the panel', () => {
 
   it('opens the groups instead of saying that it cannot, once for each order', async () => {
     const p = await panel();
+    await p.listed();
     const prompts = model({ panel: [say('Revisar el grupo Ventas Holguín por si hay comentarios nuevos'), say('Revisar otra vez')], plan: [planOf(read())], browse: [seen] });
     const first = await p.ask('revisa ventas holguin por si hay comentarios nuevos', { key: 'uno' });
     expect(first).toMatchObject({ reply: 'Voy a ello.', mission: { id: expect.any(String) }, drafts: [] });
     expect(prompts.panel[0]).toMatch(/Nunca digas que no puedes abrir grupos/);
     // The same one again, because the answer got lost: it is the same mission.
     expect((await p.ask('revisa ventas holguin por si hay comentarios nuevos', { key: 'uno' })).mission).toEqual(first.mission);
-    await p.report((await p.work()).job!.id, { page: page() });
-    expect(await p.get(first.mission!.id)).toMatchObject({ origin: 'extension', status: 'completed', result: 'Piden lavadoras.' });
+    await p.visit();
+    expect(await p.get(first.mission!.id)).toMatchObject({ origin: 'extension', status: 'completed', result: 'Piden lavadoras.\n(Miré: 1 publicación tuya, 1 del muro.)' });
   });
 
   it('"ábrelos tú" goes with what was asked for before, and what was already done does not come back', async () => {
@@ -459,6 +650,18 @@ describe('orders written next to the page, in the panel', () => {
     expect(r.reply).not.toMatch(/Pulsa/);
     const { publication } = await p.work();
     expect(publication).toMatchObject({ text: POST, mode: 'publish', missionId: r.mission!.id, destination: { url: GROUP } });
+  });
+
+  it('"publica en el grupo de…" is not an order for the group that is in front, and the answer to "which one" is taken here too', async () => {
+    const p = await panel();
+    await prisma.facebookGroup.createMany({ data: [['Pokémon Latinoamérica', 'latam'], ['Pokemon Cuba', 'cuba']].map(([name, id]) => ({ userId: p.user.id, name: name!, url: `https://www.facebook.com/groups/${id}`, membership: 'member', mode: 'assisted' })) });
+    const front = { page: { ...SEEN, place: 'Grupo «Ventas Holguín»', url: GROUP } };
+    model({ panel: [say('', [post])], plan: [(q: string) => (expect(q).not.toMatch(/Publícalo en: Grupo/), planOf(write, publish('g1')))], think: [text()] });
+    const r = await p.ask('Publica en el grupo de pokemon mis lavadoras a 250 USD, 55512345', front);
+    expect(await p.get(r.mission!.id)).toMatchObject({ waitReason: 'choose' });
+    const history = [{ who: 'person', text: 'Publica en el grupo de pokemon' }, { who: 'juanita', text: 'Voy a ello.', did: true }];
+    expect(await p.ask('en el de cuba', { history })).toMatchObject({ reply: expect.stringContaining('Pokemon Cuba'), mission: null });
+    expect((await p.work()).publication).toMatchObject({ destination: { url: 'https://www.facebook.com/groups/cuba' } });
   });
 
   it('with the permission off, or without an order, there is a card with its button as always', async () => {
@@ -485,9 +688,7 @@ describe('reading Facebook', () => {
     const m = await p.get(id);
     expect(m).toMatchObject({ waitReason: 'manual' });
     await p.call('POST', `/control/missions/${id}/steps/${m.steps[0].id}`, { done: true });
-    const again = (await p.work()).job!;
-    expect(again.payload.url).toBe(GROUP);
-    await p.report(again.id, { page: page() });
+    expect((await p.visit()).map(([url]) => url)).toEqual([`${GROUP}?sorting_setting=RECENT_ACTIVITY`]);
     expect(await p.get(id)).toMatchObject({ status: 'completed' });
   });
 
@@ -501,21 +702,20 @@ describe('reading Facebook', () => {
     const m = await p.get(id);
     expect(m.steps).toHaveLength(1);
     expect(m.unsupported[0].why).toMatch(/mensajes, ajustes y pagos/);
-    await p.report((await p.work()).job!.id, { page: page() });
+    expect(await p.visit()).toHaveLength(1);
     expect((await p.get(id)).status).toBe('failed'); // the press: it cannot
-    expect(await prisma.browserJob.count()).toBe(1);
 
     const [job] = await prisma.browserJob.findMany();
-    await prisma.browserJob.createMany({ data: Array.from({ length: 60 }, (_, i) => ({ userId: p.user.id, missionId: job!.missionId, stepId: job!.stepId, kind: 'open', site: 'facebook.com', payload: {}, idempotencyKey: `x${i}`, status: 'done' })) });
-    expect((await p.get(await p.order('Mira mi grupo'))).error).toMatch(/Hoy ya abrí 61 páginas de Facebook/);
+    await prisma.browserJob.createMany({ data: Array.from({ length: 200 }, (_, i) => ({ userId: p.user.id, missionId: job!.missionId, stepId: job!.stepId, kind: 'open', site: 'facebook.com', payload: {}, idempotencyKey: `x${i}`, status: 'done' })) });
+    expect((await p.get(await p.order('Mira mi grupo'))).error).toMatch(/Hoy ya abrí 201 páginas de Facebook/);
   });
 
   it('an old extension is told to update, and reading does not cover the post being written', async () => {
-    const old = await person({ version: '1.3.0' });
+    const old = await person({ version: '1.5.0' });
     model({ plan: [planOf(read())] });
     const m = await old.get(await old.order('Mira mi grupo'));
     expect(m).toMatchObject({ waitReason: 'browser' });
-    expect(m.waitDetail).toMatch(/Actualízala a la 1\.4\.0/);
+    expect(m.waitDetail).toMatch(/flecha circular de Juanita hasta que ponga 1\.6\.0/);
 
     const p = await person();
     model({ plan: [planOf(write, publish()), planOf(read())], think: [text()], browse: [seen] });

@@ -7,8 +7,8 @@ import type { StepOutput } from './types.ts';
  * a mark for each line, never the line: it is enough to know whether it was already there. */
 
 /** "hace 3 h", "12 min", "2 d": it changes by itself, so it says nothing about being new. */
-const AGO = /\b(hace )?(\d+|un|una) ?(s|seg|segundos?|m|min|minutos?|h|horas?|d|dias?|sem|semanas?|mes(es)?|a|anos?|w|mins?|hrs?|days?|weeks?)\b/g;
-const MAX_MARKS = 800;
+const AGO = /\b(hace )?(aproximadamente |alrededor de |about )?(\d+|una?|an?|unos|unas) ?(s|seg|segundos?|m|min|minutos?|h|horas?|d|dias?|sem|semanas?|mes(es)?|a|anos?|w|mins?|hours?|minutes?|hrs?|days?|weeks?)\b( ago)?/g;
+const MAX_MARKS = 1500;
 
 const bare = (line: string) =>
   line

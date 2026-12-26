@@ -14,6 +14,9 @@ export function groupUrl(url: string): string | null {
   return id && !['feed', 'discover', 'joins', 'create', 'search', 'notifications'].includes(id.toLowerCase()) ? `https://www.facebook.com/groups/${id}` : null;
 }
 
+/** The same, only if the address is the group itself and not one of its posts or pages. */
+export const groupHome = (url: string): string | null => (/\/groups\/[\w.-]+\/?(?:[?#].*)?$/i.test(url) ? groupUrl(url) : null);
+
 /** Group addresses inside any text that the person wrote or pasted. */
 export function groupsInText(text: string): Item[] {
   return text.split('\n').flatMap((line) =>

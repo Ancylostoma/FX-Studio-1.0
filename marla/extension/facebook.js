@@ -1,8 +1,8 @@
 /**
  * Runs on Facebook, with the person's own session. It does nothing until they press a button in Juanita, or
  * until a mission that they ordered opens this page. Then it can read the text and the groups that are on
- * the screen, go down a few screens reading them, or write a text in the box that they opened. New posts are
- * in composer.js.
+ * the screen, go down a few screens reading them (unfolding the text and the comments that are folded), or
+ * write a text in the box that they opened. New posts are in composer.js.
  *
  * It never reads passwords, cookies or private chats, and it does not comment, join or react.
  */
@@ -131,14 +131,47 @@ async function settled(max) {
   o.disconnect();
 }
 
-const LOOK_MS = 20_000;
+/** What unfolds text that is already part of the page: the rest of a long post, and the comments that are folded. */
+const REST = /^(ver más|see more)$/i;
+const FOLDED = /^(ver|mostrar|view|see|show) (?=.*(comentario|respuesta|comment|repl))(más|otr[oa]s|l[oa]s|tod[oa]s|una?|all|more|previous|\d+|comentarios|respuestas|comments|replies|respuesta|reply|1)\b.{0,60}$/i;
+const ANSWERED = /^.{1,80} (respondió|replied)\s*·?\s*\d+ (respuestas?|repl(y|ies))$/i;
+const SOME = /^(más relevantes|most relevant)$/i;
+const ALL = /^(todos los comentarios|all comments)/i;
+const buttonsIn = (el) => [...el.querySelectorAll('[role="button"], button')].filter((b) => !b.closest('a[href]') && !b.closest('[aria-haspopup="dialog"]') && b.getClientRects().length);
+const wordsOn = (b) => (b.innerText || b.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim();
+
+/** A comment: Facebook says in its label whose it is and how long ago. */
+const COMMENT = '[role="article"][aria-label]';
+const isComment = (el) => /^(comentario|respuesta|comment|reply)\b/i.test(el.getAttribute('aria-label'));
+const COUNT = /(?:^|\s)(\d+(?:[.,]\d+)?)\s?(mil|k)?\s(?:comentarios?|comments?)\b/i;
+
+/** A post as text: what it says first, and then each comment in one line, with who wrote it and when. */
+function postOf(el, max) {
+  const inner = [...el.querySelectorAll(COMMENT)].filter((c) => isComment(c) && c.getClientRects().length);
+  /** The text of a part, without the comments that are inside of it. */
+  const own = (part) => inner.filter((c) => c !== part && part.contains(c) && !inner.some((o) => o !== c && o !== part && part.contains(o) && o.contains(c))).reduce((t, c) => t.replace(c.innerText, ''), part.innerText);
+  const comments = inner.map((c) => {
+    const label = c.getAttribute('aria-label').replace(/\s+/g, ' ').trim().slice(0, 160);
+    const [first, ...rest] = clean(own(c), { max: 1500 }).split('\n');
+    return `↳ ${label}: ${(first && label.includes(first) ? rest : [first, ...rest]).join(' / ') || '(sin texto)'}`;
+  });
+  const count = COUNT.exec(el.innerText.replace(/\s+/g, ' '));
+  const counted = count ? Math.round(Number(count[1].replace(',', '.')) * (count[2] ? 1000 : 1)) : null;
+  return {
+    text: [clean(own(el), { max: max / 2, ages: true }), ...new Set(comments)].filter(Boolean).join('\n').slice(0, max),
+    comments: counted === null && !comments.length ? null : Math.max(counted ?? 0, comments.length),
+  };
+}
+
+const LOOK_MS = 30_000;
 const STOPS = { sign_in: 'login', check: 'captcha', limited: 'blocked' };
 /**
- * For a mission: reads the page going down a few screens, as far as it is told, and says what there was. It
- * presses nothing. If Facebook asks to sign in, checks who is there or sets a limit, it stops and says so.
+ * For a mission: reads the page going down a few screens, as far as it is told, and says what there was. The only
+ * things that it presses are the ones that unfold text: «Ver más», and in a post opened alone its comments and
+ * answers. If Facebook asks to sign in, checks who is there or sets a limit, it stops and says so.
  */
-async function look(screens) {
-  const time = Date.now() + LOOK_MS * PATIENCE;
+async function look(screens, seconds) {
+  const time = Date.now() + (seconds ? seconds * 1000 : LOOK_MS) * PATIENCE;
   /** It goes on until the time is up, or until the person presses «Parar» in the sign. */
   const goes = () => Date.now() < time && !globalThis.juanitaStopped && !stopped();
   const posts = new Map();
@@ -156,13 +189,20 @@ async function look(screens) {
       }
       return;
     }
-    for (const el of blocks(null)) {
-      const t = clean(el.innerText, { max: alone ? 8000 : 1200, ages: true });
-      const key = same(t).slice(0, 160);
+    for (const el of alone ? whole() : blocks(null)) {
+      const { text: t, comments } = postOf(el, alone ? 12_000 : 1600);
+      const key = alone ? 'alone' : (linksIn(el)[0]?.url.split('?comment_id')[0] ?? same(t).slice(0, 160));
       if (t.length <= 15 || (posts.size >= 60 && !posts.has(key))) continue;
-      if (!posts.has(key) || posts.get(key).text.length < t.length) posts.set(key, { text: t, url: linksIn(el)[0]?.url ?? posts.get(key)?.url });
+      const known = posts.get(key);
+      if (!known || known.text.length < t.length) posts.set(key, { text: t, comments: comments ?? known?.comments ?? null, url: linksIn(el)[0]?.url ?? known?.url });
     }
     for (const g of readGroups()) if (!groups.has(g.url)) groups.set(g.url, g);
+  };
+  /** A post in its own page is one thing, with everything that is in it. */
+  const whole = () => {
+    const dialog = openDialog();
+    const root = dialog?.querySelector('[role="article"]') ? dialog : document.querySelector('[role="main"]');
+    return root ? [root] : [];
   };
   const { origin, pathname, search } = location;
   const page = (over) => ({ url: `https://www.facebook.com${pathname}${search}`, title: titleOf().slice(0, 300), barrier: null, detail: null, text: '', elements: [], groups: [], ...over });
@@ -172,6 +212,39 @@ async function look(screens) {
   };
   if (pathname.startsWith('/messages') || !origin) return page({ barrier: 'blocked', detail: 'Tus mensajes no los leo.' });
 
+  const pressed = new WeakSet();
+  let left = alone ? 40 : 60;
+  /** Unfolds what is on the screen. Each button once, and none that takes to another page. */
+  const unfold = async () => {
+    let some = false;
+    for (const el of notices ? [] : alone ? whole() : blocks(null)) {
+      for (const b of buttonsIn(el)) {
+        const says = wordsOn(b);
+        if (pressed.has(b) || !(REST.test(says) || (alone && (FOLDED.test(says) || ANSWERED.test(says))))) continue;
+        if (left-- <= 0 || !goes() || location.pathname !== pathname) return some;
+        pressed.add(b);
+        b.click();
+        some = true;
+        await wait(120 * PATIENCE);
+      }
+    }
+    return some;
+  };
+  /** Facebook hides comments that it takes for less relevant. The person wants all of them. */
+  const showAll = async () => {
+    const menu = alone && whole().flatMap(buttonsIn).find((b) => SOME.test(wordsOn(b)));
+    if (!menu) return;
+    menu.click();
+    let option;
+    for (let i = 0; i < 15 && !option; i++) {
+      await wait(200 * PATIENCE);
+      option = [...document.querySelectorAll('[role="menuitem"], [role="menuitemradio"]')].find((o) => ALL.test(wordsOn(o)));
+    }
+    if (option) option.click();
+    else menu.click(); // it is closed again
+    await settled(2500);
+  };
+
   // The page goes on drawing itself after it has "loaded".
   await settled(6000);
   gather();
@@ -180,13 +253,24 @@ async function look(screens) {
     await wait(400 * PATIENCE);
     gather();
   }
-  for (let i = 0; i < screens && goes(); i++) {
+  if (goes()) {
+    await showAll();
+    posts.clear(); // they are read again below, unfolded
+  }
+  for (let i = 0; i <= screens && goes(); i++) {
+    // Unfolding shows more to unfold: a few rounds in each screen.
+    for (let n = 0; n < (alone ? 4 : 1) && (await unfold()); n++) await settled(1500);
+    gather();
+    if (i === screens) break;
     const before = [scrollY, document.documentElement.scrollHeight].join();
     scrollBy({ top: innerHeight * 0.85 });
     await settled(2500);
-    gather();
-    if ([scrollY, document.documentElement.scrollHeight].join() === before) break; // this is the end
+    if ([scrollY, document.documentElement.scrollHeight].join() !== before) continue;
+    // This may be the end, or Facebook may still be bringing more.
+    await wait(1200 * PATIENCE);
+    if (document.documentElement.scrollHeight <= Number(before.split(',')[1])) break;
   }
+  gather(); // the time may have come right after going down
   const stop = stopped();
   if (stop) return stop;
   scrollTo({ top: 0 });
@@ -201,9 +285,10 @@ async function look(screens) {
   ];
   const text = read.length ? read.map((x, i) => `[Publicación ${i + 1}]\n${x.text}`).join('\n\n') : found.length ? found.map((g) => `${g.title}${g.note ? ` · ${g.note}` : ''}`).join('\n') : all(8000);
   return page({
-    text: `${name ? `Grupo: ${name}\n\n` : ''}${text}`.slice(0, 9000),
+    text: `${name ? `Grupo: ${name}\n\n` : ''}${text}`.slice(0, 18_000),
     elements: links.slice(0, 150).map((l, i) => ({ ref: `e${i + 1}`, role: 'link', ...l })),
-    groups: found.slice(0, 200),
+    groups: found.slice(0, 500),
+    posts: read.flatMap(({ url, comments }) => (url ? [{ url, comments }] : [])).slice(0, 80),
   });
 }
 
@@ -239,7 +324,7 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   if (msg?.type === 'read') respond(read());
   if (msg?.type === 'groups') respond({ items: readGroups().map(({ title, url, note }) => ({ title, url, note })) });
   if (msg?.type === 'look') {
-    look(Number(msg.screens) || 0).then((page) => respond({ page }), (err) => respond({ error: err.message }));
+    look(Number(msg.screens) || 0, Number(msg.seconds) || 0).then((page) => respond({ page }), (err) => respond({ error: err.message }));
     return true; // the answer comes later
   }
   if (msg?.type === 'write') {

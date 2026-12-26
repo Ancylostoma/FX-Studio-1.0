@@ -161,6 +161,10 @@ main {
   display: flex;
   flex-direction: column;
 }
+.byhand,
+.ask {
+  scroll-margin: 12px;
+}
 #log {
   flex: 1;
   overflow-y: auto;

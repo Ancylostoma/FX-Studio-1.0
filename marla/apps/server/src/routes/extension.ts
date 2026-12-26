@@ -105,7 +105,7 @@ export async function extensionRoutes(app: FastifyInstance) {
   });
 }
 
-const ASKS: Record<string, string> = { plan: 'Mira el plan', approval: 'Necesito tu aprobación', manual: 'Te toca a ti', site: 'Falta un permiso' };
+const ASKS: Record<string, string> = { plan: 'Mira el plan', approval: 'Necesito tu aprobación', manual: 'Te toca a ti', choose: '¿En qué grupo?', site: 'Falta un permiso' };
 
 /** What waits for the person, so that the extension can say it once in a notification and count it. */
 async function attention(userId: string) {

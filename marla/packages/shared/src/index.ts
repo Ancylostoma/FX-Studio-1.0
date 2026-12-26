@@ -33,7 +33,7 @@ export type MissionStatus = (typeof MISSION_STATUSES)[number];
 export const MISSION_OVER: readonly MissionStatus[] = ['completed', 'partially_completed', 'failed', 'cancelled'];
 
 /** What a plan can be made of. Nothing outside this list can be planned or run. */
-export const STEP_KINDS = ['gather', 'check', 'browse', 'by_hand', 'think', 'compare_groups', 'my_groups', 'save', 'publish_page', 'publish_facebook'] as const;
+export const STEP_KINDS = ['gather', 'check', 'browse', 'by_hand', 'think', 'compare_groups', 'my_groups', 'choose_group', 'save', 'publish_page', 'publish_facebook'] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
 
 /** How far Juanita may go on a site: look, write without sending, or press buttons with approval. */

@@ -83,6 +83,8 @@ export interface MissionStep {
   verified: boolean | null;
   error: string | null;
   manual: { url: string; capture: boolean; resume: boolean } | null;
+  /** The groups to choose from, when the order fits several. */
+  options?: { id: string; name: string }[] | null;
 }
 export interface Mission {
   id: string;

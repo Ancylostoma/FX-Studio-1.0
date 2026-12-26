@@ -115,6 +115,10 @@ function showFollowed(missions) {
     const m = missions.find((x) => x.id === id);
     if (!m) continue;
     cards(box, [m], missionCard);
+    // A question that starts below what is seen would wait for nobody. Only once: then the person moves as they want.
+    const asks = m.status.startsWith('waiting_') && m.status !== 'waiting_browser' && `${m.waitReason} ${m.waitDetail}`;
+    if (asks && asks !== followed.get(id).asked) (box.querySelector('.byhand, .ask') ?? box).scrollIntoView({ block: 'nearest' });
+    followed.get(id).asked = asks;
     if (!OVER.includes(m.status)) continue;
     followed.get(id).ended = null; // once; it can be tried again from its card
     ended?.(m);
@@ -153,6 +157,7 @@ function needs(m) {
     return [steps(m), p(m.waitDetail), row(button(`Dar permiso en ${step.input.site}`, () => allow(step.input.site, step.level), 'go'), button('Cancelar', () => post(`missions/${m.id}/cancel`)))];
   }
   if (m.waitReason === 'manual' && step) return [steps(m), byHand(m, step)];
+  if (m.waitReason === 'choose' && step?.options) return [steps(m), which(m, step)];
   return [
     steps(m),
     m.waitDetail && p(m.waitDetail, 'small'),
@@ -166,6 +171,16 @@ function needs(m) {
       ['failed', 'partially_completed'].includes(m.status) && button('Intentar otra vez', () => post(`missions/${m.id}/retry`)),
     ),
   ];
+}
+
+/** "¿En cuál publico?": a button for each group. It can also be answered with words, in the conversation. */
+function which(m, step) {
+  const pick = (groups) => () => post(`missions/${m.id}/steps/${step.id}/choose`, { groups });
+  return el('div', { className: 'byhand' },
+    p(`${m.waitDetail}:`),
+    el('div', { className: 'stack' }, step.options.map((o) => button(o.name, pick([o.id])))),
+    row(button('En todos', pick(step.options.map((o) => o.id))), button('Cancelar', () => post(`missions/${m.id}/cancel`), 'quiet')),
+  );
 }
 
 function byHand(m, step) {

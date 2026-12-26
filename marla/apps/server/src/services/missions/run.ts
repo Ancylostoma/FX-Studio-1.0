@@ -115,7 +115,9 @@ async function turn(m: MissionWithSteps, lease: string): Promise<boolean> {
       await saveStep({ status: 'failed', error: r.error.slice(0, 600), state: {}, finishedAt: new Date() }); // the text of the page is not kept
       await recordActivity({ userId: m.userId, missionId: m.id, type: 'mission.failed_step', summary: `${step.title}: ${r.error.slice(0, 300)}` });
       // One page that cannot be read does not stop the reading of the others, nor telling what was seen in them.
-      if (['browse', 'my_groups'].includes(step.kind) && m.steps.some((s) => s.id !== step.id && s.kind === 'browse' && (s.status === 'completed' || (s.status === 'created' && !(s.input as StepInput).groups)))) return true;
+      if (['browse', 'my_groups'].includes(step.kind) && m.steps.some((s) => s.id !== step.id && s.kind === 'browse' && (s.status === 'completed' || (s.status === 'created' && (step.kind === 'my_groups' || (s.input as StepInput).groups === undefined))))) return true;
+      // The list could not be read now, but Juanita has the one from before.
+      if (step.kind === 'my_groups' && m.steps.some((s) => s.kind === 'choose_group' && s.status === 'created')) return true;
       // Otherwise the rest counted on this step. Publishing in one place does not depend on having done it in another.
       await prisma.missionStep.updateMany({ where: { missionId: m.id, status: 'created', ...(step.kind.startsWith('publish_') ? { kind: { notIn: ['publish_page', 'publish_facebook'] } } : {}) }, data: { status: 'skipped', error: 'No se hizo porque falló un paso anterior.' } });
       return true;
@@ -178,12 +180,13 @@ const CALL: Partial<Record<string, { title: string; kind: 'alert' | 'approval' }
   browser: { title: 'Necesito tu navegador', kind: 'alert' },
   site: { title: 'Falta tu permiso para una web', kind: 'approval' },
   manual: { title: 'Te toca a ti', kind: 'approval' },
+  choose: { title: '¿En qué grupo?', kind: 'approval' },
   budget: { title: 'Encargo en pausa por el presupuesto de IA', kind: 'alert' },
 };
 
 async function wait(m: Mission, lease: string, r: Extract<StepResult, { is: 'wait' }>, where: string, status: MissionStatus = WAITING[r.reason]) {
   const minute = new Date(Date.now() + 60_000);
-  await change(m, lease, { status, waitReason: r.reason, waitDetail: r.detail.slice(0, 600), nextCheckAt: r.reason === 'manual' ? null : r.until && r.reason !== 'approval' ? r.until : minute });
+  await change(m, lease, { status, waitReason: r.reason, waitDetail: r.detail.slice(0, 600), nextCheckAt: r.reason === 'manual' || r.reason === 'choose' ? null : r.until && r.reason !== 'approval' ? r.until : minute });
   const call = CALL[r.reason];
   // One notice for each thing, not one per minute. Approvals send their own.
   if (call) await notify({ userId: m.userId, kind: call.kind, title: call.title, body: `${m.title}: ${r.detail}`, link: `/control/${m.id}`, important: r.reason !== 'budget', dedupeKey: `mission:${m.id}:${where}:${r.reason}:${r.detail}`.slice(0, 190) });
@@ -209,9 +212,11 @@ async function finish(m: MissionWithSteps, lease: string) {
     ...m.steps.filter((s) => s.status === 'skipped' && !s.error).map((s) => `«${s.title}» lo saltaste.`),
   ];
   const all = !failed.length && !unsure.length && m.steps.every((s) => s.status === 'completed');
-  const nothing = failed.length > 0 && (!ok.length || (posts.length > 0 && posts.every((s) => s.status === 'failed')));
+  // Looking for the group is not part of what was asked: if only that came out, nothing did.
+  const real = ok.some((s) => !['my_groups', 'choose_group'].includes(s.kind));
+  const nothing = failed.length > 0 && (!real || (posts.length > 0 && posts.every((s) => s.status === 'failed')));
   await over(m, all ? 'completed' : nothing ? 'failed' : 'partially_completed', {
-    result: result || null,
+    result: ((real || !failed.length) && result) || null,
     items: items as object[],
     next,
     error: [...failed.map((s) => `«${s.title}»: ${s.error}`), ...pending].filter(Boolean).join('\n') || null,
@@ -230,7 +235,7 @@ async function over(m: Mission, status: 'completed' | 'partially_completed' | 'f
   const icon = { completed: '✅', partially_completed: '⚠️', failed: '❌' }[status];
   // What was left out is part of the answer: nobody opened the plan to read it.
   const left = status === 'failed' ? '' : ((await prisma.mission.findUniqueOrThrow({ where: { id: m.id } })).unsupported as unknown as Unsupported[]).map((u) => `- ${u.what}: ${u.why} ${u.instead}`.trim()).join('\n');
-  await tellConversation(m.userId, m.conversationId, [`${icon} ${ENDS[status]}: ${m.title}`, data.result, data.error, left && `Lo que no hice yo:\n${left}`].filter(Boolean).join('\n\n').slice(0, 6000));
+  await tellConversation(m.userId, m.conversationId, [`${icon} ${ENDS[status]}: ${m.title}`, data.result, data.error, left && `Lo que no hice yo:\n${left}`].filter(Boolean).join('\n\n').slice(0, 14_000));
 }
 
 export async function pause(m: Pick<Mission, 'id' | 'userId'>, reason: 'user' | 'stopped', detail: string) {

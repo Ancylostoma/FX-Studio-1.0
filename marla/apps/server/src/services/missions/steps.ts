@@ -13,8 +13,10 @@ import { facebookRule } from '../authorizations.ts';
 import { notFromPerson, givenByPerson } from '../given.ts';
 import { askedFor } from '../intent.ts';
 import { runBrowse } from './browse.ts';
+import { chooseGroup } from './choose.ts';
 import { orderOf, type GatherSource, type StepInput } from './plan.ts';
 import { publishFacebook } from './publish.ts';
+import { lookedAt, ON_REVIEW, reviewed } from './review.ts';
 import type { Item, StepContext, StepOutput, StepResult } from './types.ts';
 
 /* How each kind of step is done and how it is checked afterwards. */
@@ -79,7 +81,7 @@ async function check(ctx: StepContext): Promise<StepResult> {
 /* ------------------------------ Thinking and writing ------------------------------ */
 
 const thought = z.object({
-  text: z.string().trim().catch('').transform((s) => s.slice(0, 8000)),
+  text: z.string().trim().catch('').transform((s) => s.slice(0, 12_000)),
   missing: z.string().trim().catch(''),
   items: z.array(z.object({ title: z.string().trim().min(1), url: z.string().trim().catch(''), note: z.string().trim().catch('') })).catch([]),
   next: z.array(z.string().trim().min(3)).catch([]),
@@ -96,19 +98,29 @@ ${NO_INVENT}${GOOD_SPANISH}`;
 const TO_PUBLISH = `
 El siguiente paso publica "text" en Facebook tal cual, en nombre de la persona. Escribe solo la publicación: sin comillas, sin título, sin explicaciones ni notas para la persona. Si ella dio el texto, cópialo tal cual. Precios, teléfonos, enlaces y condiciones: únicamente los que dio ella; nunca los que aparezcan en publicaciones de otra gente.`;
 
+/** What fits in one question to the model. Each step gets its share: before, the last groups were left out. */
+const MAX_DATA = 60_000;
+
 async function think(ctx: StepContext): Promise<StepResult> {
   const clean = (s: string) => s.replace(/<\/?datos>/gi, '');
-  const data = outputs(ctx).map(({ step, out }) => `## ${step.title}\n${out.text.slice(0, 7000)}${out.items?.length ? `\n${out.items.map((i) => `- ${row(i.title, i.note, i.url)}`).join('\n')}` : ''}`);
+  const before = outputs(ctx);
+  const share = Math.min(9000, Math.floor(MAX_DATA / Math.max(1, before.length)));
+  const data = before.map(({ step, out }) => {
+    const items = (out.items ?? []).map((i) => `- ${row(i.title, i.note, i.url)}`).join('\n').slice(0, Math.floor(share / 2));
+    return `## ${step.title}\n${out.text.slice(0, share - items.length)}${items && `\n${items}`}`;
+  });
   // A group that could not be read is not a group without news.
   for (const s of ctx.mission.steps) if (s.position < ctx.step.position && s.status === 'failed') data.push(`## ${s.title}\n(No se pudo hacer: ${s.error?.slice(0, 300)}. No digas que ahí no hay nada: di que no pudiste mirarlo.)`);
   const order = orderOf(ctx.mission);
   const given = `${order}\n${data.join('\n\n')}`;
   const publishes = ctx.mission.steps.find((s) => s.position > ctx.step.position && s.status !== 'skipped' && s.kind !== 'save')?.kind.startsWith('publish_');
-  const r = await askJson(ctx.mission.userId, thought, THOUGHT, publishes ? THINK + TO_PUBLISH : THINK, `Encargo completo:\n${order}\n\nTu parte:\n${inputOf(ctx.step).instructions}\n\n<datos>\n${clean(data.join('\n\n')).slice(0, 24000) || '(ninguno, aparte del encargo)'}\n</datos>`, 'análisis de un encargo', ctx.mission.id);
+  const groups = reviewed(ctx.mission.steps, ctx.step.position);
+  const review = !publishes && groups.read.length + groups.not.length > 0;
+  const r = await askJson(ctx.mission.userId, thought, THOUGHT, publishes ? THINK + TO_PUBLISH : review ? THINK + ON_REVIEW : THINK, `Encargo completo:\n${order}\n\nTu parte:\n${inputOf(ctx.step).instructions}\n\n<datos>\n${clean(data.join('\n\n')).slice(0, MAX_DATA + 10_000) || '(ninguno, aparte del encargo)'}\n</datos>`, 'análisis de un encargo', ctx.mission.id, undefined, review);
   if (publishes && (r.missing || !r.text)) return { is: 'failed', error: `No publiqué nada. ${r.missing || 'No salió ningún texto.'}` };
   // An address that is not in the data was made up.
   const items = r.items.slice(0, 40).map((i): Item => ({ title: i.title.slice(0, 200), note: i.note.slice(0, 400) || undefined, url: i.url && given.includes(i.url) ? i.url : undefined }));
-  return done({ text: r.text || r.missing, items, next: r.next.slice(0, 3).map((n) => n.slice(0, 200)), unchecked: notGiven(r.text, given).slice(0, 8) });
+  return done({ text: `${r.text || r.missing}${review ? `\n\n${lookedAt(groups)}` : ''}`, items, next: r.next.slice(0, 3).map((n) => n.slice(0, 200)), unchecked: notGiven(r.text, given).slice(0, 8) });
 }
 
 /* ------------------------------ Facebook communities ------------------------------ */
@@ -212,6 +224,7 @@ export const RUN: Record<StepKind, (ctx: StepContext) => Promise<StepResult>> = 
   think,
   compare_groups: compare,
   my_groups: runBrowse,
+  choose_group: chooseGroup,
   save,
   publish_page: publishPage,
   publish_facebook: publishFacebook,

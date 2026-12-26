@@ -39,6 +39,13 @@ const PLACES = (exports.PLACES = {
   '/groups/limite': { name: 'Grupo con límite', opener: 'Escribe algo...', limit: true },
   '/groups/lento': { name: 'Grupo lento', opener: 'Escribe algo...', slow: 1200 },
 });
+/** A comment as Facebook marks it: whose it is and how long ago goes in its label. */
+exports.comment = (who, text, ago, short) => `<div role="article" aria-label="Comentario de ${who} hace ${ago}"><a href="/profile.php?id=1">${who}</a><div>${text}</div><span role="button">Me gusta</span> <span role="button">Responder</span> <a href="?comment_id=1">${short}</a></div>`;
+/** Something that is only there after pressing its button. */
+exports.folded = (words, html) => `<div><div role="button" tabindex="0" data-fold>${words}</div><template>${html}</template></div>`;
+/** The comments that Facebook does not show until it is told to show them all. */
+exports.relevant = (html) => `<div role="button" tabindex="0" aria-haspopup="menu" data-menu>Más relevantes</div><div data-rest hidden>${html}</div>`;
+
 exports.page = (p) => `<!doctype html><html lang="es"><meta charset="utf-8"><title>(3) ${p.name} | Facebook</title>
 <style>body{margin:0;font:15px system-ui;background:#f0f2f5}[role=main]{width:480px;margin:16px}[aria-posinset]{background:#fff;border-radius:10px;padding:14px;margin-bottom:14px;white-space:pre-wrap}
 [role=button]{display:inline-block;background:#e4e6eb;border-radius:8px;padding:8px 14px;margin:6px 0;cursor:pointer}[aria-disabled=true]{opacity:.5}
@@ -50,6 +57,12 @@ exports.page = (p) => `<!doctype html><html lang="es"><meta charset="utf-8"><tit
 const place=${JSON.stringify(p)};window.log={opened:0,published:[],faked:[]};
 addEventListener('click',e=>{if(!e.isTrusted)log.faked.push(e.target.closest('[role=button]')?.ariaLabel||e.target.innerText||e.target.tagName)},true);
 const later=(ms,f)=>setTimeout(f,ms);
+addEventListener('click',e=>{
+  const fold=e.target.closest('[data-fold]'),menu=e.target.closest('[data-menu]'),item=e.target.closest('[role=menuitem]');
+  if(fold)later(150,()=>fold.parentElement.replaceChildren(fold.nextElementSibling.content));
+  if(menu)later(150,()=>{const m=document.createElement('div');m.setAttribute('role','menu');m.innerHTML='<div role="menuitem">Más relevantes</div><div role="menuitem">Más recientes</div><div role="menuitem">Todos los comentarios Muestra todos, incluido el posible spam</div>';document.body.append(m)});
+  if(item){item.parentElement.remove();if(/^Todos/.test(item.textContent))later(150,()=>document.querySelectorAll('[data-rest]').forEach(r=>r.hidden=false))}
+});
 // More posts come when going down, as in the real one.
 const more=place.more||[];addEventListener('scroll',()=>{if(more.length&&scrollY+innerHeight>document.body.scrollHeight-200){const n=document.createElement('div');n.setAttribute('aria-posinset','9');n.textContent=more.shift();later(100,()=>document.getElementById('feed').append(n))}});
 document.getElementById('opener').onclick=()=>{log.opened++;if(!/Escribe|pensando/.test(place.opener))return;later(place.slow||400,open_)};
@@ -70,6 +83,7 @@ function open_(){
   pub.onclick=()=>{
     if(pub.getAttribute('aria-disabled')==='true')return;
     log.published.push({text:box.innerText,photos:[...shots.querySelectorAll('img')].map(m=>m.dataset.name)});
+    if(place.tells)fetch('/published',{method:'POST',body:JSON.stringify({at:location.pathname.replace(/\\/$/,''),...log.published.at(-1)})});
     const say=(role,t)=>{const n=document.createElement('div');n.setAttribute('role',role);n.style.cssText='position:fixed;bottom:20px;left:20px;background:#fff;padding:10px';n.textContent=t;document.body.append(n)};
     later(600,()=>{
       if(place.limit)return d.remove(),say('alertdialog','No puedes usar esta función en este momento. Limitamos la frecuencia con la que publicas.');

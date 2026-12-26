@@ -16,6 +16,8 @@ export function stepWords(step: Pick<MissionStep, 'kind' | 'title' | 'input'>, p
   switch (step.kind) {
     case 'my_groups':
       return 'Buscando tus grupos';
+    case 'choose_group':
+      return 'Viendo en qué grupo va';
     case 'browse':
       if (/facebook\.com\/(search\/groups|groups\/(search|discover))/.test(url)) return 'Buscando grupos';
       if (/facebook\.com\/notifications/.test(url)) return 'Mirando tus avisos';
@@ -50,9 +52,12 @@ function wordsOf(m: Mission & { steps: MissionStep[] }): string {
   if (m.status === 'paused') return 'En pausa';
   if (waits(m)) return (m.waitDetail ?? '').split(/(?<=\.)\s/)[0]!.slice(0, 160);
   const at = m.steps.findIndex((s) => STARTED.includes(s.status));
+  // "Leyendo Revolico Holguín (3 de 9)": with many groups, how far it is matters.
+  const reads = m.steps.filter((s) => s.kind === 'browse' && groupUrl(asObject<StepInput>(s.input).url ?? ''));
   const step = m.steps[at] ?? m.steps.find((s) => s.status === 'created');
   if (!step || !m.approvedAt) return 'Preparando los pasos';
-  return stepWords(step, m.steps[m.steps.indexOf(step) + 1]?.kind.startsWith('publish_'));
+  const nth = reads.length > 1 && reads.includes(step) ? ` (${reads.indexOf(step) + 1} de ${reads.length})` : '';
+  return stepWords(step, m.steps[m.steps.indexOf(step) + 1]?.kind.startsWith('publish_')) + nth;
 }
 
 /** A job of the browser: writing and pressing say in what. */

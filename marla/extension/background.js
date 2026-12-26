@@ -8,6 +8,7 @@
  */
 import { address, call, chromeAllows, Disconnected, FACEBOOK_SITE, handsOff, HOME, pair, privateInFacebook, read, siteOf, tellStop, VERSION, write } from './api.js';
 import { FACEBOOK, helper } from './front.js';
+import { ALONE, inFront, release, settled, showPage, tabOf, tabs } from './tabs.js';
 
 const REVOLICO = 'https://www.revolico.com/';
 const LOOP_MS = 10 * 60_000;
@@ -111,7 +112,7 @@ async function loop() {
     await notifyAsks(r.asks);
     await badge({ asks: r.asks.length, paused, stopped: r.stopped });
     await signs(r);
-    await closeTabs(r);
+    await release(r);
     if (r.publication) await publish(r.publication);
     if (r.job) await run(r.job);
     more = r.more;
@@ -184,20 +185,20 @@ const DO = {
   async open({ missionId, site, payload, words }) {
     if (siteOf(payload.url) !== site) return { ok: false, problem: 'refused', detail: 'Esa dirección es de otro sitio' };
     if (site === FACEBOOK_SITE) return readFacebook(missionId, payload, words);
-    const tabId = await tabOf(missionId);
+    const tabId = await tabOf(missionId, site);
     await sign(tabId, working(words));
     const why = await afterLoading(tabId, () => chrome.tabs.update(tabId, { url: payload.url }));
     if (why === 'closed') return { ok: false, problem: 'stale', detail: 'Se cerró la pestaña' };
     await sign(tabId);
     return { ok: true, page: await look(tabId, site, payload.url) };
   },
-  async fill({ missionId, payload, words }) {
-    const tabId = await tabOf(missionId, true);
+  async fill({ missionId, site, payload, words }) {
+    const tabId = await tabOf(missionId, site, true);
     await sign(tabId, working(words));
     return inPage(tabId, 'fill', payload);
   },
   async press({ id, missionId, site, payload, words, ...job }) {
-    const tabId = await tabOf(missionId, true);
+    const tabId = await tabOf(missionId, site, true);
     await sign(tabId, working(words));
     // From here on, if the worker dies nobody knows whether the button was pressed.
     await write({ running: { job: { id, missionId, site, payload, ...job }, pressing: true } });
@@ -218,22 +219,22 @@ const DO = {
   },
 };
 
-/** Facebook, only to read. In front, so that the person sees it: in a hidden tab Facebook does not draw it all. */
-async function readFacebook(missionId, { url, scroll = 0 }, words) {
+/** Facebook, only to read. In front, because in a hidden tab Facebook does not draw it all. */
+async function readFacebook(missionId, { url, scroll = 0, seconds = 30 }, words) {
   const { pathname, search } = new URL(url);
   if (privateInFacebook(pathname)) return { ok: false, problem: 'refused', detail: 'Esa parte de Facebook es privada y no la abro' };
-  const tabId = await tabOf(missionId);
+  const tabId = await tabOf(missionId, FACEBOOK_SITE);
   await sign(tabId, working(words));
-  const why = await afterLoading(tabId, () => chrome.tabs.update(tabId, { url: new URL(pathname + search, FACEBOOK).href, active: true }));
+  const why = await afterLoading(tabId, () => chrome.tabs.update(tabId, { url: new URL(pathname + search, FACEBOOK).href }));
   if (why === 'closed') return { ok: false, problem: 'stale', detail: 'Se cerró la pestaña' };
+  await inFront(tabId);
   const tab = await chrome.tabs.get(tabId);
-  await chrome.windows.update(tab.windowId, { focused: true }).catch(() => undefined);
   const now = tab.url ? siteOf(tab.url) : null;
   if (now !== FACEBOOK_SITE) return { ok: true, page: { url, title: '', text: '', elements: [], barrier: now ? 'elsewhere' : 'error', detail: now ?? 'no se pudo abrir' } };
   await sign(tabId);
   await helper(tabId);
-  const slow = new Promise((_, no) => setTimeout(() => no(new Error('Facebook no responde')), 40_000));
-  const r = await Promise.race([chrome.tabs.sendMessage(tabId, { type: 'look', screens: scroll }), slow]);
+  const slow = new Promise((_, no) => setTimeout(() => no(new Error('Facebook no responde')), (seconds + 15) * 1000));
+  const r = await Promise.race([chrome.tabs.sendMessage(tabId, { type: 'look', screens: scroll, seconds }), slow]);
   if (!r?.page) throw new Error(r?.error ?? 'Facebook no responde');
   return { ok: true, page: r.page };
 }
@@ -251,7 +252,7 @@ async function publish(p) {
   try {
     if ((await read('stopped')).stopped) return await cannot('stopped', 'Lo paraste antes de empezar.');
     if (!(await chrome.permissions.contains({ origins: [`${FACEBOOK}/*`] }))) return await cannot('no_permission', 'Chrome no me deja entrar en Facebook. Abre el panel de Juanita con Facebook delante y pulsa «Dar permiso para Facebook».');
-    const tabId = await openPlace(p.destination.url, p.missionId);
+    const tabId = await openPlace(p.destination.url, p.missionId ?? ALONE);
     await write({ publishing: { id: p.id, mode: p.mode, pressing: false, tabId } });
     await sign(tabId, working(`Abriendo ${p.destination.name ?? 'Facebook'}`));
     const place = await helper(tabId);
@@ -269,32 +270,19 @@ async function publish(p) {
   }
 }
 
-/** In front, so that the person sees it being written. Facebook does not draw everything in a hidden tab. What a
- * mission publishes goes in the mission's own tab; the rest, where the person already has that page open. */
+/** In front, so that the person sees it being written: the page that they already have open, or the tab where
+ * Juanita works on Facebook. */
 async function openPlace(url, missionId) {
   const to = new URL(new URL(url).pathname, FACEBOOK).href;
   const same = (t) => t.url && t.url.split(/[?#]/)[0].replace(/\/$/, '') === to.replace(/\/$/, '');
-  let known;
-  if (missionId) {
-    known = await chrome.tabs.get(await tabOf(missionId));
-    if (!same(known)) await afterLoading(known.id, () => chrome.tabs.update(known.id, { url: to }));
-  } else [known] = (await chrome.tabs.query({ url: `${FACEBOOK}/*` })).filter(same);
   // A page that is already open is not loaded again: it may have a post that the person left half written.
-  const tab = known ? await chrome.tabs.update(known.id, { active: true }) : await chrome.tabs.create({ url: to, active: true });
-  await chrome.windows.update(tab.windowId, { focused: true }).catch(() => undefined);
-  if (!(await settled(tab.id))) throw Object.assign(new Error('Se cerró la pestaña de Facebook. No se publicó nada.'), { problem: 'closed' });
-  return tab.id;
-}
-
-/** Waits until a tab has its page. If it takes too long it goes on with what there is. */
-async function settled(tabId) {
-  const end = Date.now() + LOAD_MS;
-  for (;;) {
-    const tab = await chrome.tabs.get(tabId).catch(() => null);
-    if (!tab) return false;
-    if ((tab.status === 'complete' && !tab.pendingUrl) || Date.now() > end) return true;
-    await new Promise((ok) => setTimeout(ok, 200));
-  }
+  const [open] = missionId === ALONE ? (await chrome.tabs.query({ url: `${FACEBOOK}/*` })).filter(same) : [];
+  const tabId = await tabOf(missionId, FACEBOOK_SITE, false, open?.id);
+  if (!same(await chrome.tabs.get(tabId))) await afterLoading(tabId, () => chrome.tabs.update(tabId, { url: to }));
+  const tab = await chrome.tabs.update(tabId, { active: true }).catch(() => null);
+  if (tab) await chrome.windows.update(tab.windowId, { focused: true }).catch(() => undefined);
+  if (!tab || !(await settled(tabId))) throw Object.assign(new Error('Se cerró la pestaña de Facebook. No se publicó nada.'), { problem: 'closed' });
+  return tabId;
 }
 
 /** Photos go to the page as text, because Chrome does not pass files between its parts. */
@@ -324,7 +312,7 @@ async function composed({ id, result }, tabId) {
   if (!mine && !(lastPublication === id && ['published', 'sent'].includes(result.outcome))) return;
   await report({ id, publication: true, result }, mine ? { publishing: null } : {});
   // A mission goes on, and says itself what comes next.
-  const mission = Object.values(await tabs()).includes(tabId);
+  const mission = Object.entries(await tabs()).some(([m, id]) => id === tabId && m !== ALONE);
   void sign(tabId, { state: mission ? 'working' : 'over', words: HOW[result.outcome] ?? 'He terminado.', canStop: mission });
   void deliver().catch(trouble).then(work);
 }
@@ -386,7 +374,7 @@ async function signs({ doing = [], ended = [] }) {
 async function stopHere(tabId) {
   const { publishing } = await read('publishing');
   if (publishing?.tabId === tabId) await write({ publishing: { ...publishing, halt: true } });
-  const mission = Object.entries(await tabs()).find(([, id]) => id === tabId)?.[0];
+  const mission = Object.entries(await tabs()).find(([m, id]) => id === tabId && m !== ALONE)?.[0];
   if (mission) {
     await call(`control/missions/${mission}/cancel`, { body: {} }).catch((err) => {
       if (err.status !== 409) throw err; // it had already ended
@@ -395,43 +383,7 @@ async function stopHere(tabId) {
   void work();
 }
 
-/* ------------------------------ Tabs ------------------------------ */
-
-const tabs = async () => (await chrome.storage.session.get('tabs')).tabs ?? {};
-
-/** Each mission has its own tab, opened behind so as not to disturb. */
-async function tabOf(missionId, mustExist = false) {
-  const known = (await tabs())[missionId];
-  if (known !== undefined && (await chrome.tabs.get(known).catch(() => null))) return known;
-  if (mustExist) throw Object.assign(new Error('Se cerró la pestaña donde estaba trabajando'), { problem: 'stale' });
-  const tab = await chrome.tabs.create({ url: 'about:blank', active: false });
-  await settled(tab.id); // or the end of this empty page would be taken for the end of the next one
-  await chrome.storage.session.set({ tabs: { ...(await tabs()), [missionId]: tab.id } });
-  return tab.id;
-}
-
-/** The person wants to see it: to sign in, or to do by hand what Juanita does not do. */
-async function showPage(missionId, url) {
-  const known = (await tabs())[missionId];
-  const tab = known === undefined ? null : await chrome.tabs.get(known).catch(() => null);
-  if (!tab) return void (await chrome.tabs.create({ url }));
-  await chrome.tabs.update(tab.id, { active: true });
-  await chrome.windows.update(tab.windowId, { focused: true });
-}
-
-/** Closes the ones of missions that are over, unless the person is looking at them. */
-async function closeTabs({ missions }) {
-  const mine = await tabs();
-  const { publishing } = await read('publishing');
-  const over = Object.entries(mine).filter(([mission, id]) => !missions.includes(mission) && publishing?.tabId !== id);
-  if (!over.length) return;
-  for (const [mission, id] of over) {
-    const tab = await chrome.tabs.get(id).catch(() => null);
-    if (tab && !tab.active) await chrome.tabs.remove(id).catch(() => undefined);
-    delete mine[mission];
-  }
-  await chrome.storage.session.set({ tabs: mine });
-}
+/* ------------------------------ In the page ------------------------------ */
 
 /** Does something and waits until the page has loaded. With `quiet`, only if it starts to load in that time. */
 function afterLoading(tabId, start, quiet) {

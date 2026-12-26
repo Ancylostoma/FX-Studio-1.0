@@ -10,6 +10,7 @@ import { recordActivity } from '../services/audit.ts';
 import { conversationApprovals } from '../services/approvals.ts';
 import { publishEvent } from '../services/events.ts';
 import { autoLine } from '../services/facebookAuto.ts';
+import { answerWhich, WHICH } from '../services/missions/choose.ts';
 import { wordsOfOrder } from '../services/given.ts';
 import { imagesForAi, ownMedia } from '../services/media.ts';
 import { BASE_SYSTEM, SPECIALISTS, contextBlock } from './prompts.ts';
@@ -123,6 +124,19 @@ export async function runAgent(input: RunAgentInput, providerOverride?: AiProvid
       await persistMessage(run.conversationId, run.id, { role: 'assistant', content: msg });
     }
     return { run, output: msg };
+  }
+
+  // "En el de latinoamerica", right after Juanita asked in which group: it is the answer, and there is nothing to think.
+  if (input.trigger === 'chat' && run.conversationId && !input.mediaIds?.length && !input.documentIds?.length) {
+    const asked = await prisma.message.findFirst({ where: { conversationId: run.conversationId, role: { in: ['user', 'assistant'] }, content: { not: '' } }, orderBy: { createdAt: 'desc' } });
+    const answer = asked?.role === 'assistant' && asked.content.includes(WHICH) ? await answerWhich(user.id, input.input, { conversationId: run.conversationId }) : null;
+    if (answer) {
+      const msg = `Voy a ello: lo publico en ${answer.picked.map((o) => o.name).join(', ')}. Te digo aquí cómo queda.`;
+      await persistMessage(run.conversationId, run.id, { role: 'user', content: input.input });
+      await persistMessage(run.conversationId, run.id, { role: 'assistant', content: msg });
+      await setStatus('completed', { output: msg, startedAt: new Date(), finishedAt: new Date() });
+      return { run, output: msg };
+    }
   }
 
   let provider: AiProvider;

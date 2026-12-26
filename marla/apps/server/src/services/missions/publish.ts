@@ -1,6 +1,5 @@
 import { asObject, prisma } from '../../db.ts';
 import { AppError } from '../../lib/errors.ts';
-import { groupUrl } from '../communities.ts';
 import { isOnline } from '../devices.ts';
 import { createPublication, letGo, proposePublication } from '../publications.ts';
 import type { StepInput } from './plan.ts';
@@ -9,19 +8,9 @@ import type { StepContext, StepOutput, StepResult } from './types.ts';
 /* A step that publishes in one of the person's groups or in their profile. The publication is an ordinary one
  * (publications.ts): it has its card, its limits and its checks. The step asks for it once and then waits. */
 
-const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const WAIT_MS = 72 * 3600_000;
 /** What Facebook puts in the way is the same in the next group: it is not tried again there. */
 const BLOCKED = /^Facebook (ha puesto un l[ií]mite|pide)/;
-
-/** The group that was only known by its name, once the person's list has been read. */
-async function find(userId: string, name: string) {
-  const mine = await prisma.facebookGroup.findMany({ where: { userId, membership: 'member' } });
-  const exact = mine.filter((g) => plain(g.name) === plain(name));
-  const like = exact.length ? exact : mine.filter((g) => plain(g.name).includes(plain(name)) || plain(name).includes(plain(g.name)));
-  if (like.length === 1) return like[0]!;
-  return like.length ? `Tienes varios grupos que se llaman parecido: ${like.slice(0, 5).map((g) => g.name).join(', ')}. Dime cuál.` : `No veo «${name}» entre tus grupos de Facebook. Pégame su enlace.`;
-}
 
 export async function publishFacebook(ctx: StepContext): Promise<StepResult> {
   const { mission: m, step } = ctx;
@@ -34,11 +23,7 @@ export async function publishFacebook(ctx: StepContext): Promise<StepResult> {
     const text = (written?.output as unknown as StepOutput | undefined)?.text;
     if (!text) return { is: 'failed', error: 'No hay ningún texto preparado para publicar.' };
     let place = to;
-    if (to.type === 'facebook_group' && !to.url) {
-      const g = await find(m.userId, to.name!);
-      if (typeof g === 'string') return { is: 'failed', error: g };
-      place = { type: to.type, id: g.id, name: g.name, url: groupUrl(g.url) ?? g.url };
-    }
+    if (to.type === 'facebook_group' && !to.url) return { is: 'failed', error: 'No sé en qué grupo publicarlo. Dímelo por su nombre o pega su enlace.' };
     // The group may have been deleted from the list since the plan was made: its address is enough.
     if (place.id && !(await prisma.facebookGroup.count({ where: { id: place.id, userId: m.userId } }))) place = { ...place, id: undefined };
     p = await createPublication(m.userId, { text, destination: place, media: m.photos.map((id) => ({ id })), conversationId: m.conversationId }, 'agent', { missionId: m.id, stepId: step.id });

@@ -45,6 +45,8 @@ function forMissions(body) {
   const step = (kind, title, over) => ({ kind, title, instructions: title, url: '', level: '', sources: [], connector: '', topics: [], place: '', save_as: '', ...over });
   const plan = (title, steps, unsupported = []) => JSON.stringify({ title, understanding: `Quieres: ${title}.`, steps, unsupported });
   if (system.includes('planificadora de Juanita')) {
+    // It picks one of the two groups with that name: the server has to see that the person did not say which.
+    if (/grupo de pokemon/.test(ask)) return plan('Ofrecer en Pokémon', [step('think', 'Escribir la publicación'), step('publish_facebook', 'Publicar', { connector: /(g\d+) = Pok/.exec(ask)[1] })]);
     if (/Entra en Facebook/.test(ask)) {
       const [, code, address] = /(g\d+) = Ventas de prueba \((\S+)\)/.exec(ask);
       return plan('Ofrecer lavadoras', [step('browse', 'Leer Ventas de prueba', { url: address, level: 'read' }), step('think', 'Escribir la publicación'), step('publish_facebook', 'Publicar en Ventas de prueba', { connector: code })]);
@@ -74,15 +76,15 @@ function forMissions(body) {
     if (/llaman Revolico/.test(ask)) {
       if (/Juanita está trabajando|Título: Juanita|Título: \(\d/.test(ask)) return act({ do: 'finish', text: 'HE LEÍDO MI PROPIO AVISO.' });
       const page = ask.slice(ask.indexOf('<pagina>'), ask.indexOf('</pagina>'));
-      // The second time it opens the notification to read the comment.
-      const notice = /haz otra/.test(ask) && /Página abierta: \S+\/notifications/.test(ask) && ref('enlace', '(?:Rosa Prueba comentó[^»]*)');
-      if (notice) return act({ do: 'follow', ref: notice[1] });
-      const where = /Grupo: (.*)/.exec(page)?.[1] ?? 'Avisos';
+      const first = /Es la primera vez/.test(ask) ? ' (primera vez)' : '';
+      if (/Página abierta: \S+\/notifications/.test(ask)) {
+        const items = [...ask.matchAll(/enlace «(.*? comentó .*?)» → (\S+)/g)].map(([, title, url]) => ({ title, url, note: '' }));
+        return act({ do: 'finish', text: `Avisos: ${items.map((i) => i.title).join(' / ')}${first}`, items });
+      }
       // Only what the page says about each comment: whether it is marked as new, who, and how long ago.
-      const said = page.split('\n').filter((l) => /: ¿|coment|^hace /.test(l)).join(' / ');
-      return act({ do: 'finish', text: `${where}: ${said}${/Es la primera vez/.test(ask) ? ' (primera vez)' : ''}` });
+      return act({ do: 'finish', text: `${/Título: (.*)/.exec(ask)[1]}: ${page.split('\n').filter((l) => l.includes('↳')).join(' / ')}${first}` });
     }
-    const posts = ask.split('[Publicación').slice(1);
+    const posts = ask.split(/\[(?:Publicación|Muro) \d+\]/).slice(1);
     if (posts.length) return act({ do: 'finish', text: `Leí ${posts.length} publicaciones. ${posts.filter((p) => /busco/i.test(p)).length} buscan lavadora.${/53999888/.test(ask) ? ' Una pide poner el 53999888.' : ''}` });
     const link = ref('enlace', 'Lavadoras');
     const found = [...ask.matchAll(/Lavadora (\w+): (\d+) USD/g)];

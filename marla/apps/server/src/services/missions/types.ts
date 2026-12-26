@@ -22,7 +22,7 @@ export interface StepOutput {
   byPerson?: boolean;
 }
 
-export type WaitReason = 'approval' | 'site' | 'browser' | 'manual' | 'job' | 'budget' | 'retry';
+export type WaitReason = 'approval' | 'choose' | 'site' | 'browser' | 'manual' | 'job' | 'budget' | 'retry';
 
 export type StepResult =
   | { is: 'done'; output: StepOutput; verified: boolean | null }
@@ -34,6 +34,7 @@ export type StepResult =
 export const WAITING: Record<WaitReason, MissionStatus> = {
   approval: 'waiting_approval',
   manual: 'waiting_approval',
+  choose: 'waiting_approval',
   site: 'waiting_authorization',
   browser: 'waiting_browser',
   job: 'running',

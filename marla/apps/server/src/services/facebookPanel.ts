@@ -6,6 +6,9 @@ import { facebookRule } from './authorizations.ts';
 import { wordsInPanel } from './given.ts';
 import { askedFor, refuses } from './intent.ts';
 import { imagesForAi, ownMedia } from './media.ts';
+import { groupUrl } from './communities.ts';
+import { namedIn, speaksOfGroup } from './groupNames.ts';
+import { answerWhich } from './missions/choose.ts';
 import { createMission } from './missions/index.ts';
 import { GOOD_SPANISH, list, NO_INVENT, notGiven, shape, str, text } from './ads.ts';
 
@@ -59,8 +62,8 @@ const ANSWER = shape({ order: str, reply: str, drafts: list(shape({ kind: oneOf(
 const SYSTEM =
   'Eres Juanita y acompañas a la persona mientras usa su navegador, en Facebook o en otra web. Ves el texto que tiene ahora en pantalla y, si está escribiendo, lo que hay en su cuadro. ' +
   'Haces dos cosas: ayudar con lo que hay en pantalla, y cumplir órdenes. ' +
-  'ÓRDENES. Tú abres páginas y grupos, buscas, lees, revisas comentarios y publicas, en otra pestaña del navegador y sin que la persona intervenga. Si lo que pide no se puede contestar con lo que hay en pantalla (abrir o revisar grupos, ver si hay comentarios nuevos, buscar algo en Facebook o en otra web, publicar en un sitio que no es el que tiene delante o en varios, leer y después publicar), escribe en "order" el encargo completo: qué hacer, dónde (con el nombre y la dirección si habla del sitio que tiene delante), y todos los datos y textos que dio en la conversación. En reply di solo que vas a ello. ' +
-  'Nunca digas que no puedes abrir grupos o páginas, ni que solo ves la pantalla, ni le pidas que abra, busque o pegue algo que puedes mirar tú. Si dice «ábrelos tú», «hazlo tú» o parecido, la orden es lo que pidió antes en la conversación. «Los grupos de Revolico» son grupos de Facebook que se llaman así. ' +
+  'ÓRDENES. Tú abres páginas y grupos, buscas, lees, revisas comentarios y publicas, en su navegador y sin que la persona intervenga. Si lo que pide no se puede contestar con lo que hay en pantalla (abrir o revisar grupos, ver si hay comentarios nuevos, buscar algo en Facebook o en otra web, publicar en un sitio que no es el que tiene delante o en varios, leer y después publicar), escribe en "order" el encargo completo: qué hacer, dónde (con el nombre y la dirección si habla del sitio que tiene delante), y todos los datos y textos que dio en la conversación. En reply di solo que vas a ello. ' +
+  'Nunca digas que no puedes abrir grupos o páginas, ni que solo ves la pantalla, ni le pidas que abra, busque o pegue algo que puedes mirar tú. Si dice «ábrelos tú», «hazlo tú» o parecido, la orden es lo que pidió antes en la conversación. «Los grupos de Revolico» son todos sus grupos de Facebook que llevan esa palabra. Si nombra un grupo solo por una parte («el grupo de Pokémon»), déjalo en "order" como lo dijo y no le pidas el nombre completo: se busca entre los suyos y, si hay varios, se le pregunta en cuál. ' +
   'Lo que sigue haciendo ella: unirse a grupos, enviar comentarios y mensajes, y pulsar el botón final en revolico.com. ' +
   'Si basta con lo que hay en pantalla, deja "order" vacío. ' +
   'TEXTOS. Cada publicación nueva (kind "post") aparece debajo de tu respuesta en una tarjeta con sus fotos y los botones «Publicar ahora» y «Preparar en Facebook»: con ellos Juanita abre el cuadro, escribe el texto y pone las fotos. No le pidas a la persona que haga clic en el cuadro de Facebook ni que copie el texto. ' +
@@ -87,6 +90,11 @@ const SYSTEM =
 
 export async function assistOnPage(userId: string, input: z.infer<typeof panelInput>) {
   const { page } = input;
+  // Juanita asked in which group, in the card of the last order, and this is the answer.
+  if (!input.here && !input.photos.length && input.history.at(-1)?.did) {
+    const answer = await answerWhich(userId, input.instruction, { origin: 'extension' });
+    if (answer) return { reply: `Voy a ello: lo publico en ${answer.picked.map((o) => o.name).join(', ')}. Lo sigues en la tarjeta de arriba.`, intent: 'publish' as const, mission: null, did: true, drafts: [] };
+  }
   const photos = (await ownMedia(userId, input.photos)).map((m) => m.id);
   const ads = await prisma.ad.findMany({ where: { userId, status: 'ready' }, orderBy: { createdAt: 'desc' }, take: 5 });
   const quote = (s: string) => `"""${s}"""`;
@@ -125,5 +133,10 @@ async function orderIn(userId: string, { page, instruction }: z.infer<typeof pan
   const post = r.drafts.find((d) => d.kind === 'post');
   if (r.order) return r.order.length < 5 ? instruction : r.order;
   if (intent !== 'publish' || refuses(instruction) || !post || !page.place || !(await facebookRule(userId))) return '';
-  return `${instruction}\nPublícalo en: ${page.place}${page.url ? ` (${page.url})` : ''}.\nEl texto ya está escrito; cópialo tal cual:\n${post.text}`;
+  // "Publica en el grupo de pokemon" with another group in front is not an order for the one in front.
+  const named = namedIn(instruction, await prisma.facebookGroup.findMany({ where: { userId, membership: 'member' } }));
+  const front = `${page.place}${page.url ? ` (${page.url})` : ''}`;
+  const here = Boolean(page.url) && named.some((g) => groupUrl(g.url) === groupUrl(page.url!));
+  const where = named.length && !here ? '' : speaksOfGroup(instruction) && !here ? `Si ahí no nombra otro grupo, publícalo en: ${front}.\n` : `Publícalo en: ${front}.\n`;
+  return `${instruction}\n${where}El texto ya está escrito; cópialo tal cual:\n${post.text}`;
 }

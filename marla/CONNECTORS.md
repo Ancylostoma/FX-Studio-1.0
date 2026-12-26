@@ -94,9 +94,10 @@ Qué hace la sección **Anuncios** (y `create_ad` / `list_ads` en el chat):
 **En Facebook.** El icono de Juanita abre un panel al lado de la página, en el Chrome de la persona y con su sesión de siempre. Juanita no conoce la contraseña ni las cookies.
 
 - **Lee** el texto que hay en pantalla en el momento en que la persona pulsa un botón, o solo lo que haya marcado con el ratón. El panel enseña exactamente qué ha leído. «Mejorar lo que escribo» envía solo el texto de la persona. No lee los chats privados, no baja por la página y no guarda lo que lee.
-- **Entra y lee cuando se lo ordenas,** si activaste «Facebook automático»: abre el grupo, baja unas pantallas y apunta lo que sirve para tu encargo. No pulsa nada al leer.
-- **Revisa por ti:** «mira si hay comentarios nuevos en los grupos de Revolico» abre tus avisos y cada grupo tuyo con ese nombre, y marca lo que no estaba la última vez.
-- **Dice lo que hace:** una barra en el borde superior de la pestaña («Juanita está trabajando · Leyendo…»), con un botón «Parar».
+- **Entra y lee cuando se lo ordenas,** si activaste «Facebook automático»: abre el grupo, baja por la página y apunta lo que sirve para tu encargo. Al leer solo pulsa lo que despliega texto («Ver más», «Ver más comentarios», «Todos los comentarios»).
+- **Revisa por ti:** «mira si hay comentarios nuevos en los grupos de Revolico» abre tus avisos y todos tus grupos con ese nombre; en cada uno mira tus publicaciones con sus comentarios enteros y el muro, y marca lo que no estaba la última vez.
+- **Entiende el nombre a medias:** «el grupo de Pokémon» es el tuyo que lleva esa palabra. Si hay varios, pregunta en cuál.
+- **Trabaja en una sola pestaña de Facebook** y dice lo que hace: la etiqueta «Juanita» al lado de la pestaña y una barra en el borde superior de la pestaña («Juanita está trabajando · Leyendo…»), con un botón «Parar».
 - **Publica lo que apruebes.** Abre el cuadro, escribe el texto, pone las fotos y pulsa «Publicar» una vez, solo después de «Publicar ahora» en Juanita o de una orden tuya con «Facebook automático». «Preparar en Facebook» llega hasta el último paso y lo deja ahí. Ver [docs/PUBLICAR.md](docs/PUBLICAR.md).
 - **Comentarios, respuestas y correcciones:** los escribe en el cuadro que la persona abrió, y el botón lo pulsa ella.
 - **Riesgo que hay que conocer:** Meta [solo permite](https://developers.facebook.com/docs/development/terms-and-policies/automated-data-collection/) que un programa acceda a sus datos por su API o con permiso escrito, y ha demandado a empresas cuyas extensiones [recogían datos](https://about.fb.com/news/2021/01/combating-scraping-by-malicious-browser-extensions/). Leer una pantalla a petición de su dueño no es lo mismo, pero Meta no lo autoriza expresamente, y publicar con un programa en un grupo o en el perfil, tampoco. Podría limitar la cuenta.
@@ -106,7 +107,7 @@ Qué hace la sección **Anuncios** (y `create_ad` / `list_ads` en el chat):
 **En Revolico.** Abre el sitio y, cuando la persona lo pide, escribe título, descripción, precio, moneda y teléfono en el formulario que tiene delante. **Nunca pulsa Publicar, ni renueva, ni navega por el sitio.** Con el texto seleccionado en cualquier página, el menú del botón derecho lo lleva a Juanita para revisarlo o responderlo.
 
 - **Instalación:** `chrome://extensions` → "Modo de desarrollador" → "Cargar descomprimida" → carpeta `extension`. Solo en el ordenador.
-- **Permisos:** panel lateral, menú contextual, alarmas (despertarse cada 30 segundos), avisos, leer y rellenar páginas y guardar las llaves y el anuncio pendiente (dos horas como máximo). Al instalarla solo actúa en Juanita, Facebook y Revolico; cualquier otra web la pregunta Chrome cuando haga falta.
+- **Permisos:** panel lateral, menú contextual, grupos de pestañas (para poner su nombre al lado), alarmas (despertarse cada 30 segundos), avisos, leer y rellenar páginas y guardar las llaves y el anuncio pendiente (dos horas como máximo). Al instalarla solo actúa en Juanita, Facebook y Revolico; cualquier otra web la pregunta Chrome cuando haga falta.
 - **Sin comprobar:** el formulario real de Revolico. El sitio pide una verificación contra robots que no se intentó saltar, así que la extensión busca los campos por su etiqueta y está probada contra un formulario de imitación (`e2e/extension.cjs`). Lo que no encuentra lo dice, y quedan los botones de copiar.
 
 ### Modelos locales

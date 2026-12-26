@@ -41,9 +41,23 @@ Al activarlo abre tu lista de grupos y los apunta, para que puedas nombrarlos.
 
 **Se para y te avisa** si Facebook pide iniciar sesión, hace una comprobación o pone un límite. En ese caso tampoco lo intenta en los demás grupos. **«Parar todo»** y **«Apagar»** retiran lo que todavía no había salido.
 
-Lee como mucho 8 páginas por paso y 60 al día (`FACEBOOK_PAGES_PER_DAY`). No abre mensajes, ajustes ni pagos. Lo que lee se borra al terminar; queda el resumen.
+Lee como mucho 200 páginas al día (`FACEBOOK_PAGES_PER_DAY`). No abre mensajes, ajustes ni pagos. Lo que lee se borra al terminar; queda el resumen.
 
-Hace falta la extensión 1.5.0, el ordenador encendido, Chrome abierto y la sesión de Facebook iniciada. Facebook se abre en una pestaña **delante**, porque en una oculta no se dibuja entero.
+Hace falta la extensión 1.6.0, el ordenador encendido, Chrome abierto y la sesión de Facebook iniciada.
+
+### En qué grupo: basta una parte del nombre
+
+- **«Publica en el grupo de Pokémon»** con un solo grupo que lleve esa palabra: es ese, aunque se llame *Pokémon Latinoamérica*. No importan tildes, mayúsculas ni alguna letra cambiada.
+- **Si hay varios,** no elige por ti: antes de escribir nada pregunta *«¿En cuál publico?»*, con un botón por grupo y otro que dice «En todos». También puedes contestar con palabras en el chat o en el panel: «el de Cuba», «el 2», «todos».
+- **«Publica en los grupos de Pokémon»**, en plural, es una publicación en cada uno, dentro del tope del día.
+- **«Los grupos de Revolico»**, para leer, son siempre todos los que llevan esa palabra.
+- Si no encuentra ninguno, vuelve a leer tu lista de grupos. Si sigue sin haberlo, te dice cuáles tienes.
+
+### Una sola pestaña, con su nombre al lado
+
+Todas las órdenes de Facebook se hacen en la misma pestaña. Usa la suya si ya la tiene; si no, la de Facebook que tengas abierta, siempre que no esté fijada, no suene, no sea un chat y no tenga nada a medio escribir. Solo abre otra cuando no hay ninguna libre o cuando la orden es de otra web.
+
+Mientras trabaja en ella, la pestaña está dentro de un [grupo de pestañas](https://developer.chrome.com/docs/extensions/reference/api/tabGroups) de Chrome que se llama **«Juanita»**. La etiqueta desaparece al terminar. Si ya habías metido esa pestaña en un grupo tuyo, no lo toca. La pestaña se pone delante, porque Facebook no se dibuja entero en una oculta.
 
 ### «Juanita está trabajando»: el aviso de la pestaña
 
@@ -54,11 +68,12 @@ La pestaña donde trabaja lleva una barra en el borde superior, y el mismo texto
 *«Revisa los grupos de Revolico por si hay comentarios nuevos»* hace esto, sin preguntar nada más si tienes el permiso:
 
 1. Mira tus avisos de Facebook, que es donde salen los comentarios a tus publicaciones.
-2. Abre, uno por uno, tus grupos que se llaman así (6 como mucho por encargo, primero los que lleva más tiempo sin mirar). Si no sabe cuáles son, lee antes tu lista de grupos.
-3. Marca como «(nuevo)» lo que no estaba la última vez. Para eso guarda una huella de cada línea, no el texto. La primera vez no puede saber qué es nuevo y lo dice.
-4. Te lo resume. Si un grupo no se pudo leer, lo dice y sigue con los demás.
+2. Si hace más de un día que no lee tu lista de grupos, la lee primero, por si te uniste a alguno.
+3. Abre, uno por uno, **todos** tus grupos que llevan ese nombre (40 como mucho por encargo, primero los que lleva más tiempo sin mirar). En cada uno mira tus publicaciones, entra en las que tienen comentarios y después repasa el muro. Despliega «Ver más», «Ver más comentarios» y las respuestas, y elige «Todos los comentarios», porque Facebook enseña solo los que le parecen relevantes.
+4. Marca como «(nuevo)» lo que no estaba la última vez. Para eso guarda una huella de cada línea, no el texto. La primera vez no puede saber qué es nuevo y lo dice.
+5. Te lo resume: quién escribió, qué dijo y en qué publicación, y al final la lista de los grupos que miró de verdad. Si un grupo no se pudo leer, lo dice y sigue con los demás.
 
-Lee, no contesta. «Los grupos de Revolico» son grupos de Facebook; en la web revolico.com no trabaja, porque sus normas lo prohíben.
+Lee, no contesta ni pulsa «Me gusta». «Los grupos de Revolico» son grupos de Facebook; en la web revolico.com no trabaja, porque sus normas lo prohíben.
 
 ## Cómo se usa
 

@@ -122,6 +122,28 @@ function ByHand({ m, step, act }: { m: Mission; step: MissionStep; act: ReturnTy
   );
 }
 
+/** "¿En cuál publico?": a button for each group. It can also be answered with words, in the chat. */
+function Which({ m, step, act }: { m: Mission; step: MissionStep; act: ReturnType<typeof useControl> }) {
+  const { t } = useI18n();
+  const options = step.options!;
+  const pick = (groups: string[]) => () => act.mutate({ path: `missions/${m.id}/steps/${step.id}/choose`, body: { groups } });
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border-2 border-amber-400 p-3 dark:border-amber-600">
+      <p className="text-sm">{m.waitDetail}:</p>
+      <div className="flex flex-wrap gap-2">
+        {options.map((o) => (
+          <Button key={o.id} disabled={act.isPending} onClick={pick([o.id])}>
+            {o.name}
+          </Button>
+        ))}
+        <Button variant="primary" loading={act.isPending} onClick={pick(options.map((o) => o.id))}>
+          {t('mis.inAll')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 /** The plan, before anything is done: the person takes out what they do not want and says yes, or asks for another. */
 function Plan({ m, act }: { m: Mission; act: ReturnType<typeof useControl> }) {
   const { t } = useI18n();
@@ -188,7 +210,7 @@ export function MissionCard({ m, approvals, full }: { m: Mission; approvals: App
             <>
               {m.approvedAt && !over && m.steps.length > 0 && <progress className="h-1.5 w-full accent-brand-600" max={m.steps.length} value={done} aria-label={t('mis.progress', { done, all: m.steps.length })} />}
               <Steps steps={m.steps} full={full} />
-              {m.waitReason === 'manual' && step ? <ByHand key={step.id} m={m} step={step} act={act} /> : m.waitDetail && !over && <p className="text-sm text-slate-600 dark:text-slate-300">{onFacebook ? t('mis.facebook') : m.waitDetail}</p>}
+              {m.waitReason === 'manual' && step ? <ByHand key={step.id} m={m} step={step} act={act} /> : m.waitReason === 'choose' && step?.options ? <Which m={m} step={step} act={act} /> : m.waitDetail && !over && <p className="text-sm text-slate-600 dark:text-slate-300">{onFacebook ? t('mis.facebook') : m.waitDetail}</p>}
               {/* On Facebook there is one permission for everything, so that nobody is asked again at the next step. */}
               {onFacebook && (
                 <div className="flex flex-wrap gap-2">

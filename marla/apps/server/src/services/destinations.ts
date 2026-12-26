@@ -46,8 +46,8 @@ const PAGE_LIMITS: MediaLimits = { types: ['image/jpeg', 'image/png', 'image/gif
 export const PAGE_SCOPES = ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts'];
 /** The first version of the extension that knows how to open the box, write and add photos. */
 export const COMPOSER_VERSION = '1.3.0';
-/** The first one that reads Facebook for a mission. */
-export const READER_VERSION = '1.4.0';
+/** The first one that reads a group with all its comments. The ones before leave out most of them. */
+export const READER_VERSION = '1.6.0';
 
 export function versionAtLeast(have: string | null, need: string): boolean {
   if (!have) return false;

@@ -41,6 +41,7 @@ Canvas LMS, GitHub, Gmail + Calendar, Páginas de Meta, MCP remoto con permisos 
 - ✅ Las 18 pruebas pedidas, con Meta y Facebook de imitación.
 - ✅ «Facebook automático» (extensión 1.4.0): un permiso con límites y después basta con una orden para entrar, leer y publicar. Probado con una imitación de Facebook.
 - ✅ Extensión 1.5.0: una orden vale escrita donde sea y empieza sola; revisa tus grupos por su nombre y marca los comentarios nuevos; la pestaña dice arriba lo que está haciendo. Probado con una imitación de Facebook.
+- ✅ Extensión 1.6.0: revisa a fondo todos los grupos que llevan ese nombre (tus publicaciones, todos sus comentarios y el muro); basta una parte del nombre para publicar, y si hay varios pregunta en cuál; usa una sola pestaña de Facebook, con la etiqueta «Juanita» al lado. Probado con una imitación de Facebook.
 - ⏳ facebook.com real y una Página real de pruebas.
 - ⏳ Publicaciones programadas con fotos. Hoy un encargo programado publica solo texto en una Página.
 

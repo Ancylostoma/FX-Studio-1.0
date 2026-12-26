@@ -60,6 +60,16 @@ describe('control center', () => {
     await waitFor(() => expect(sent()).toEqual([['POST /api/control/sites', { site: 'facebook.com', level: 'read' }]]));
   });
 
+  it('asks in which group when the order fits several, and sends the one that is chosen', async () => {
+    const asking = mission({ waitReason: 'choose', waitDetail: '¿En cuál publico? Tienes 2 grupos con «Pokemon» en el nombre', approvedAt: now, steps: [step('a', { kind: 'choose_group', status: 'waiting_approval', input: {}, options: [{ id: 'g1', name: 'Pokémon Cuba' }, { id: 'g2', name: 'Pokémon Latinoamérica' }] })] });
+    const sent = show({ missions: [asking] }, { 'POST /api/control/missions/m1/steps/a/choose': { ok: true } });
+    const card = await screen.findByRole('region', { name: 'Lavadoras' });
+    within(card).getByText(/¿En cuál publico\?/);
+    await userEvent.click(within(card).getByRole('button', { name: 'Pokémon Latinoamérica' }));
+    await userEvent.click(within(card).getByRole('button', { name: 'En todos' }));
+    await waitFor(() => expect(sent()).toEqual([['POST /api/control/missions/m1/steps/a/choose', { groups: ['g2'] }], ['POST /api/control/missions/m1/steps/a/choose', { groups: ['g1', 'g2'] }]]));
+  });
+
   it('approves the corrected text, not the one before', async () => {
     const sent = show(
       { missions: [mission({ waitReason: 'approval', approvedAt: now, steps: [step('a', { status: 'waiting_approval' })] })], approvals: [approval] },

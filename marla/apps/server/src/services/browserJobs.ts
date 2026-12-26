@@ -31,10 +31,12 @@ export const pageInput = z.object({
   /** Why Juanita must not go on alone: a check for humans, a sign-in, a payment, a refusal… */
   barrier: z.enum(['captcha', 'login', 'payment', 'blocked', 'elsewhere', 'error']).nullish(),
   detail: clip(300).nullish(),
-  text: clip(9000),
+  text: clip(20_000),
   elements: z.array(element).max(160),
   /** On Facebook: the groups that the page lists. `member`: whether the page says that the person is in it. */
-  groups: z.array(z.object({ title: clip(150), url: z.string().max(500), note: clip(200).nullish(), member: z.boolean().nullish() })).max(200).nullish(),
+  groups: z.array(z.object({ title: clip(150), url: z.string().max(500), note: clip(200).nullish(), member: z.boolean().nullish() })).max(500).nullish(),
+  /** On Facebook: the posts of the page that have an address, and how many comments each one says it has. */
+  posts: z.array(z.object({ url: z.string().max(1000), comments: z.number().int().min(0).nullish() })).max(80).nullish(),
 });
 export type Page = z.infer<typeof pageInput>;
 export type PageElement = z.infer<typeof element>;

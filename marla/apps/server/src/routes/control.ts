@@ -15,6 +15,7 @@ import { groupUrl } from '../services/communities.ts';
 import { devicesOf, publicDevice } from '../services/devices.ts';
 import { autoInput, facebookAuto, turnOff, turnOn } from '../services/facebookAuto.ts';
 import { cancelMission, createMission, missionCosts, pauseMission, readMyGroups, repeatMission, replanMission, reportStep, resumeMission, retryMission, startMission, wakeWaiting } from '../services/missions/index.ts';
+import { optionsOf, pickGroups } from '../services/missions/choose.ts';
 import { allowSite, noAutomation, originsOf, revokeSite } from '../services/sites.ts';
 import { acceptSuggestion, listSuggestions, muteSuggestions, postponeSuggestion, refreshSuggestions, rejectSuggestion } from '../services/suggestions.ts';
 
@@ -36,7 +37,7 @@ async function view(missions: WithSteps[]) {
     steps: m.steps.map(({ state, attempts: _a, ...s }) => {
       const manual = (state as { manual?: { url: string; capture: boolean; resume: boolean } } | null)?.manual;
       const { marks: _m, ...output } = (s.output ?? {}) as { marks?: string[] };
-      return { ...s, output: s.output && output, manual: manual ? { url: manual.url, capture: manual.capture, resume: manual.resume } : null };
+      return { ...s, output: s.output && output, options: optionsOf({ kind: s.kind, state }) ?? null, manual: manual ? { url: manual.url, capture: manual.capture, resume: manual.resume } : null };
     }),
   }));
 }
@@ -111,6 +112,12 @@ export function controlRoutes(prefix: string, guard: typeof requireAuth | typeof
     act('repeat', (req) => repeatMission(me(req), req.params.id, parseWith(z.object({ intervalMinutes: z.number().int().min(60).max(43_200) }), req.body).intervalMinutes));
     app.post<{ Params: { id: string; stepId: string } }>(`${prefix}/missions/:id/steps/:stepId`, async (req) => {
       await reportStep(me(req), req.params.id, req.params.stepId, parseWith(report, req.body));
+      return { ok: true };
+    });
+
+    /** "¿En qué grupo?": the answer, with one or with several. */
+    app.post<{ Params: { id: string; stepId: string } }>(`${prefix}/missions/:id/steps/:stepId/choose`, async (req) => {
+      await pickGroups(me(req), req.params.id, req.params.stepId, parseWith(z.object({ groups: z.array(z.string().max(60)).min(1).max(40) }), req.body).groups);
       return { ok: true };
     });
 

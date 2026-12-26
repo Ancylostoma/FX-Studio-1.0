@@ -4,16 +4,16 @@ import { prisma } from '../db.ts';
 import { errorMessage } from '../lib/errors.ts';
 import { facebookRule } from '../services/authorizations.ts';
 import { groupUrl } from '../services/communities.ts';
+import { groupsNamed, meant, wordsOf } from '../services/groupNames.ts';
 import { checkDestination, listDestinations } from '../services/destinations.ts';
 import { atMost } from '../services/intent.ts';
 import { createPublication, destinationInput, destinationOf, getPublication, prepareInBrowser, proposePublication, updatePublication } from '../services/publications.ts';
 import { obj, parse, type AgentTool } from './toolKit.ts';
 
-const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 type Place = z.infer<typeof destinationInput>;
 
-/** From what the person calls a place to the place. If there is any doubt, they choose: nothing is guessed. */
-async function findPlace(userId: string, d: { type: Place['type']; name?: string; url?: string }): Promise<{ place: Place | null; doubt?: string }> {
+/** From what the person calls a place to the place: a part of the name is enough. If it fits several, they choose. */
+async function findPlace(userId: string, words: string, d: { type: Place['type']; name?: string; url?: string }): Promise<{ place: Place | null; doubt?: string }> {
   if (d.type === 'facebook_profile') return { place: { type: d.type } };
   if (d.type === 'other') return { place: { type: d.type, name: d.name } };
   const { pages, groups, errors } = await listDestinations(userId);
@@ -21,14 +21,16 @@ async function findPlace(userId: string, d: { type: Place['type']; name?: string
   const wanted = d.type === 'facebook_group' && d.url ? groupUrl(d.url) : null;
   if (d.url && d.type === 'facebook_group' && !wanted) return { place: null, doubt: 'Ese enlace no es de un grupo de Facebook.' };
   if (wanted) return { place: { type: d.type, name: d.name, url: wanted } };
-  const name = plain(d.name ?? '');
-  const exact = known.filter((k) => plain(k.name ?? '') === name);
-  const like = exact.length ? exact : known.filter((k) => name && (plain(k.name ?? '').includes(name) || name.includes(plain(k.name ?? ''))));
-  const found = like.length ? like : name ? [] : known;
+  const name = d.name ?? '';
+  const named = known.map((k) => ({ ...k, name: k.name ?? '' }));
+  let found = groupsNamed(name, named);
+  // The model completes the name by itself: what counts is whether the person's words fit another one as well.
+  const said = found.length === 1 && d.type === 'facebook_group' ? meant(found[0]!, words, named) : null;
+  if (said) found = said.groups;
   if (found.length === 1) return { place: found[0]! };
   const kind = d.type === 'facebook_page' ? 'Páginas' : 'grupos';
-  if (found.length > 1) return { place: null, doubt: `Hay varias opciones: ${found.map((f) => f.name).join(', ')}. Que la persona elija en la tarjeta o te diga cuál.` };
-  return { place: null, doubt: `${name ? `No encuentro «${d.name}» entre sus ${kind}` : `No tiene ${kind} en Juanita`}${known.length ? ` (${known.map((k) => k.name).slice(0, 10).join(', ')})` : ''}. ${errors[0] ?? (d.type === 'facebook_page' ? 'Se conectan en Aplicaciones conectadas.' : 'Si es un grupo suyo, usa start_mission: mira sus grupos y publica. O pídele el enlace.')}` };
+  if (found.length > 1) return { place: null, doubt: said?.all ? `Son varios (${found.map((f) => f.name).join(', ')}) y los quiere todos: para publicar en todos usa start_mission.` : `Hay varios: ${found.slice(0, 12).map((f) => f.name).join(', ')}. Pregúntale en cuál, con esos nombres.` };
+  return { place: null, doubt: `${wordsOf(name).length ? `No encuentro «${d.name}» entre sus ${kind}` : `No tiene ${kind} en Juanita`}${known.length ? ` (${known.map((k) => k.name).slice(0, 10).join(', ')})` : ''}. ${errors[0] ?? (d.type === 'facebook_page' ? 'Se conectan en Aplicaciones conectadas.' : 'Si es un grupo suyo, usa start_mission: mira sus grupos y publica. O pídele el enlace.')}` };
 }
 
 export const listPhotos: AgentTool = {
@@ -75,7 +77,7 @@ export const preparePublication: AgentTool = {
     const p = parse(input, raw);
     const userId = ctx.user.id;
     const intent = atMost(p.intent, ctx.personWords);
-    const { place, doubt } = p.destination ? await findPlace(userId, p.destination) : { place: undefined, doubt: undefined };
+    const { place, doubt } = p.destination ? await findPlace(userId, ctx.personWords, p.destination) : { place: undefined, doubt: undefined };
     const media = p.photos?.length ? p.photos : undefined;
 
     let pub;

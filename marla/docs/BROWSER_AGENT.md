@@ -67,6 +67,8 @@ Chrome apaga el service worker a los 30 segundos y no se intenta evitar. Una ala
 
 ### Qué ves mientras trabaja
 
+Chrome pone la etiqueta «Juanita» al lado de la pestaña donde trabaja: es un grupo de pestañas con su nombre, y desaparece al terminar. En Facebook usa siempre la misma pestaña; en las webs donde rellena formularios, una para cada encargo.
+
 La extensión pone una barra en el borde superior de la pestaña donde trabaja, y lo mismo en su título: «Juanita está trabajando · Leyendo Revolico Holguín». El texto sale del paso en el que está de verdad, no de una animación. Dice también cuándo te necesita y cuándo ha terminado, y tiene un botón «Parar» que solo obedece a una pulsación de una persona. La página no puede leerla ni pulsarla, y Juanita no la lee como si fuera parte de la página.
 
 ### Hasta dónde puede llegar

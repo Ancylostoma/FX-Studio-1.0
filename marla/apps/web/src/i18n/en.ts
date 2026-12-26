@@ -699,6 +699,7 @@ export const en: Record<MessageKey, string> = {
   'mis.allow': 'Allow on {site}: {level}',
   'mis.facebook': 'I need your permission to open Facebook. Turn it on once and I go on by myself, with this mission and the next ones.',
   'mis.auto': 'Turn on “Automatic Facebook”',
+  'mis.inAll': 'In all of them',
   'mis.readOnly': 'Only read',
   'mis.allowChrome': "Chrome asks too: on the computer, open the extension's panel and press «Dar permiso».",
   'mis.resume': 'Resume',
