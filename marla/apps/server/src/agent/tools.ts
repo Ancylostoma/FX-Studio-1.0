@@ -16,6 +16,7 @@ import { recordActivity } from '../services/audit.ts';
 import { autoLine } from '../services/facebookAuto.ts';
 import { adInput, notGiven, startAd, writeAd } from '../services/ads.ts';
 import { createMission } from '../services/missions/index.ts';
+import { asksForMessages, asksForMore, MESSAGES } from '../services/sites.ts';
 import { SPECIALISTS } from './prompts.ts';
 import { TASK_PRIORITIES, TASK_STATUSES } from '@marla/shared';
 
@@ -327,9 +328,12 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
     },
     async execute(ctx, input) {
       const { goal } = parse(z.object({ goal: z.string().trim().min(5).max(4000) }), input);
+      const said = `${goal}\n${ctx.order ?? ''}`;
+      const messages = asksForMessages(said);
+      if (messages && !asksForMore(said)) return `No se creó ningún encargo. ${MESSAGES.why} ${MESSAGES.instead} Díselo así, sin decir que lo vas a revisar.`;
       const m = await createMission(ctx.user.id, { goal, origin: 'chat', words: ctx.order || undefined, photos: ctx.photos, conversationId: ctx.conversationId, key: `run:${ctx.runId}:${goal.slice(0, 40)}` });
       const starts = ctx.order ? 'Empieza solo en un momento' : 'Como no salió de una orden suya, espera a que la persona acepte el plan en Encargos';
-      return `Encargo creado (id ${m.id}). ${starts}. ${await autoLine(ctx.user.id)} Si hace falta el navegador, su ordenador tiene que estar encendido con Chrome abierto; en la pestaña donde trabaje pondrá arriba lo que está haciendo. Si falta un permiso, el encargo se para ahí y lo pide. El resultado llegará a esta conversación. Díselo en una o dos frases, sin decir que ya está hecho.`;
+      return `Encargo creado (id ${m.id}). ${starts}. ${messages ? 'OJO: Messenger no se abre; el encargo solo mira lo demás, como los comentarios, que están en sus avisos de Facebook. Empieza tu respuesta diciéndole eso. ' : ''} ${await autoLine(ctx.user.id)} Si hace falta el navegador, su ordenador tiene que estar encendido con Chrome abierto; en la pestaña donde trabaje pondrá arriba lo que está haciendo. Si falta un permiso, el encargo se para ahí y lo pide. El resultado llegará a esta conversación. Díselo en una o dos frases, sin decir que ya está hecho.`;
     },
   });
 

@@ -7,7 +7,7 @@ import { permissionsOf } from '../../connectors/base.ts';
 import { list, shape, str } from '../ads.ts';
 import { groupHome, groupUrl } from '../communities.ts';
 import { groupsNamed, meant, plain, speaksOfSeveral, wordsOf } from '../groupNames.ts';
-import { FACEBOOK, levelAllows, noAutomation, privateInFacebook, siteOf } from '../sites.ts';
+import { asksForMessages, asksForMore, FACEBOOK, levelAllows, MESSAGES, noAutomation, privateInFacebook, siteOf } from '../sites.ts';
 
 /* Turns what the person asked for into a list of steps taken from a closed catalogue.
  * The model proposes; the rules below decide what is possible, how far each step goes and what is not. */
@@ -79,8 +79,7 @@ const answer = z.object({
         place: word,
         save_as: word,
       }),
-    )
-    .min(1),
+    ), // none, when nothing of it can be done: if one were compulsory, the model would make it up
   unsupported: z.array(z.object({ what: z.string(), why: word, instead: word })).catch([]),
 });
 const oneOf = (values: readonly string[]) => ({ type: 'string', enum: [...values] });
@@ -95,7 +94,7 @@ const step = (s: Partial<Record<'kind' | 'title' | 'instructions' | 'url' | 'lev
   kind: '', title: '', instructions: '', url: '', level: '', sources: [], connector: '', topics: [], place: '', save_as: '', ...s,
 });
 
-const SYSTEM = `Eres la planificadora de Juanita, una asistente personal. Conviertes un encargo en un plan corto de pasos (de 2 a 7). No haces el trabajo: solo el plan.
+const SYSTEM = `Eres la planificadora de Juanita, una asistente personal. Conviertes un encargo en un plan corto de pasos (7 como mucho). No haces el trabajo: solo el plan.
 
 Tipos de paso, y no hay otros:
 - gather: reunir datos que Juanita ya tiene. sources: tasks (tareas), groups (grupos de Facebook guardados), group_posts (publicaciones de grupos guardadas), ads (anuncios), documents, connectors, approvals (aprobaciones pendientes), notifications, schedules, missions (encargos).
@@ -117,6 +116,8 @@ Reglas:
 - Si pregunta por comentarios, respuestas o avisos nuevos: un browse de sus avisos, que dicen quién comentó en lo suyo; un browse de los grupos que nombre; y un think final que diga qué hay nuevo, de quién, en qué grupo y a qué conviene contestar.
 - Unirse a grupos, comentar, reaccionar y escribir mensajes en Facebook lo hace la persona. Si lo pide, un by_hand al final; si no lo pide, no lo pongas.
 - publish_facebook y publish_page: solo si el encargo pide publicar. Justo antes va un think que escribe SOLO el texto final de la publicación. Si pide leer antes en qué está la gente, el browse va primero.
+- Messenger y los mensajes privados: Juanita no los abre. Ponlo en unsupported y no leas otra página en su lugar. Si además habla de comentarios, esos no están en Messenger: un browse de sus avisos.
+- Si nada de lo que pide se puede hacer, steps va vacío y unsupported dice por qué. No añadas pasos que no pidió.
 - Instagram, WhatsApp y la web de Revolico: nunca browse. Usa by_hand y pide lo que la persona vea allí.
 - No inventes direcciones: usa solo webs que la persona nombre, sitios autorizados o servicios muy conocidos.
 - Si falta algo o no se puede hacer, dilo en unsupported con el motivo y qué se puede hacer en su lugar.
@@ -273,6 +274,10 @@ export function settlePlan(raw: Raw, connectors: Usable[], groups: Groups = {}):
   const leaveOut = (what: string, why: string, instead: string) => {
     if (!unsupported.some((u) => u.what === what)) unsupported.push({ what, why, instead });
   };
+  const messages = asksForMessages(order);
+  // Nothing else was asked for: reading another page would be answering something else.
+  if (messages && !asksForMore(order)) return { title: raw.title.slice(0, 120), understanding: raw.understanding.slice(0, 600), steps, unsupported: [MESSAGES] };
+  if (messages) unsupported.splice(0, unsupported.length, MESSAGES, ...unsupported.filter((u) => !/mess?enger|mensajes/i.test(u.what)));
   const connectorOf = (code: string) => connectors[Number(/^c(\d+)$/.exec(code)?.[1]) - 1] ?? connectors.find((c) => c.label === code);
 
   for (const s of raw.steps.slice(0, MAX_STEPS)) {
@@ -325,7 +330,8 @@ export function settlePlan(raw: Raw, connectors: Usable[], groups: Groups = {}):
         else if (no) {
           leaveOut(`Trabajar sola en ${site}`, no.reason, no.byHand);
           add('by_hand', 'manual', { url, site, instructions: instructions || title, capture: true });
-        } else if (site === FACEBOOK && privateInFacebook(url)) leaveOut(title, 'Tus mensajes, ajustes y pagos de Facebook no los abro.', 'Míralo tú allí.');
+        } else if (site === FACEBOOK && privateInFacebook(url) && messages) break; // already said
+        else if (site === FACEBOOK && privateInFacebook(url)) leaveOut(title, 'Tus mensajes, ajustes y pagos de Facebook no los abro.', 'Míralo tú allí.');
         else add('browse', level, { url, site, instructions: instructions || title });
         break;
       }

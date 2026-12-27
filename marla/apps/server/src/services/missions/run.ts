@@ -10,9 +10,10 @@ import { BudgetError } from '../budget.ts';
 import { publishEvent } from '../events.ts';
 import { askedFor } from '../intent.ts';
 import { notify } from '../notifications.ts';
+import { asksForMessages } from '../sites.ts';
 import { suggestNext } from '../suggestions.ts';
 import { tellConversation } from '../telling.ts';
-import { makePlan, savePlan, type Plan, type StepInput, type Unsupported } from './plan.ts';
+import { makePlan, orderOf, savePlan, type Plan, type StepInput, type Unsupported } from './plan.ts';
 import { RUN } from './steps.ts';
 import { Interrupted, WAITING, type MissionWithSteps, type StepOutput, type StepResult } from './types.ts';
 import { wakeMission } from './wake.ts';
@@ -211,7 +212,9 @@ async function finish(m: MissionWithSteps, lease: string) {
     ...unsure.map((s) => `«${s.title}» está hecho, pero no pude comprobar el resultado.`),
     ...m.steps.filter((s) => s.status === 'skipped' && !s.error).map((s) => `«${s.title}» lo saltaste.`),
   ];
-  const all = !failed.length && !unsure.length && m.steps.every((s) => s.status === 'completed');
+  // "I could not…" is not a finished errand, although every page opened. Nor is one that asked for what is never opened.
+  const short = /^\W*no (pude|he podido|consegu[ií]|logr[eé]) (?!encontrar|ver|hallar|localizar)/i.test(result ?? '') || asksForMessages(orderOf(m));
+  const all = !short && !failed.length && !unsure.length && m.steps.every((s) => s.status === 'completed');
   // Looking for the group is not part of what was asked: if only that came out, nothing did.
   const real = ok.some((s) => !['my_groups', 'choose_group'].includes(s.kind));
   const nothing = failed.length > 0 && (!real || (posts.length > 0 && posts.every((s) => s.status === 'failed')));
@@ -231,7 +234,7 @@ async function over(m: Mission, status: 'completed' | 'partially_completed' | 'f
   if (!r.count) throw new Interrupted();
   await publishEvent(m.userId, { type: 'mission', missionId: m.id, status });
   await recordActivity({ userId: m.userId, missionId: m.id, type: 'mission.over', summary: `${ENDS[status]}: ${m.title}` });
-  await notify({ userId: m.userId, kind: status === 'failed' ? 'error' : 'info', title: ENDS[status]!, body: `${m.title}\n${String((status === 'completed' ? data.result : data.error) ?? '').slice(0, 800)}`, link: `/control/${m.id}`, important: true, dedupeKey: `over:${m.id}:${m.attempts}:${Date.now()}` });
+  await notify({ userId: m.userId, kind: status === 'failed' ? 'error' : 'info', title: ENDS[status]!, body: `${m.title}\n${String((status === 'completed' ? data.result : (data.error ?? data.result)) ?? '').slice(0, 800)}`, link: `/control/${m.id}`, important: true, dedupeKey: `over:${m.id}:${m.attempts}:${Date.now()}` });
   const icon = { completed: '✅', partially_completed: '⚠️', failed: '❌' }[status];
   // What was left out is part of the answer: nobody opened the plan to read it.
   const left = status === 'failed' ? '' : ((await prisma.mission.findUniqueOrThrow({ where: { id: m.id } })).unsupported as unknown as Unsupported[]).map((u) => `- ${u.what}: ${u.why} ${u.instead}`.trim()).join('\n');

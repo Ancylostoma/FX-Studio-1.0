@@ -41,7 +41,7 @@ Al activarlo abre tu lista de grupos y los apunta, para que puedas nombrarlos.
 
 **Se para y te avisa** si Facebook pide iniciar sesión, hace una comprobación o pone un límite. En ese caso tampoco lo intenta en los demás grupos. **«Parar todo»** y **«Apagar»** retiran lo que todavía no había salido.
 
-Lee como mucho 200 páginas al día (`FACEBOOK_PAGES_PER_DAY`). No abre mensajes, ajustes ni pagos. Lo que lee se borra al terminar; queda el resumen.
+Lee como mucho 200 páginas al día (`FACEBOOK_PAGES_PER_DAY`). No abre mensajes (Messenger), ajustes ni pagos: si se lo pides, lo dice y no mira otra cosa en su lugar. Los comentarios los busca en tus avisos. Lo que lee se borra al terminar; queda el resumen.
 
 Hace falta la extensión 1.6.0, el ordenador encendido, Chrome abierto y la sesión de Facebook iniciada.
 

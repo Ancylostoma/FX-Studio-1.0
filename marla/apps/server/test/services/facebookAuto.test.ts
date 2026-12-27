@@ -10,6 +10,7 @@ import { createMission } from '../../src/services/missions/index.ts';
 import { advanceMission } from '../../src/services/missions/run.ts';
 import { setMissionWaker } from '../../src/services/missions/wake.ts';
 import { proposePublication } from '../../src/services/publications.ts';
+import { asksForMessages } from '../../src/services/sites.ts';
 import { createUser, makeApp, pairBrowser, resetDb, someAddress } from '../helpers.ts';
 
 /* «Facebook automático»: one order, and Juanita opens Facebook, reads and publishes, inside of the permission
@@ -435,6 +436,62 @@ describe('reviewing groups', () => {
     expect(await p.get(id)).toMatchObject({ status: 'partially_completed', result: 'Sin comentarios.\n\nMiré 1 grupo: Revolico 2.\nNo pude mirar 1: Revolico 1 (No conseguí leer el grupo).' });
     // Next time she starts with the ones that have gone longest without a look.
     expect((await prisma.facebookGroup.findMany({ where: { lastReviewAt: { not: null } } })).map((g) => g.name)).toEqual(['Revolico 2']);
+  });
+
+  describe('Messenger, which is never opened', () => {
+    const NOTICES = 'https://www.facebook.com/notifications';
+    const notices = step('browse', { title: 'Mirar tus avisos', url: NOTICES, level: 'read', instructions: 'Busca comentarios' });
+    const chats = step('browse', { title: 'Mensajes sin responder', url: 'https://www.facebook.com/messages/', level: 'read' });
+
+    it('knows an order to look there from an ad that says how to reach the person', () => {
+      for (const t of ['revisa los comentariso que tengo en el messenger porfavor', '¿Tengo mensajes nuevos en Messenger?', 'Léeme los mensajes privados', 'Mira mi inbox y dime quién escribió', 'entra al mesenger']) expect([t, asksForMessages(t)]).toEqual([t, true]);
+      for (const t of ['Publica mis lavadoras a 250 USD. Escríbanme al Messenger', 'Mira qué busca la gente y publica mi oferta, contacto por Messenger', 'Revisa los grupos de Revolico por si hay comentarios nuevos', 'Revisa mis mensajes de correo']) expect([t, asksForMessages(t)]).toEqual([t, false]);
+    });
+
+    it('comments «in the Messenger»: looks at the notices, says that it did not open the messages, and does not call it finished', async () => {
+      const p = await person();
+      const prompts = model({ plan: [planOf(chats, notices)], browse: [{ do: 'finish', text: 'Yuki comentó en tu publicación: «¿Cuánto?»', items: [] }] });
+      const id = await p.order('revisa los comentariso que tengo en el messenger porfavor');
+      expect(await p.visit(() => ({ text: 'Yuki comentó tu publicación' }))).toHaveLength(1);
+      expect(prompts.browse[0]).toMatch(/la respuesta son los propios avisos/);
+      const m = await p.get(id);
+      expect(m).toMatchObject({ status: 'partially_completed', result: expect.stringContaining('Yuki comentó') });
+      expect(m.unsupported).toEqual([expect.objectContaining({ what: 'Leer tus mensajes de Messenger' })]);
+    });
+
+    it('only the messages: opens nothing in their place, whatever the plan says, and says so at once', async () => {
+      const p = await person();
+      model({ plan: [planOf(notices), { ...planOf(), unsupported: [{ what: 'Messenger', why: 'No.', instead: '' }] }] });
+      for (const order of ['Mira si tengo mensajes nuevos en Messenger', 'Léeme el inbox']) {
+        const m = await p.get(await p.order(order));
+        expect(m).toMatchObject({ status: 'failed', steps: [], error: expect.stringMatching(/conversaciones privadas no las abro.*Si me pegas un mensaje/) });
+      }
+      expect((await p.work()).job).toBeNull();
+    });
+
+    it('in the chat: does not start an errand for the messages, and has to say it first when there is something else', async () => {
+      const p = await person();
+      const conversation = await prisma.conversation.create({ data: { userId: p.user.id, title: 'Prueba' } });
+      const say = (input: string) => runAgent({ userId: p.user.id, input, trigger: 'chat', conversationId: conversation.id }).then(async () => settle());
+      const start = (goal: string) => ({ tool: 'start_mission', input: { goal } });
+      const prompts = model({ chat: [start('Revisar los mensajes de Messenger'), { say: 'No los abro.' }, start('Revisar los comentarios de Messenger'), { say: 'Messenger no lo abro; miro tus avisos.' }], plan: [planOf(notices)] });
+      await say('mira si tengo mensajes nuevos en el messenger');
+      expect(await prisma.mission.count()).toBe(0);
+      expect(prompts.chat[1]).toMatch(/No se creó ningún encargo/);
+      await say('revisa los comentarios que tengo en el messenger');
+      expect(await prisma.mission.count()).toBe(1);
+      expect(prompts.chat[3]).toMatch(/OJO: Messenger no se abre/);
+    });
+
+    it('«I could not…» is not a finished errand, although the page opened', async () => {
+      const p = await person();
+      model({ plan: [planOf(notices), planOf(notices)], browse: [{ do: 'finish', text: 'No pude revisar tus comentarios.', items: [] }, { do: 'finish', text: 'No encontré comentarios nuevos.', items: [] }] });
+      for (const status of ['partially_completed', 'completed']) {
+        const id = await p.order('Mira si hay comentarios nuevos en mis avisos');
+        await p.visit(() => ({}));
+        expect((await p.get(id)).status).toBe(status);
+      }
+    });
   });
 
   it('takes "los grupos de Revolico" for groups although the plan says the website', async () => {

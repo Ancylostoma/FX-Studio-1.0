@@ -63,6 +63,14 @@ export const FACEBOOK = 'facebook.com';
 /** Private or delicate parts of Facebook: they are not opened even with permission to read. */
 export const privateInFacebook = (url: string) => /^\/(messages|t|settings|privacy|checkpoint|login|recover|security|payments?|facebook_pay|ads|adsmanager|billing|accountquality|hacked|dating|friends\/requests)(\/|$)/i.test(new URL(url).pathname);
 
+/** Private conversations are not opened. An order about them is told so at once, and nothing else is read in their place. */
+export const MESSAGES = { what: 'Leer tus mensajes de Messenger', why: 'Tus conversaciones privadas no las abro.', instead: 'Míralas tú allí. Si me pegas un mensaje, te escribo la respuesta.' };
+/** Asked to look there. "Escríbanme al Messenger", in an ad, is only how to reach the person. */
+export const asksForMessages = (order: string) =>
+  /(?<!\p{L})(rev[ií]s|l[eé][eéa]|m[ií]r|ver(?!\p{L})|[aá]br|entr|cheq|check|read|open|dime|resum|hay|tengo|contest|respond|busc)\p{L}*(?:(?!escr[ií]b|contact|interesad|public)[^.;\n]){0,70}?(mess?enger|\binbox|mensajes?\s+(privad|direct|(de|del|en)\s+(el\s+|mi\s+)?face))/iu.test(order);
+/** Whether the order also speaks of something that can be read or done outside those conversations. */
+export const asksForMore = (order: string) => /\b(comentari|coment[oó]|avisos?\b|notificaci|grupos?\b|public|anunci|busca|investig)/i.test(order);
+
 export const levelAllows = (given: string, needed: SiteLevel) => SITE_LEVELS.indexOf(given as SiteLevel) >= SITE_LEVELS.indexOf(needed);
 
 /** The origins that Chrome has to grant for a site. */
