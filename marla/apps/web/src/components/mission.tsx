@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { MISSION_OVER, type MissionStatus } from '@marla/shared';
 import { AlertTriangle, Check, Circle, CircleDot, ExternalLink, Minus, X } from 'lucide-react';
 import { api, errMsg } from '../lib/api.ts';
+import { wakeExtension } from '../lib/extension.ts';
 import { useI18n, type MessageKey } from '../i18n/index.tsx';
 import type { Approval, FoundItem, Mission, MissionStep } from '../lib/types.ts';
 import { ApprovalCard } from './approval.tsx';
@@ -27,6 +28,28 @@ export function useControl() {
       for (const key of ['control', 'approvals', 'schedules', 'automation', 'dashboard']) void qc.invalidateQueries({ queryKey: [key] });
     },
   });
+}
+
+/** For how long, when the person lets Juanita read their chats. */
+const MESSAGES_DAYS = 30;
+
+/** Everything that the person should know before Juanita reads what other people wrote to them, and the button. */
+export function AllowMessenger({ act }: { act: ReturnType<typeof useControl> }) {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-col gap-2 text-sm">
+      <p>{t('msg.what')}</p>
+      <ul className="flex list-disc flex-col gap-1 pl-5 text-xs text-slate-600 dark:text-slate-300">
+        <li className="text-amber-800 dark:text-amber-300">{t('msg.ai')}</li>
+        <li>{t('msg.seen')}</li>
+        <li>{t('msg.pin')}</li>
+        <li>{t('msg.risk')}</li>
+      </ul>
+      <Button variant="primary" className="self-start" loading={act.isPending} onClick={() => act.mutate({ path: 'messenger', method: 'PUT', body: { days: MESSAGES_DAYS } }, { onSuccess: wakeExtension })}>
+        {t('msg.allow', { days: MESSAGES_DAYS })}
+      </Button>
+    </div>
+  );
 }
 
 function StepIcon({ s }: { s: MissionStep }) {
@@ -194,7 +217,8 @@ export function MissionCard({ m, approvals, full }: { m: Mission; approvals: App
   const step = m.steps.find(pending);
   const done = m.steps.filter((s) => s.status === 'completed').length;
   const over = isOver(m);
-  const onFacebook = m.waitReason === 'site' && step?.input.site === 'facebook.com';
+  const onMessenger = m.waitReason === 'site' && step?.input.messages === true;
+  const onFacebook = m.waitReason === 'site' && !onMessenger && step?.input.site === 'facebook.com';
   const button = (label: MessageKey, name: string, opts: { body?: unknown; variant?: 'primary' } = {}): ReactNode => (
     <Button key={name} size="sm" variant={opts.variant} disabled={act.isPending} onClick={go(name, opts.body)}>
       {t(label)}
@@ -222,7 +246,8 @@ export function MissionCard({ m, approvals, full }: { m: Mission; approvals: App
                   </Button>
                 </div>
               )}
-              {m.waitReason === 'site' && step?.input.site && !onFacebook && (
+              {onMessenger && <AllowMessenger act={act} />}
+              {m.waitReason === 'site' && step?.input.site && !onFacebook && !onMessenger && (
                 <>
                   <Button variant="primary" className="self-start" loading={act.isPending} onClick={() => act.mutate({ path: 'sites', body: { site: step.input.site, level: step.level } })}>
                     {t('mis.allow', { site: step.input.site, level: t(`mis.level.${step.level}` as MessageKey) })}

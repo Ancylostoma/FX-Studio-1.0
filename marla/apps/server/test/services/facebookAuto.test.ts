@@ -10,6 +10,7 @@ import { createMission } from '../../src/services/missions/index.ts';
 import { advanceMission } from '../../src/services/missions/run.ts';
 import { setMissionWaker } from '../../src/services/missions/wake.ts';
 import { proposePublication } from '../../src/services/publications.ts';
+import { chatsNamed } from '../../src/services/groupNames.ts';
 import { asksForMessages } from '../../src/services/sites.ts';
 import { createUser, makeApp, pairBrowser, resetDb, someAddress } from '../helpers.ts';
 
@@ -438,49 +439,173 @@ describe('reviewing groups', () => {
     expect((await prisma.facebookGroup.findMany({ where: { lastReviewAt: { not: null } } })).map((g) => g.name)).toEqual(['Revolico 2']);
   });
 
-  describe('Messenger, which is never opened', () => {
+  describe('Messenger, with a permission of its own', () => {
     const NOTICES = 'https://www.facebook.com/notifications';
+    const CHATS = 'https://www.facebook.com/messages/new';
+    const chat = (n: number) => `https://www.facebook.com/messages/t/${n}`;
     const notices = step('browse', { title: 'Mirar tus avisos', url: NOTICES, level: 'read', instructions: 'Busca comentarios' });
     const chats = step('browse', { title: 'Mensajes sin responder', url: 'https://www.facebook.com/messages/', level: 'read' });
+    const LIST = 'Lista de chats, del más reciente al más antiguo (2):\n[Chat 1] María Pérez · SIN LEER · ¿Sigue la lavadora? · 2 h\n[Chat 2] Luis Gómez · Tú: Gracias · 1 d';
+    const list = (over: Partial<Page> = {}) => page({ url: CHATS, title: 'Messenger', text: LIST, elements: ['María Pérez', 'Luis Gómez'].map((name, i) => ({ ref: `e${i + 1}`, role: 'link' as const, name, href: chat(i + 1) })), ...over });
+    const LOOK = 'Mira si tengo mensajes nuevos en Messenger';
+    const says = { do: 'finish', text: 'María pregunta si sigue la lavadora.', items: [] };
+    const reader = async (over: object = {}) => {
+      const p = await person({ version: '1.7.0', ...over });
+      expect((await p.call('PUT', '/control/messenger', { days: 30 })).body.messagesUntil).toEqual(expect.any(String));
+      return p;
+    };
 
     it('knows an order to look there from an ad that says how to reach the person', () => {
       for (const t of ['revisa los comentariso que tengo en el messenger porfavor', '¿Tengo mensajes nuevos en Messenger?', 'Léeme los mensajes privados', 'Mira mi inbox y dime quién escribió', 'entra al mesenger']) expect([t, asksForMessages(t)]).toEqual([t, true]);
       for (const t of ['Publica mis lavadoras a 250 USD. Escríbanme al Messenger', 'Mira qué busca la gente y publica mi oferta, contacto por Messenger', 'Revisa los grupos de Revolico por si hay comentarios nuevos', 'Revisa mis mensajes de correo']) expect([t, asksForMessages(t)]).toEqual([t, false]);
     });
-
-    it('comments «in the Messenger»: looks at the notices, says that it did not open the messages, and does not call it finished', async () => {
-      const p = await person();
-      const prompts = model({ plan: [planOf(chats, notices)], browse: [{ do: 'finish', text: 'Yuki comentó en tu publicación: «¿Cuánto?»', items: [] }] });
-      const id = await p.order('revisa los comentariso que tengo en el messenger porfavor');
-      expect(await p.visit(() => ({ text: 'Yuki comentó tu publicación' }))).toHaveLength(1);
-      expect(prompts.browse[0]).toMatch(/la respuesta son los propios avisos/);
-      const m = await p.get(id);
-      expect(m).toMatchObject({ status: 'partially_completed', result: expect.stringContaining('Yuki comentó') });
-      expect(m.unsupported).toEqual([expect.objectContaining({ what: 'Leer tus mensajes de Messenger' })]);
+    it('knows whose chat was named, also with a slip, and does not take the words of the order for names', () => {
+      const all = ['María Pérez', 'Mario Ruiz', 'Luis Gómez', 'Tienda Nuevo Vedado'];
+      expect(chatsNamed(all, '¿Qué me dijo Maria en el messenger?')).toEqual(['María Pérez']);
+      expect(chatsNamed(all, 'léeme lo de gomze y dime qué quiere')).toEqual(['Luis Gómez']);
+      expect(chatsNamed(all, 'mira si tengo mensajes nuevos en el messenger')).toEqual([]);
     });
 
-    it('only the messages: opens nothing in their place, whatever the plan says, and says so at once', async () => {
-      const p = await person();
-      model({ plan: [planOf(notices), { ...planOf(), unsupported: [{ what: 'Messenger', why: 'No.', instead: '' }] }] });
-      for (const order of ['Mira si tengo mensajes nuevos en Messenger', 'Léeme el inbox']) {
-        const m = await p.get(await p.order(order));
-        expect(m).toMatchObject({ status: 'failed', steps: [], error: expect.stringMatching(/conversaciones privadas no las abro.*Si me pegas un mensaje/) });
-      }
+    it('is off, also with «Facebook automático» on: it opens nothing, asks for that permission, and then goes on', async () => {
+      const p = await person({ version: '1.7.0' });
+      expect((await p.call('GET', '/control/facebook-auto')).body).toMatchObject({ on: true, messagesUntil: null });
+      const prompts = model({ plan: [planOf(chats)], browse: [says] });
+      const id = await p.order(LOOK);
+      expect(await p.get(id)).toMatchObject({ status: 'waiting_authorization', waitReason: 'site', waitDetail: expect.stringMatching(/leer tus mensajes de Messenger/), steps: [{ input: { messages: true, url: CHATS } }] });
+      expect((await p.work()).job).toBeNull();
+
+      await p.call('PUT', '/control/messenger', { days: 30 });
+      const { job } = await p.work();
+      expect(job).toMatchObject({ kind: 'open', words: 'Mirando tus mensajes', payload: { url: CHATS, messages: true } });
+      await p.report(job!.id, { page: list() });
+      expect(prompts.browse[0]).toMatch(/chats de Messenger de la persona[\s\S]*María Pérez · SIN LEER/);
+      expect(await p.get(id)).toMatchObject({ status: 'completed', result: 'María pregunta si sigue la lavadora.', unsupported: [] });
+    });
+
+    it('keeps only the summary: neither the messages nor the names stay in what it notes down', async () => {
+      const p = await reader();
+      model({ plan: [planOf(chats)], browse: [{ ...says, text: 'Una clienta espera respuesta.' }] });
+      const id = await p.order(LOOK);
+      await p.report((await p.work()).job!.id, { page: list() });
+      expect((await p.get(id)).status).toBe('completed');
+      const kept = JSON.stringify([await prisma.mission.findMany({ include: { steps: true } }), await prisma.browserJob.findMany(), await prisma.activityEvent.findMany(), await prisma.auditLog.findMany()]);
+      expect(kept).not.toMatch(/lavadora\?|María|Luis/);
+    });
+
+    it('does not open the chat of somebody who was not named, because they may see it as read', async () => {
+      const p = await reader();
+      const prompts = model({ plan: [planOf(chats)], browse: [{ do: 'follow', ref: 'e1' }, { do: 'open', value: chat(1) }, says] });
+      const id = await p.order(LOOK);
+      await p.report((await p.work()).job!.id, { page: list() });
+      const next = await p.work();
+      expect(next.job).toBeNull();
+      expect(prompts.browse[1]).toMatch(/el encargo no nombra a María Pérez/);
+      expect(['completed', 'failed']).toContain((await p.get(id)).status);
+    });
+
+    it('opens the chat of the one that was named, and nothing outside of the chats', async () => {
+      const p = await reader();
+      model({ plan: [planOf(chats)], browse: [{ do: 'follow', ref: 'e2' }, { do: 'follow', ref: 'e1' }, says] });
+      const id = await p.order('Léeme en Messenger qué me escribió maria');
+      await p.report((await p.work()).job!.id, { page: list() });
+      const { job } = await p.work();
+      expect(job!.payload).toMatchObject({ url: chat(1), messages: true });
+      await p.report(job!.id, { page: list({ url: chat(1), text: 'Los últimos mensajes de este chat' }) });
+      expect((await p.get(id)).status).toBe('completed');
+    });
+
+    it('stops at the PIN: the person types it, says so, and it goes on', async () => {
+      const p = await reader();
+      model({ plan: [planOf(chats)], browse: [says] });
+      const id = await p.order(LOOK);
+      await p.report((await p.work()).job!.id, { page: list({ barrier: 'login', detail: 'Messenger pide tu PIN para enseñar tus chats.', text: '', elements: [] }) });
+      const m = await p.get(id);
+      expect(m).toMatchObject({ waitReason: 'manual', waitDetail: expect.stringMatching(/PIN[\s\S]*Ponlo tú/) });
+      await p.call('POST', `/control/missions/${id}/steps/${m.steps[0].id}`, { done: true });
+      await p.report((await p.work()).job!.id, { page: list() });
+      expect((await p.get(id)).status).toBe('completed');
+    });
+
+    it('tries the plain address when the other one does not show the list', async () => {
+      const p = await reader();
+      model({ plan: [planOf(chats)], browse: [says] });
+      await p.order(LOOK);
+      await p.report((await p.work()).job!.id, { page: list({ barrier: 'error', detail: 'no vi la lista de tus chats', text: '', elements: [] }) });
+      expect((await p.work()).job!.payload.url).toBe('https://www.facebook.com/messages/');
+    });
+
+    it('an extension that cannot do it is told to the person, without opening anything', async () => {
+      const p = await reader({ version: '1.6.1' });
+      model({ plan: [planOf(chats)] });
+      const id = await p.order(LOOK);
+      expect(await p.get(id)).toMatchObject({ waitReason: 'browser', waitDetail: expect.stringMatching(/no sabe leer Messenger[\s\S]*1\.7\.0/) });
       expect((await p.work()).job).toBeNull();
     });
 
-    it('in the chat: does not start an errand for the messages, and has to say it first when there is something else', async () => {
-      const p = await person();
+    it('comments «in the Messenger»: looks at both, and does not say that it cannot', async () => {
+      const p = await reader();
+      const prompts = model({ plan: [{ ...planOf(notices), unsupported: [{ what: 'Leer Messenger', why: 'No.', instead: '' }] }], browse: [says, { do: 'finish', text: 'Yuki comentó: «¿Cuánto?»', items: [] }], think: [(prompt) => ({ text: /lavadora[\s\S]*Yuki comentó/.test(prompt) ? 'María y Yuki esperan respuesta.' : 'Me falta algo.' })] });
+      const id = await p.order('revisa los comentariso que tengo en el messenger porfavor');
+      await p.report((await p.work()).job!.id, { page: list() });
+      await p.report((await p.work()).job!.id, { page: page({ url: NOTICES, text: 'Yuki comentó tu publicación' }) });
+      expect(prompts.browse[1]).toMatch(/la respuesta son los propios avisos/);
+      expect(await p.get(id)).toMatchObject({ status: 'completed', unsupported: [], result: 'María y Yuki esperan respuesta.' });
+    });
+
+    it('only the messages: reads them and nothing in their place, whatever the plan says; answering is for the person', async () => {
+      const p = await reader();
+      model({ plan: [planOf(notices, step('by_hand', { title: 'Contestar a María', instructions: 'Escríbele en Messenger' }))], browse: [says] });
+      const m = await p.get(await p.order('Mira mis mensajes de Messenger y contéstale a María'));
+      expect(p.kinds(m)).toEqual(['browse:running']);
+      expect(m.unsupported).toEqual([expect.objectContaining({ what: 'Contestar a María', why: expect.stringMatching(/lo haces tú/) })]);
+    });
+
+    it('a plan cannot slip it into an order that says nothing about messages', async () => {
+      const p = await reader();
+      model({ plan: [planOf(notices, chats)] });
+      const m = await p.get(await p.order('Mira si hay comentarios nuevos en mis publicaciones'));
+      expect(p.kinds(m)).toEqual(['browse:running']);
+      expect(m.steps[0].input.messages).toBeUndefined();
+      expect(m.unsupported).toEqual([expect.objectContaining({ why: expect.stringMatching(/cuando me lo pides/) })]);
+    });
+
+    it('goes away when the person takes it back, when «Facebook automático» is turned off, and when its time is up', async () => {
+      const p = await reader();
+      model({ plan: [planOf(chats)] });
+      const id = await p.order(LOOK);
+      expect((await p.get(id)).status).toBe('running');
+      expect((await p.call('DELETE', '/control/messenger')).body).toMatchObject({ on: true, messagesUntil: null });
+      expect((await p.work()).job).toBeNull(); // what was already asked for is not opened
+
+      await p.call('PUT', '/control/messenger', { days: 30 });
+      expect((await p.call('DELETE', '/control/facebook-auto')).body).toMatchObject({ on: false, messagesUntil: null });
+      await p.call('PUT', '/control/messenger', { days: 1 });
+      await prisma.sitePermission.updateMany({ where: { site: 'facebook.com/messages' }, data: { expiresAt: new Date(Date.now() - 1000) } });
+      expect((await p.call('GET', '/control/facebook-auto')).body.messagesUntil).toBeNull();
+      expect((await p.call('PUT', '/control/messenger', { days: 365 })).status).toBe(400);
+    });
+
+    it('cannot be given as if it were any other site, nor is it listed as one', async () => {
+      const p = await reader();
+      await p.call('DELETE', '/control/messenger');
+      await p.call('POST', '/control/sites', { site: 'facebook.com/messages', level: 'execute' });
+      expect((await p.call('GET', '/control/facebook-auto')).body.messagesUntil).toBeNull();
+      await p.call('PUT', '/control/messenger', {});
+      expect((await p.call('GET', '/control')).body.sites.map((x: { site: string }) => x.site)).toEqual(['facebook.com']);
+    });
+
+    it('in the chat: starts the errand, and says first that a permission is missing', async () => {
+      const p = await person({ version: '1.7.0' });
       const conversation = await prisma.conversation.create({ data: { userId: p.user.id, title: 'Prueba' } });
       const say = (input: string) => runAgent({ userId: p.user.id, input, trigger: 'chat', conversationId: conversation.id }).then(async () => settle());
       const start = (goal: string) => ({ tool: 'start_mission', input: { goal } });
-      const prompts = model({ chat: [start('Revisar los mensajes de Messenger'), { say: 'No los abro.' }, start('Revisar los comentarios de Messenger'), { say: 'Messenger no lo abro; miro tus avisos.' }], plan: [planOf(notices)] });
+      const prompts = model({ chat: [start('Revisar los mensajes de Messenger'), { say: 'Pulsa el botón.' }, start('Mirar otra vez Messenger'), { say: 'Voy.' }], plan: [planOf(chats), planOf(chats)] });
       await say('mira si tengo mensajes nuevos en el messenger');
-      expect(await prisma.mission.count()).toBe(0);
-      expect(prompts.chat[1]).toMatch(/No se creó ningún encargo/);
-      await say('revisa los comentarios que tengo en el messenger');
-      expect(await prisma.mission.count()).toBe(1);
-      expect(prompts.chat[3]).toMatch(/OJO: Messenger no se abre/);
+      expect(prompts.chat[1]).toMatch(/sin contestar a nadie[\s\S]*falta su permiso para leer Messenger/);
+      await p.call('PUT', '/control/messenger', {});
+      await say('mira otra vez los mensajes del messenger');
+      expect(await prisma.mission.count()).toBe(2);
+      expect(prompts.chat[3]!.match(/falta su permiso/g)).toHaveLength(1); // the one of before
     });
 
     it('«I could not…» is not a finished errand, although the page opened', async () => {
@@ -758,7 +883,7 @@ describe('reading Facebook', () => {
     const id = await p.order('Mira mi grupo');
     const m = await p.get(id);
     expect(m.steps).toHaveLength(1);
-    expect(m.unsupported[0].why).toMatch(/mensajes, ajustes y pagos/);
+    expect(m.unsupported[0].why).toMatch(/mensajes solo los miro cuando me lo pides/);
     expect(await p.visit()).toHaveLength(1);
     expect((await p.get(id)).status).toBe('failed'); // the press: it cannot
 

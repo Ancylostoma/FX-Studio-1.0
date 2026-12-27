@@ -148,6 +148,7 @@ function needs(m) {
     ];
   }
   if (m.waitReason === 'approval') return [steps(m), m.approvals.map(approvalCard)];
+  if (m.waitReason === 'site' && step?.input.messages) return [steps(m), messengerTerms(), row(button(`Dejar que los lea (${MESSAGES_DAYS} días)`, allowMessages, 'go'), button('Cancelar', () => post(`missions/${m.id}/cancel`)))];
   if (m.waitReason === 'site' && step?.input.site) {
     // On Facebook there is one permission for everything, so that nobody is asked again at the next step.
     if (step.input.site === FACEBOOK_SITE) {
@@ -265,6 +266,19 @@ function autoCard(a) {
     p(a.on ? `Activado hasta ${when(a.expiresAt)}. Me das una orden y entro, leo y publico sin preguntarte. Hoy ${a.usedToday} de ${a.perDay}.` : 'Apagado: te pido el visto bueno en cada publicación. Actívalo una vez y me bastará con tu orden.', 'small'),
     row(a.on ? button('Cambiar límites', openAuto) : button('Activar', openAuto, 'go'), a.on && button('Apagar', () => remove('facebook-auto'))));
 }
+/** Reading the chats of Messenger: a permission apart, off until the person turns it on. */
+const MESSAGES_DAYS = 30;
+const allowMessages = async () => {
+  await call('control/messenger', { method: 'PUT', body: { days: MESSAGES_DAYS } });
+  await refresh();
+};
+const messengerTerms = () => el('div', {}, p('Necesito tu permiso para leer tus mensajes de Messenger. Solo leo y te resumo; contestar lo haces tú.'),
+  p('Lo que otras personas te escriben en privado se envía a la IA que tienes elegida para resumirlo.', 'small warn'),
+  p('Miro la lista sin abrir los chats. Solo abro el de alguien si lo nombras, y esa persona puede ver «Visto». Si pide tu PIN, lo pones tú.', 'small'),
+  p('Meta no ofrece una vía oficial para esto y puede limitar tu cuenta.', 'small'));
+const messengerCard = (a) => el('section', { className: 'card', 'aria-label': 'Leer mis mensajes de Messenger' }, el('h3', { text: 'Leer mis mensajes de Messenger' }),
+  a.messagesUntil ? p(`Permitido hasta ${when(a.messagesUntil)}. Entro solo cuando me lo pides.`, 'small') : messengerTerms(),
+  row(a.messagesUntil ? button('Quitar permiso', () => remove('messenger')) : button(`Dejar que los lea (${MESSAGES_DAYS} días)`, allowMessages, 'go')));
 const ruleCard = (a) => el('section', { className: 'card', 'aria-label': a.title }, el('h3', { text: a.title }), p(`Usada ${a.usedCount} de ${a.maxCount} veces, ${a.perDay} al día como mucho, hasta ${when(a.expiresAt)}.`, 'small'), p(`${a.account}${a.conditions?.contains ? ` · solo si contiene «${a.conditions.contains}»` : ''}`, 'small'), button('Quitar', () => remove(`authorizations/${a.id}`)));
 
 $('new').addEventListener('submit', async (e) => {
@@ -324,8 +338,8 @@ export async function refresh() {
   cards($('past').querySelector('div'), past, missionCard, 'Todavía ninguno.');
   cards($('suggestions'), d.suggestions, ideaCard, 'Ahora mismo no tengo nada que sugerirte.');
   cards($('muted'), d.mutedSuggestions.map((t) => ({ id: t })), ({ id }) => el('div', { className: 'row' }, p(`No sugiero: ${KINDS[id]}`, 'small'), button('Volver a sugerir', () => mute(id, false), 'quiet small')));
-  const auto = d.facebookAuto && [{ id: 'facebook-auto', ...d.facebookAuto }];
-  cards($('auto'), auto || [], autoCard);
+  const auto = d.facebookAuto ? ['facebook-auto', 'messenger'].map((id) => ({ id, ...d.facebookAuto })) : [];
+  cards($('auto'), auto, (a) => (a.id === 'messenger' ? messengerCard(a) : autoCard(a)));
   cards($('sites'), d.sites.filter((s) => s.site !== FACEBOOK_SITE).map((s) => ({ ...s, here: s.origins.some((o) => origins.includes(o)) })), siteCard, 'Ninguna todavía.');
   cards($('authorizations'), d.authorizations, ruleCard, 'Ninguna: te pregunto cada vez.');
   $('spent').textContent = `IA este mes: ${money(d.budget.spentUsd)} de ${money(d.budget.limitUsd)}.`;

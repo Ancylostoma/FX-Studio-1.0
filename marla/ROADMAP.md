@@ -43,6 +43,7 @@ Canvas LMS, GitHub, Gmail + Calendar, Páginas de Meta, MCP remoto con permisos 
 - ✅ Extensión 1.5.0: una orden vale escrita donde sea y empieza sola; revisa tus grupos por su nombre y marca los comentarios nuevos; la pestaña dice arriba lo que está haciendo. Probado con una imitación de Facebook.
 - ✅ Extensión 1.6.0: revisa a fondo todos los grupos que llevan ese nombre (tus publicaciones, todos sus comentarios y el muro); basta una parte del nombre para publicar, y si hay varios pregunta en cuál; usa una sola pestaña de Facebook, con la etiqueta «Juanita» al lado. Probado con una imitación de Facebook.
 - ✅ Interfaz más sencilla (extensión 1.6.1, app 0.7.0): portada con una sola caja, 11 secciones en el menú y 5 botones en el móvil, lo secundario plegado, aspecto oscuro o claro. No se ha quitado ninguna función.
+- ✅ Leer Messenger (extensión 1.7.0, app 0.7.1): permiso aparte y apagado de fábrica; resume la lista de chats sin abrirlos, abre solo el de quien nombras y no contesta a nadie. Probado con una imitación.
 - ⏳ facebook.com real y una Página real de pruebas.
 - ⏳ Publicaciones programadas con fotos. Hoy un encargo programado publica solo texto en una Página.
 

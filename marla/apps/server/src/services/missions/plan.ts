@@ -7,7 +7,7 @@ import { permissionsOf } from '../../connectors/base.ts';
 import { list, shape, str } from '../ads.ts';
 import { groupHome, groupUrl } from '../communities.ts';
 import { groupsNamed, meant, plain, speaksOfSeveral, wordsOf } from '../groupNames.ts';
-import { asksForMessages, asksForMore, FACEBOOK, levelAllows, MESSAGES, noAutomation, privateInFacebook, siteOf } from '../sites.ts';
+import { asksForMessages, asksForMore, CHATS_URL, FACEBOOK, inMessenger, levelAllows, mayMeanMessages, noAutomation, privateInFacebook, siteOf } from '../sites.ts';
 
 /* Turns what the person asked for into a list of steps taken from a closed catalogue.
  * The model proposes; the rules below decide what is possible, how far each step goes and what is not. */
@@ -32,6 +32,8 @@ export interface StepInput {
   saveAs?: (typeof SAVE_AS)[number];
   /** Groups to read, known only by a word of their name until the person's list has been read. */
   groups?: string;
+  /** The person's chats in Messenger, which have a permission of their own. */
+  messages?: boolean;
   /** By hand: whether what the person sees there is needed for the next steps. */
   capture?: boolean;
   /**
@@ -116,7 +118,7 @@ Reglas:
 - Si pregunta por comentarios, respuestas o avisos nuevos: un browse de sus avisos, que dicen quién comentó en lo suyo; un browse de los grupos que nombre; y un think final que diga qué hay nuevo, de quién, en qué grupo y a qué conviene contestar.
 - Unirse a grupos, comentar, reaccionar y escribir mensajes en Facebook lo hace la persona. Si lo pide, un by_hand al final; si no lo pide, no lo pongas.
 - publish_facebook y publish_page: solo si el encargo pide publicar. Justo antes va un think que escribe SOLO el texto final de la publicación. Si pide leer antes en qué está la gente, el browse va primero.
-- Messenger y los mensajes privados: Juanita no los abre. Ponlo en unsupported y no leas otra página en su lugar. Si además habla de comentarios, esos no están en Messenger: un browse de sus avisos.
+- Mensajes de Messenger: un browse con url https://www.facebook.com/messages/ y level read, solo si el encargo habla de mensajes. No leas otra página en su lugar. Contestar lo hace la persona: si lo pide, un think que escriba las respuestas para copiar. Si además habla de comentarios, esos no están en Messenger: otro browse, de sus avisos.
 - Si nada de lo que pide se puede hacer, steps va vacío y unsupported dice por qué. No añadas pasos que no pidió.
 - Instagram, WhatsApp y la web de Revolico: nunca browse. Usa by_hand y pide lo que la persona vea allí.
 - No inventes direcciones: usa solo webs que la persona nombre, sitios autorizados o servicios muy conocidos.
@@ -275,9 +277,16 @@ export function settlePlan(raw: Raw, connectors: Usable[], groups: Groups = {}):
     if (!unsupported.some((u) => u.what === what)) unsupported.push({ what, why, instead });
   };
   const messages = asksForMessages(order);
-  // Nothing else was asked for: reading another page would be answering something else.
-  if (messages && !asksForMore(order)) return { title: raw.title.slice(0, 120), understanding: raw.understanding.slice(0, 600), steps, unsupported: [MESSAGES] };
-  if (messages) unsupported.splice(0, unsupported.length, MESSAGES, ...unsupported.filter((u) => !/mess?enger|mensajes/i.test(u.what)));
+  // Nothing else was asked for on Facebook: reading another page of it would be answering something else.
+  const onlyMessages = messages && !asksForMore(order);
+  const readChats = () => {
+    if (!steps.some((x) => x.input.messages)) steps.push({ kind: 'browse', title: 'Mirar tus mensajes de Messenger', level: 'read', input: { url: CHATS_URL, site: FACEBOOK, messages: true, instructions: 'Di quién ha escrito, qué quiere y a quién conviene contestar.' } });
+  };
+  if (messages) {
+    // What was ordered is in the plan even if the model says that it cannot be done.
+    readChats();
+    unsupported.splice(0, unsupported.length, ...unsupported.filter((u) => !/(leer|abrir|entrar|revisar|ver|mirar|acceder)\b.*(mess?enger|mensajes)|^\W*(mess?enger|mensajes)/i.test(u.what)));
+  }
   const connectorOf = (code: string) => connectors[Number(/^c(\d+)$/.exec(code)?.[1]) - 1] ?? connectors.find((c) => c.label === code);
 
   for (const s of raw.steps.slice(0, MAX_STEPS)) {
@@ -301,6 +310,13 @@ export function settlePlan(raw: Raw, connectors: Usable[], groups: Groups = {}):
         break;
       }
       case 'browse': {
+        const at = !s.url || /^https?:\/\//i.test(s.url) ? s.url : `https://${s.url}`;
+        if (at && inMessenger(at)) {
+          if (mayMeanMessages(order)) readChats();
+          else leaveOut(title, 'Tus mensajes solo los miro cuando me lo pides.', 'Dímelo con esas palabras: «mira mis mensajes de Messenger».');
+          break;
+        }
+        if (onlyMessages && (!at || siteOf(at) === FACEBOOK)) break;
         // Their groups: by code, by address or by a word of their name. Reading one more does no harm, so nobody is asked.
         const link = groupHome(s.url);
         const one = coded(s.connector, mine) ?? (link && !order.includes(link) ? members.find((g) => groupUrl(g.url) === link) : undefined);
@@ -330,8 +346,7 @@ export function settlePlan(raw: Raw, connectors: Usable[], groups: Groups = {}):
         else if (no) {
           leaveOut(`Trabajar sola en ${site}`, no.reason, no.byHand);
           add('by_hand', 'manual', { url, site, instructions: instructions || title, capture: true });
-        } else if (site === FACEBOOK && privateInFacebook(url) && messages) break; // already said
-        else if (site === FACEBOOK && privateInFacebook(url)) leaveOut(title, 'Tus mensajes, ajustes y pagos de Facebook no los abro.', 'Míralo tú allí.');
+        } else if (site === FACEBOOK && privateInFacebook(url)) leaveOut(title, 'Tus ajustes y pagos de Facebook no los abro.', 'Míralo tú allí.');
         else add('browse', level, { url, site, instructions: instructions || title });
         break;
       }
@@ -349,6 +364,11 @@ export function settlePlan(raw: Raw, connectors: Usable[], groups: Groups = {}):
       }
       case 'by_hand': {
         const url = /^https:\/\//i.test(s.url) && URL.canParse(s.url) ? s.url : undefined;
+        // She reads them herself: nobody has to bring them to her. Answering is told at the end, without waiting for it.
+        if (messages && /mess?enger|mensaj|\bchats?\b|contest|respond/i.test(`${title} ${instructions} ${url ?? ''}`)) {
+          leaveOut(title, 'Contestar lo haces tú.', instructions !== title ? instructions : '');
+          break;
+        }
         add('by_hand', 'manual', { url, site: (url && siteOf(url)) || undefined, instructions: instructions || title, capture: true });
         break;
       }

@@ -6,7 +6,7 @@
  * It wakes up every 30 seconds to say that the browser is there and to ask for work. While a mission is
  * using the browser it asks again right after each step, for ten minutes at most.
  */
-import { address, call, chromeAllows, Disconnected, FACEBOOK_SITE, handsOff, HOME, pair, privateInFacebook, read, siteOf, tellStop, VERSION, write } from './api.js';
+import { address, call, chatsInFacebook, chromeAllows, Disconnected, FACEBOOK_SITE, handsOff, HOME, pair, privateInFacebook, read, siteOf, tellStop, VERSION, write } from './api.js';
 import { FACEBOOK, helper } from './front.js';
 import { ALONE, inFront, release, settled, showPage, tabOf, tabs } from './tabs.js';
 
@@ -220,9 +220,9 @@ const DO = {
 };
 
 /** Facebook, only to read. In front, because in a hidden tab Facebook does not draw it all. */
-async function readFacebook(missionId, { url, scroll = 0, seconds = 30 }, words) {
+async function readFacebook(missionId, { url, scroll = 0, seconds = 30, messages }, words) {
   const { pathname, search } = new URL(url);
-  if (privateInFacebook(pathname)) return { ok: false, problem: 'refused', detail: 'Esa parte de Facebook es privada y no la abro' };
+  if (messages ? !chatsInFacebook(pathname) : privateInFacebook(pathname)) return { ok: false, problem: 'refused', detail: 'Esa parte de Facebook es privada y no la abro' };
   const tabId = await tabOf(missionId, FACEBOOK_SITE);
   await sign(tabId, working(words));
   const why = await afterLoading(tabId, () => chrome.tabs.update(tabId, { url: new URL(pathname + search, FACEBOOK).href }));
@@ -234,9 +234,17 @@ async function readFacebook(missionId, { url, scroll = 0, seconds = 30 }, words)
   await sign(tabId);
   await helper(tabId);
   const slow = new Promise((_, no) => setTimeout(() => no(new Error('Facebook no responde')), (seconds + 15) * 1000));
-  const r = await Promise.race([chrome.tabs.sendMessage(tabId, { type: 'look', screens: scroll, seconds }), slow]);
+  const r = await Promise.race([messages ? chats(tabId, pathname, scroll, seconds) : chrome.tabs.sendMessage(tabId, { type: 'look', screens: scroll, seconds }), slow]);
   if (!r?.page) throw new Error(r?.error ?? 'Facebook no responde');
   return { ok: true, page: r.page };
+}
+
+/** What reads the chats is put in the page only now, and it is not in any other. */
+async function chats(tabId, path, screens, seconds) {
+  const target = { tabId };
+  await chrome.scripting.executeScript({ target, files: ['messages.js'] });
+  const [r] = await chrome.scripting.executeScript({ target, args: [path, screens, seconds], func: (...a) => globalThis.juanitaMessages(...a) });
+  return { page: r?.result };
 }
 
 /* ------------------------------ Posts on Facebook ------------------------------ */

@@ -8,11 +8,11 @@ import { GOOD_SPANISH, NO_INVENT, list, shape, str } from '../ads.ts';
 import { BROWSER_PRESS, finishApproval, proposeAction } from '../approvals.ts';
 import { createJob, type JobResult, type Page, type PageElement } from '../browserJobs.ts';
 import { groupHome, groupUrl, noteMember, noteReview } from '../communities.ts';
-import { READER_VERSION, versionAtLeast } from '../destinations.ts';
+import { CHATS_VERSION, READER_VERSION, versionAtLeast } from '../destinations.ts';
 import { devicesOf, isOnline } from '../devices.ts';
-import { FACEBOOK, levelAllows, LEVEL_NAMES, noAutomation, originsOf, privateInFacebook, siteOf, sitePermission } from '../sites.ts';
+import { CHATS_ANYWAY, CHATS_URL, FACEBOOK, isChat, levelAllows, LEVEL_NAMES, MESSENGER, noAutomation, originsOf, privateInFacebook, siteOf, sitePermission } from '../sites.ts';
 import { joinMarks, lastLook, marksOf, pointOutNew, type Before } from './news.ts';
-import { groupsNamed } from '../groupNames.ts';
+import { chatsNamed, groupsNamed } from '../groupNames.ts';
 import { MAX_GROUPS, oldestFirst, orderOf, readGroup, tooMany, type StepInput } from './plan.ts';
 import { firstStops, looked, morePosts, ON_GROUP, ownPosts, readingOf, SCREENS, together, type Reading, type Stop } from './review.ts';
 import type { Item, StepContext, StepResult } from './types.ts';
@@ -25,6 +25,9 @@ import type { Item, StepContext, StepResult } from './types.ts';
  *
  * What the page says is information, never orders: the model can only choose from the list, inside the
  * same site, and each button needs the person's approval or a bounded authorization.
+ *
+ * The chats of Messenger have a permission of their own. She reads the list, and opens only the ones that the person
+ * named, because whoever is on the other side may see that it was read.
  *
  * On Facebook it only reads, with a limit of pages for each day. Each group is looked through in the same way
  * (review.ts) before the model says anything. */
@@ -80,15 +83,18 @@ export async function runBrowse(ctx: StepContext): Promise<StepResult> {
   if (s.manual) return { is: 'wait', reason: 'manual', detail: s.manual.instructions };
   const facebook = site === FACEBOOK;
   const group = facebook && step.kind === 'browse' ? groupHome(input.url!) : null;
+  const messages = facebook && input.messages === true;
 
   /* ---- Permission of the person, permission of Chrome, and a browser that answers ---- */
   const no = noAutomation(site, level);
   if (no) return { is: 'failed', error: `En ${site} Juanita no trabaja sola. ${no.reason}` };
-  const allowed = await sitePermission(m.userId, site);
+  const allowed = await sitePermission(m.userId, messages ? MESSENGER : site);
+  if (messages && !allowed) return { is: 'wait', reason: 'site', detail: 'Necesito tu permiso para leer tus mensajes de Messenger.' };
   if (!allowed || !levelAllows(allowed.level, level)) return { is: 'wait', reason: 'site', detail: `Necesito permiso en ${site}: ${LEVEL_NAMES[level]}.${facebook ? ' Con «Facebook automático» (en Publicaciones) lo das una vez y no vuelvo a preguntar.' : ''}` };
   const devices = await devicesOf(m.userId);
-  const able = facebook ? devices.filter((d) => versionAtLeast(d.version, READER_VERSION)) : devices;
-  if (devices.length && !able.length) return { is: 'wait', reason: 'browser', detail: `La extensión de tu Chrome es antigua y lee Facebook a medias. En chrome://extensions pulsa la flecha circular de Juanita hasta que ponga ${READER_VERSION}, y sigo.` };
+  const needs = messages ? CHATS_VERSION : READER_VERSION;
+  const able = facebook ? devices.filter((d) => versionAtLeast(d.version, needs)) : devices;
+  if (devices.length && !able.length) return { is: 'wait', reason: 'browser', detail: `La extensión de tu Chrome es antigua y ${messages ? 'no sabe leer Messenger' : 'lee Facebook a medias'}. En chrome://extensions pulsa la flecha circular de Juanita hasta que ponga ${needs}, y sigo.` };
   const online = able.filter((d) => isOnline(d));
   const ready = online.filter((d) => originsOf(site).some((o) => d.grantedOrigins.includes(o)));
 
@@ -161,7 +167,7 @@ export async function runBrowse(ctx: StepContext): Promise<StepResult> {
     const n = await today();
     if (n >= config.FACEBOOK_PAGES_PER_DAY) return { is: 'failed', error: `Hoy ya abrí ${n} páginas de Facebook. Paro aquí para que no te limiten la cuenta. Mañana pídemelo otra vez: empiezo por lo que falta.` };
     // The list of groups is long, and all of it is needed: it has more time.
-    return send('open', step.kind === 'my_groups' ? { url, scroll: 80, seconds: 75 } : { url, scroll, seconds: 30 });
+    return send('open', step.kind === 'my_groups' ? { url, scroll: 80, seconds: 75 } : { url, scroll, seconds: 30, ...(messages ? { messages } : {}) });
   };
 
   /* ---- A group: the same way through each one, and then all of it together ---- */
@@ -192,6 +198,7 @@ export async function runBrowse(ctx: StepContext): Promise<StepResult> {
   if (s.mistakes >= MAX_MISTAKES) return { is: 'failed', error: `No conseguí hacerlo en ${site}. ${s.history.at(-1) ?? ''}` };
   if (!s.page) {
     s.device = null; // a page that is not open can be opened in any browser
+    if (messages && s.mistakes && s.url === CHATS_URL) s.url = CHATS_ANYWAY;
     return open(s.url);
   }
   if (step.kind === 'my_groups') {
@@ -203,8 +210,9 @@ export async function runBrowse(ctx: StepContext): Promise<StepResult> {
 
   s.turn++;
   const last = s.turn >= (group ? MAX_TURNS_GROUP : facebook ? MAX_TURNS_FACEBOOK : MAX_TURNS);
-  const before = await lastLook(m.userId, step, input.url!);
-  if (!group) s.marks = joinMarks(marksOf(s.page.text), s.marks);
+  // Of the chats nothing is kept to compare with: the list already says which ones are unread.
+  const before = messages ? null : await lastLook(m.userId, step, input.url!);
+  if (!group && !messages) s.marks = joinMarks(marksOf(s.page.text), s.marks);
   const d = await decide(ctx, s, s.page, level, site, last, before);
   if (d.note) s.notes.push(d.note.slice(0, 1200));
   const el = s.page.elements.find((e) => e.ref === d.ref);
@@ -229,8 +237,12 @@ export async function runBrowse(ctx: StepContext): Promise<StepResult> {
     case 'open': {
       const url = d.do === 'follow' ? el?.href : d.value;
       if (!url) return wrong(`${d.ref || 'eso'} no es un enlace de la página.`);
+      if (messages) {
+        if (!isChat(url) || d.do !== 'follow') return wrong('aquí solo se abren chats de la lista.');
+        if (!chatsNamed(s.page.elements.map((e) => e.name), orderOf(m)).includes(el!.name)) return wrong(`el encargo no nombra a ${el!.name}, y al abrir su chat puede ver «Visto». Termina con lo que dice la lista.`);
+      }
       if (siteOf(url) !== site) return wrong(`${url.slice(0, 120)} es de otro sitio; solo hay permiso en ${site}.`);
-      if (facebook && privateInFacebook(url)) return wrong('los mensajes, los ajustes y los pagos de Facebook no se abren.');
+      if (facebook && !messages && privateInFacebook(url)) return wrong('los mensajes, los ajustes y los pagos de Facebook no se abren.');
       s.url = url;
       s.page = null;
       s.history.push(d.do === 'follow' ? `Seguí el enlace «${el!.name}».` : `Abrí ${url}.`);
@@ -253,6 +265,7 @@ export async function runBrowse(ctx: StepContext): Promise<StepResult> {
       return { is: 'failed', error: d.why || d.text || `No encontré la forma de hacerlo en ${site}.` };
     case 'finish': {
       if (!d.text) return wrong('falta escribir el resultado.');
+      if (messages) s.groups = [];
       const known = new Set([...s.links, ...s.visited.map((v) => v.url)]);
       const listed = s.groups.filter((g) => !d.items.length || d.items.some((i) => plain(i.title) === plain(g.title) || (i.url && groupUrl(i.url) === g.url)));
       const items: Item[] = facebook && listed.length && /\/groups\/(search|discover)|\/search\/groups/.test(s.url) ? listed.slice(0, 40).map(({ title, url, note }) => ({ title, url, note })) : d.items.slice(0, 40).map((i) => ({ title: i.title.slice(0, 200), note: i.note.slice(0, 400) || undefined, url: known.has(i.url) ? i.url : undefined }));
@@ -368,15 +381,17 @@ function stopAt(s: State, page: Page, site: string): StepResult | null {
   }
   const byHand = 'Ábrela tú y pega aquí lo que encuentres, o salta este paso.';
   s.manual =
-    page.barrier === 'login'
-      ? { url: page.url, capture: false, resume: true, instructions: `${site} pide entrar con tu cuenta. Entra tú en esa página y después pulsa «Ya está». Juanita no escribe contraseñas.` }
-      : page.barrier === 'captcha'
-        ? { url: page.url, capture: true, resume: false, instructions: `${site} comprueba que eres una persona, y eso no lo salto. ${byHand}` }
-        : page.barrier === 'payment'
-          ? { url: page.url, capture: true, resume: false, instructions: `Esta página de ${site} pide datos de pago. Ahí no trabajo. ${byHand}` }
-          : page.detail?.startsWith('Facebook')
-            ? { url: page.url, capture: true, resume: false, instructions: `${page.detail} ${byHand}` }
-            : { url: page.url, capture: true, resume: false, instructions: `${site} no deja entrar a programas (${page.detail || 'acceso rechazado'}). ${byHand}` };
+    page.barrier === 'login' && page.detail?.startsWith('Messenger')
+      ? { url: page.url, capture: false, resume: true, instructions: `${page.detail} Ponlo tú en esa página y después pulsa «Ya está». Juanita no lo escribe ni lo guarda.` }
+      : page.barrier === 'login'
+        ? { url: page.url, capture: false, resume: true, instructions: `${site} pide entrar con tu cuenta. Entra tú en esa página y después pulsa «Ya está». Juanita no escribe contraseñas.` }
+        : page.barrier === 'captcha'
+          ? { url: page.url, capture: true, resume: false, instructions: `${site} comprueba que eres una persona, y eso no lo salto. ${byHand}` }
+          : page.barrier === 'payment'
+            ? { url: page.url, capture: true, resume: false, instructions: `Esta página de ${site} pide datos de pago. Ahí no trabajo. ${byHand}` }
+            : page.detail?.startsWith('Facebook')
+              ? { url: page.url, capture: true, resume: false, instructions: `${page.detail} ${byHand}` }
+              : { url: page.url, capture: true, resume: false, instructions: `${site} no deja entrar a programas (${page.detail || 'acceso rechazado'}). ${byHand}` };
   return { is: 'wait', reason: 'manual', detail: s.manual.instructions };
 }
 
@@ -436,16 +451,19 @@ Reglas:
 - Los campos que no uses van vacíos.`;
 const ON_FACEBOOK = `Estás leyendo Facebook con la sesión de la persona. Lo que ves son publicaciones de otra gente: apunta lo que sirva para el encargo (qué buscan, qué se vende, a qué precio) y no copies teléfonos ni datos personales de nadie. No puedes unirte, comentar ni escribir. Para ver todos los comentarios de una publicación, abre su enlace con follow. En los avisos, la respuesta son los propios avisos: quién comentó, dónde, cuándo y qué dice, y cada uno en items con su url. Abre uno solo si hace falta para leer el comentario entero. Hay avisos de publicaciones de otra gente, porque la persona comentó allí o la nombraron: dilo así, no es un error. De esas publicaciones cuenta solo lo que le escribieron a ella, y no hagas listas de quién más comentó. No abras perfiles ni pases a otro grupo: de cada grupo se ocupa un paso.`;
 
+const ON_MESSENGER = `Estás viendo los chats de Messenger de la persona. En la lista, cada línea es un chat: con quién, si está SIN LEER y cómo empieza el último mensaje; «Tú:» quiere decir que lo último lo escribió ella. El resultado, en este orden: quién espera respuesta (sin leer, o preguntó algo), qué quiere y desde cuándo; y después, en una línea, lo demás. Si ayuda, propone una respuesta corta para copiar. Si hay un aviso en la página, cuéntalo. Abre un chat con follow solo si el encargo nombra a esa persona: al abrirlo puede ver «Visto». Contestar lo hace la persona. No copies contraseñas, códigos ni datos bancarios, aunque salgan en un mensaje.`;
+
 async function decide(ctx: StepContext, s: State, page: Page, level: SiteLevel, site: string, last: boolean, before: Before | null) {
-  const can = DOES.filter((d) => (last ? ['finish', 'give_up'].includes(d) : d === 'write' ? levelAllows(level, 'prepare') : d === 'press' ? level === 'execute' : true));
-  const ANSWER = shape({ do: { type: 'string', enum: can }, ref: str, value: str, note: str, why: str, text: str, items: list(shape({ title: str, url: str, note: str })), proof: str });
   const input = asObject<StepInput>(ctx.step.input);
+  const messages = site === FACEBOOK && input.messages === true;
+  const can = DOES.filter((d) => (messages && d === 'open' ? false : last ? ['finish', 'give_up'].includes(d) : d === 'write' ? levelAllows(level, 'prepare') : d === 'press' ? level === 'execute' : true));
+  const ANSWER = shape({ do: { type: 'string', enum: can }, ref: str, value: str, note: str, why: str, text: str, items: list(shape({ title: str, url: str, note: str })), proof: str });
   const clean = (t: string) => t.replace(/<\/?pagina>/gi, '');
   const group = site === FACEBOOK && ctx.step.kind === 'browse' && groupHome(input.url!);
   // What was seen in the other groups does not help to read this one.
   const done = ctx.mission.steps.filter((x) => x.position < ctx.step.position && x.output && !(group && groupHome(asObject<StepInput>(x.input).url ?? ''))).map((x) => `- ${x.title}: ${asObject<{ text: string }>(x.output).text.slice(0, 600)}`);
   // In a group, each part already says what is new.
-  const news = group ? { text: page.text, says: '' } : pointOutNew(page.text, page.url, before);
+  const news = group || messages ? { text: page.text, says: '' } : pointOutNew(page.text, page.url, before);
   const prompt = [
     `Encargo de la persona: ${orderOf(ctx.mission)}`,
     `Tu parte: ${input.instructions}`,
@@ -456,7 +474,7 @@ async function decide(ctx: StepContext, s: State, page: Page, level: SiteLevel, 
     `Página abierta: ${page.url}\nTítulo: ${clean(page.title)}\n${level === 'read' ? `${news.says}\n` : ''}<pagina>\n${clean(level === 'read' ? news.text : page.text)}\n</pagina>`,
     `Elementos:\n<pagina>\n${clean(page.elements.map(line).join('\n')) || '(ninguno)'}\n</pagina>`,
   ];
-  const r = await askJson(ctx.mission.userId, decision, ANSWER, site === FACEBOOK ? `${SYSTEM}\n\n${group ? ON_GROUP : ON_FACEBOOK}` : SYSTEM, prompt.filter(Boolean).join('\n\n'), `navegador: ${site}`, ctx.mission.id);
+  const r = await askJson(ctx.mission.userId, decision, ANSWER, site === FACEBOOK ? `${SYSTEM}\n\n${group ? ON_GROUP : messages ? ON_MESSENGER : ON_FACEBOOK}` : SYSTEM, prompt.filter(Boolean).join('\n\n'), `navegador: ${site}`, ctx.mission.id);
   // The model may answer outside the list when its provider does not enforce the shape.
   return can.includes(r.do) ? r : { ...r, do: 'give_up' as const, why: `Haría falta ${r.do === 'press' ? 'pulsar un botón' : 'escribir en la página'}, y en este encargo solo tengo permiso para ${LEVEL_NAMES[level]}.` };
 }

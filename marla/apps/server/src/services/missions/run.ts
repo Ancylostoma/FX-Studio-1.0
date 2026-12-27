@@ -10,10 +10,9 @@ import { BudgetError } from '../budget.ts';
 import { publishEvent } from '../events.ts';
 import { askedFor } from '../intent.ts';
 import { notify } from '../notifications.ts';
-import { asksForMessages } from '../sites.ts';
 import { suggestNext } from '../suggestions.ts';
 import { tellConversation } from '../telling.ts';
-import { makePlan, orderOf, savePlan, type Plan, type StepInput, type Unsupported } from './plan.ts';
+import { makePlan, savePlan, type Plan, type StepInput, type Unsupported } from './plan.ts';
 import { RUN } from './steps.ts';
 import { Interrupted, WAITING, type MissionWithSteps, type StepOutput, type StepResult } from './types.ts';
 import { wakeMission } from './wake.ts';
@@ -212,8 +211,8 @@ async function finish(m: MissionWithSteps, lease: string) {
     ...unsure.map((s) => `«${s.title}» está hecho, pero no pude comprobar el resultado.`),
     ...m.steps.filter((s) => s.status === 'skipped' && !s.error).map((s) => `«${s.title}» lo saltaste.`),
   ];
-  // "I could not…" is not a finished errand, although every page opened. Nor is one that asked for what is never opened.
-  const short = /^\W*no (pude|he podido|consegu[ií]|logr[eé]) (?!encontrar|ver|hallar|localizar)/i.test(result ?? '') || asksForMessages(orderOf(m));
+  // "I could not…" is not a finished errand, although every page opened.
+  const short = /^\W*no (pude|he podido|consegu[ií]|logr[eé]) (?!encontrar|ver|hallar|localizar)/i.test(result ?? '');
   const all = !short && !failed.length && !unsure.length && m.steps.every((s) => s.status === 'completed');
   // Looking for the group is not part of what was asked: if only that came out, nothing did.
   const real = ok.some((s) => !['my_groups', 'choose_group'].includes(s.kind));

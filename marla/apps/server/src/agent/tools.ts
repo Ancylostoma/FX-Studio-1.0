@@ -16,7 +16,7 @@ import { recordActivity } from '../services/audit.ts';
 import { autoLine } from '../services/facebookAuto.ts';
 import { adInput, notGiven, startAd, writeAd } from '../services/ads.ts';
 import { createMission } from '../services/missions/index.ts';
-import { asksForMessages, asksForMore, MESSAGES } from '../services/sites.ts';
+import { asksForMessages, MESSENGER, sitePermission } from '../services/sites.ts';
 import { SPECIALISTS } from './prompts.ts';
 import { TASK_PRIORITIES, TASK_STATUSES } from '@marla/shared';
 
@@ -323,17 +323,16 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
     def: {
       name: 'start_mission',
       description:
-        'Cumple una orden de varios pasos en segundo plano: abre páginas en el navegador y trabaja en ellas, entra en Facebook a revisar uno o varios grupos, mira si hay comentarios o avisos nuevos, busca grupos, compara, reúne datos de varios sitios, y publica después de leer, con las fotos adjuntas. Úsala siempre que haga falta el navegador o más de lo que puedes hacer en esta conversación. Empieza sola: la persona no tiene que aceptar nada, salvo que falte un permiso.',
+        'Cumple una orden de varios pasos en segundo plano: abre páginas en el navegador y trabaja en ellas, entra en Facebook a revisar uno o varios grupos, mira si hay comentarios, avisos o mensajes de Messenger nuevos, busca grupos, compara, reúne datos de varios sitios, y publica después de leer, con las fotos adjuntas. Úsala siempre que haga falta el navegador o más de lo que puedes hacer en esta conversación. Empieza sola: la persona no tiene que aceptar nada, salvo que falte un permiso.',
       inputSchema: obj({ goal: { type: 'string', description: 'Lo que la persona quiere, completo y con sus propias palabras: direcciones, lugar, temas, fechas' } }, ['goal']),
     },
     async execute(ctx, input) {
       const { goal } = parse(z.object({ goal: z.string().trim().min(5).max(4000) }), input);
-      const said = `${goal}\n${ctx.order ?? ''}`;
-      const messages = asksForMessages(said);
-      if (messages && !asksForMore(said)) return `No se creó ningún encargo. ${MESSAGES.why} ${MESSAGES.instead} Díselo así, sin decir que lo vas a revisar.`;
+      const messages = asksForMessages(`${goal}\n${ctx.order ?? ''}`);
+      const allowed = messages && (await sitePermission(ctx.user.id, MESSENGER));
       const m = await createMission(ctx.user.id, { goal, origin: 'chat', words: ctx.order || undefined, photos: ctx.photos, conversationId: ctx.conversationId, key: `run:${ctx.runId}:${goal.slice(0, 40)}` });
       const starts = ctx.order ? 'Empieza solo en un momento' : 'Como no salió de una orden suya, espera a que la persona acepte el plan en Encargos';
-      return `Encargo creado (id ${m.id}). ${starts}. ${messages ? 'OJO: Messenger no se abre; el encargo solo mira lo demás, como los comentarios, que están en sus avisos de Facebook. Empieza tu respuesta diciéndole eso. ' : ''} ${await autoLine(ctx.user.id)} Si hace falta el navegador, su ordenador tiene que estar encendido con Chrome abierto; en la pestaña donde trabaje pondrá arriba lo que está haciendo. Si falta un permiso, el encargo se para ahí y lo pide. El resultado llegará a esta conversación. Díselo en una o dos frases, sin decir que ya está hecho.`;
+      return `Encargo creado (id ${m.id}). ${starts}. ${messages ? `Mira la lista de sus chats de Messenger, sin contestar a nadie.${allowed ? '' : ' OJO: falta su permiso para leer Messenger. El encargo se para y lo pide con un botón en Encargos: empieza diciéndole que lo pulse.'} ` : ''} ${await autoLine(ctx.user.id)} Si hace falta el navegador, su ordenador tiene que estar encendido con Chrome abierto; en la pestaña donde trabaje pondrá arriba lo que está haciendo. Si falta un permiso, el encargo se para ahí y lo pide. El resultado llegará a esta conversación. Díselo en una o dos frases, sin decir que ya está hecho.`;
     },
   });
 

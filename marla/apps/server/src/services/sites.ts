@@ -63,11 +63,20 @@ export const FACEBOOK = 'facebook.com';
 /** Private or delicate parts of Facebook: they are not opened even with permission to read. */
 export const privateInFacebook = (url: string) => /^\/(messages|t|settings|privacy|checkpoint|login|recover|security|payments?|facebook_pay|ads|adsmanager|billing|accountquality|hacked|dating|friends\/requests)(\/|$)/i.test(new URL(url).pathname);
 
-/** Private conversations are not opened. An order about them is told so at once, and nothing else is read in their place. */
-export const MESSAGES = { what: 'Leer tus mensajes de Messenger', why: 'Tus conversaciones privadas no las abro.', instead: 'Míralas tú allí. Si me pegas un mensaje, te escribo la respuesta.' };
+/** The person's chats in Messenger. They are in facebook.com, but reading them is a permission of its own. */
+export const MESSENGER = 'facebook.com/messages';
+/** The list of chats without opening any: in the plain address Facebook opens the last one, and then its other person sees it as read. */
+export const CHATS_URL = 'https://www.facebook.com/messages/new';
+/** The list with the plain address, for when the other one does not show it. */
+export const CHATS_ANYWAY = 'https://www.facebook.com/messages/';
+export const inMessenger = (url: string) => URL.canParse(url) && (/(^|\.)messenger\.com$/i.test(new URL(url).hostname) || (siteOf(url) === FACEBOOK && /^\/messages(\/|$)/i.test(new URL(url).pathname)));
+/** One chat of the list. */
+export const isChat = (url: string) => URL.canParse(url) && siteOf(url) === FACEBOOK && /^\/messages\/(e2ee\/)?t\/[\w.-]+\/?$/i.test(new URL(url).pathname);
 /** Asked to look there. "Escríbanme al Messenger", in an ad, is only how to reach the person. */
 export const asksForMessages = (order: string) =>
   /(?<!\p{L})(rev[ií]s|l[eé][eéa]|m[ií]r|ver(?!\p{L})|[aá]br|entr|cheq|check|read|open|dime|resum|hay|tengo|contest|respond|busc)\p{L}*(?:(?!escr[ií]b|contact|interesad|public)[^.;\n]){0,70}?(mess?enger|\binbox|mensajes?\s+(privad|direct|(de|del|en)\s+(el\s+|mi\s+)?face))/iu.test(order);
+/** Less clear words that may mean it: «¿qué me han escrito?». */
+export const mayMeanMessages = (order: string) => asksForMessages(order) || /mensaj|\bchats?\b|escrito|escribi[oó]|conversaci|\binbox\b/i.test(order);
 /** Whether the order also speaks of something that can be read or done outside those conversations. */
 export const asksForMore = (order: string) => /\b(comentari|coment[oó]|avisos?\b|notificaci|grupos?\b|public|anunci|busca|investig)/i.test(order);
 
@@ -96,6 +105,19 @@ export async function allowSite(userId: string, input: { site: string; level: Si
   return row;
 }
 
+/** Lets Juanita read the person's chats, until a date. Only to read, and only when they order it. */
+export async function allowMessages(userId: string, days: number, ip?: string) {
+  const data = { level: 'read', account: null, expiresAt: new Date(Date.now() + days * 86400_000) };
+  await prisma.sitePermission.upsert({ where: { userId_site: { userId, site: MESSENGER } }, create: { userId, site: MESSENGER, ...data }, update: data });
+  await audit({ userId, actor: 'user', action: 'messenger.allowed', result: 'success', details: { days }, ip });
+  await recordActivity({ userId, type: 'browser.permission', summary: `Me dejaste leer tus mensajes de Messenger durante ${days} días` });
+  await publishEvent(userId, { type: 'browser', change: 'permissions' });
+}
+export async function forgetMessages(userId: string, ip?: string) {
+  const p = await prisma.sitePermission.findUnique({ where: { userId_site: { userId, site: MESSENGER } } });
+  if (p) await revokeSite(userId, p.id, ip);
+}
+
 export const LEVEL_NAMES: Record<SiteLevel, string> = {
   read: 'solo leer',
   prepare: 'leer y rellenar formularios, sin enviarlos',
@@ -108,9 +130,10 @@ export async function revokeSite(userId: string, id: string, ip?: string) {
   await prisma.sitePermission.delete({ where: { id } });
   // What was already agreed for this site goes with it.
   await prisma.authorization.updateMany({ where: { userId, service: row.site, revokedAt: null }, data: { revokedAt: new Date() } });
-  await prisma.browserJob.updateMany({ where: { userId, site: row.site, status: 'queued' }, data: { status: 'cancelled', error: 'Quitaste el permiso', finishedAt: new Date() } });
+  const jobs = row.site === MESSENGER ? { site: FACEBOOK, payload: { path: ['messages'], equals: true } } : { site: row.site };
+  await prisma.browserJob.updateMany({ where: { userId, ...jobs, status: 'queued' }, data: { status: 'cancelled', error: 'Quitaste el permiso', finishedAt: new Date() } });
   await audit({ userId, actor: 'user', action: 'site.revoked', result: 'success', details: { site: row.site }, ip });
-  await recordActivity({ userId, type: 'browser.permission', summary: `Quitaste el permiso en ${row.site}` });
+  await recordActivity({ userId, type: 'browser.permission', summary: row.site === MESSENGER ? 'Quitaste el permiso para leer tus mensajes de Messenger' : `Quitaste el permiso en ${row.site}` });
   await publishEvent(userId, { type: 'browser', change: 'permissions' });
   return row;
 }

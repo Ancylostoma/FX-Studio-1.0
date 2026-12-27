@@ -25,7 +25,7 @@ const approval: Approval = {
 const overview = (over: Partial<ControlOverview> = {}): ControlOverview => ({
   stopped: false, missions: [], approvals: [], devices: [], sites: [], authorizations: [], suggestions: [], mutedSuggestions: [], browser: [], schedules: [], budget: { spentUsd: 0.5, limitUsd: 9.5 }, ...over,
 });
-const auto = (over: Partial<FacebookAuto> = {}): FacebookAuto => ({ on: false, perDay: 5, places: ['groups', 'profile', 'pages'], expiresAt: null, usedToday: 0, maxPerDay: 20, groups: 0, ...over });
+const auto = (over: Partial<FacebookAuto> = {}): FacebookAuto => ({ on: false, perDay: 5, places: ['groups', 'profile', 'pages'], expiresAt: null, usedToday: 0, maxPerDay: 20, groups: 0, messagesUntil: null, ...over });
 const show = (over: Partial<ControlOverview>, routes: Record<string, unknown> = {}, tab = '') => {
   const calls = mockFetch({ '/api/control': overview(over), '/api/control/facebook-auto': auto(), ...routes });
   renderWithProviders(
@@ -58,6 +58,36 @@ describe('control center', () => {
     within(card).getByRole('button', { name: 'Activar «Facebook automático»' });
     await userEvent.click(within(card).getByRole('button', { name: 'Solo leer' }));
     await waitFor(() => expect(sent()).toEqual([['POST /api/control/sites', { site: 'facebook.com', level: 'read' }]]));
+  });
+
+  it('Messenger has its own permission: it says where the messages go before asking for it', async () => {
+    const waiting = mission({ status: 'waiting_authorization', waitReason: 'site', waitDetail: 'Necesito tu permiso para leer tus mensajes de Messenger.', approvedAt: now });
+    waiting.steps = [{ ...waiting.steps[0]!, status: 'waiting_authorization', level: 'read', input: { site: 'facebook.com', messages: true } }];
+    const sent = show({ missions: [waiting] }, { 'PUT /api/control/messenger': auto() });
+    const card = await screen.findByRole('region', { name: 'Lavadoras' });
+    within(card).getByText(/se envía a la IA que tienes elegida/);
+    within(card).getByText(/puede ver «Visto»/);
+    expect(within(card).queryByRole('button', { name: /Facebook automático|Solo leer/ })).toBeNull();
+    await userEvent.click(within(card).getByRole('button', { name: 'Dejar que los lea (30 días)' }));
+    await waitFor(() => expect(sent()).toEqual([['PUT /api/control/messenger', { days: 30 }]]));
+  });
+
+  it('Messenger is off until it is turned on, whatever «Facebook automático» says, and it can be taken away', async () => {
+    let state = auto({ on: true, expiresAt: now });
+    const sent = show({}, {
+      '/api/control/facebook-auto': () => state,
+      'PUT /api/control/messenger': () => (state = auto({ on: true, expiresAt: now, messagesUntil: now })),
+      'DELETE /api/control/messenger': () => (state = auto({ on: true, expiresAt: now })),
+    }, 'perms');
+    const title = await screen.findByText('Leer mis mensajes de Messenger');
+    const card = within(title.closest('details')!);
+    await waitFor(() => card.getByText('Apagado'));
+    await userEvent.click(title);
+    await userEvent.click(card.getByRole('button', { name: 'Dejar que los lea (30 días)' }));
+    await card.findByText('Activado');
+    await userEvent.click(card.getByRole('button', { name: 'Quitar permiso' }));
+    await card.findByText('Apagado');
+    expect(sent()).toEqual([['PUT /api/control/messenger', { days: 30 }], ['DELETE /api/control/messenger', {}]]);
   });
 
   it('asks in which group when the order fits several, and sends the one that is chosen', async () => {

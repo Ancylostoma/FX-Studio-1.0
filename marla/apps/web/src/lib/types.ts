@@ -78,7 +78,7 @@ export interface MissionStep {
   title: string;
   level: string;
   status: MissionStatus | 'skipped';
-  input: { url?: string; site?: string; capture?: boolean };
+  input: { url?: string; site?: string; capture?: boolean; messages?: boolean };
   output: { text?: string; items?: FoundItem[]; unchecked?: string[]; byPerson?: boolean } | null;
   verified: boolean | null;
   error: string | null;
@@ -151,6 +151,8 @@ export interface FacebookAuto {
   usedToday: number;
   maxPerDay: number;
   groups: number;
+  /** Until when she may read their chats in Messenger. Null: she may not. */
+  messagesUntil: string | null;
 }
 
 export interface ControlOverview {

@@ -167,3 +167,15 @@ export function chosen<T extends Named>(text: string, options: T[]): T[] | null 
   const n = said.length <= 5 ? ORDER.findIndex((names) => said.some((w) => names.includes(w))) : -1;
   return n >= 0 && options[n] ? [options[n]!] : null;
 }
+
+/** Words of an order about messages that are not the name of anybody. */
+const NOT_NAMES = new Set('mensaje mensajes messenger mesenger chat chats inbox nuevo nuevos nueva nuevas ultimo ultimos mira mirar revisa revisar lee leer leeme dime dice dijo tengo hay quien algo cliente clientes persona personas'.split(' '));
+/** The chats of whoever the order names: «¿qué me dijo María?». Slips count only when nobody is called just like that. */
+export function chatsNamed(chats: string[], order: string): string[] {
+  const said = tokens(order).filter((w) => w.length > 2 && !FILLER.has(w) && !NOT_NAMES.has(w));
+  for (const way of [(a: string, b: string) => a === b, like]) {
+    const found = chats.filter((c) => tokens(c).some((n) => n.length > 2 && !FILLER.has(n) && said.some((w) => way(w, n))));
+    if (found.length) return found;
+  }
+  return [];
+}

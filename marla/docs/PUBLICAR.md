@@ -18,7 +18,7 @@ Describes lo que quieres publicar, adjuntas las fotos y dices dónde. Juanita es
 - Si Facebook pide una comprobación, un inicio de sesión o avisa de un límite, Juanita se para y te lo dice. No resuelve captchas, no imita a una persona y no vuelve a pulsar.
 - No lee ni guarda contraseñas ni cookies.
 
-Unirse a grupos, comentar, reaccionar y escribir mensajes siguen siendo cosa tuya.
+Unirse a grupos, comentar, reaccionar y escribir mensajes siguen siendo cosa tuya. Leer tus mensajes de Messenger es [otro permiso](#leer-messenger-un-permiso-aparte).
 
 ## Facebook automático: un permiso y después solo órdenes
 
@@ -41,7 +41,7 @@ Al activarlo abre tu lista de grupos y los apunta, para que puedas nombrarlos.
 
 **Se para y te avisa** si Facebook pide iniciar sesión, hace una comprobación o pone un límite. En ese caso tampoco lo intenta en los demás grupos. **«Parar todo»** y **«Apagar»** retiran lo que todavía no había salido.
 
-Lee como mucho 200 páginas al día (`FACEBOOK_PAGES_PER_DAY`). No abre mensajes (Messenger), ajustes ni pagos: si se lo pides, lo dice y no mira otra cosa en su lugar. Los comentarios los busca en tus avisos. Lo que lee se borra al terminar; queda el resumen.
+Lee como mucho 200 páginas al día (`FACEBOOK_PAGES_PER_DAY`). No abre ajustes ni pagos, y los mensajes solo con [su propio permiso](#leer-messenger-un-permiso-aparte). Los comentarios de tus publicaciones no están en Messenger: los busca en tus avisos. Lo que lee se borra al terminar; queda el resumen.
 
 Hace falta la extensión 1.6.0, el ordenador encendido, Chrome abierto y la sesión de Facebook iniciada.
 
@@ -74,6 +74,28 @@ La pestaña donde trabaja lleva una barra en el borde superior, y el mismo texto
 5. Te lo resume: quién escribió, qué dijo y en qué publicación, y al final la lista de los grupos que miró de verdad. Si un grupo no se pudo leer, lo dice y sigue con los demás.
 
 Lee, no contesta ni pulsa «Me gusta». «Los grupos de Revolico» son grupos de Facebook; en la web revolico.com no trabaja, porque sus normas lo prohíben.
+
+## Leer Messenger: un permiso aparte
+
+Está **apagado** hasta que lo enciendes, aunque «Facebook automático» esté activado. Se da en *Encargos → Permisos → Leer mis mensajes de Messenger*, o con el botón que enseña el encargo cuando lo pides sin haberlo dado. Dura 30 días (90 como mucho) y se quita en el mismo sitio. Apagar «Facebook automático» también lo quita.
+
+Antes de darlo, tres cosas:
+
+- **Lo que otras personas te escriben en privado se envía a la IA que tienes elegida** (por ejemplo, Claude) para resumirlo.
+- **No es una vía oficial.** Meta puede limitar la cuenta, o cambiar la página y que deje de funcionar.
+- **Al abrir un chat, la otra persona puede ver «Visto».** Por eso Juanita lee la lista (quién, cómo empieza el último mensaje, cuándo y si está sin leer) sin abrir ninguno. Solo abre el de alguien si lo nombras: *«Dime qué me escribió Marta en Messenger»*. Si Facebook abre solo el último chat, lo dice.
+
+Qué hace y qué no:
+
+| | |
+|---|---|
+| Entra | Solo cuando se lo ordenas. Un encargo que no habla de mensajes no puede abrirlos |
+| Lee | La lista, hasta 60 chats, y lo último de los chats de quien nombres |
+| Contestar, reaccionar o borrar | No. Puede proponerte una respuesta para copiar |
+| PIN de los chats cifrados | Lo pones tú en su página y pulsas «Ya está». Juanita no lo escribe ni lo guarda |
+| Qué queda guardado | El resumen que te da. Los mensajes se borran al terminar y en la actividad pone «Messenger», sin nombres |
+
+Hace falta la extensión 1.7.0. Está probado en `e2e/messages.cjs` y en `test/services/facebookAuto` con un **Messenger de imitación**: con el de verdad está sin comprobar.
 
 ## Cómo se usa
 

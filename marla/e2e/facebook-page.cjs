@@ -105,3 +105,30 @@ ${mine.map(([path, name]) => `<div role="listitem"><a href="${path}/">${name}</a
 exports.notifications = (items) => `<!doctype html><html lang="es"><meta charset="utf-8"><title>(2) Notificaciones | Facebook</title><style>a{display:block;padding:14px;color:#111}</style>
 <div role="main"><h1>Notificaciones</h1><div role="grid">${items.map(([href, text, ago]) => `<div role="row"><a href="${href}&notif_id=1&ref=notif"><span>${text}</span><br><span>${ago}</span></a></div>`).join('')}</div></div></html>`;
 exports.signIn = '<!doctype html><title>Facebook</title><form><input name="email"><input name="pass" type="password"></form>';
+
+/**
+ * Messenger, inside Facebook: the list of chats at the left, that draws the next ones when it is scrolled, and the
+ * chat that is open. `chats`: [path, name, last message, how long ago, not read, its messages]. With `pin`, nothing is
+ * drawn until somebody types it. With `opens`, it goes to that chat by itself. `window.touched` is what was pressed or
+ * written there: Juanita must leave it empty.
+ */
+exports.messenger = (chats, { at, pin, opens } = {}) => `<!doctype html><html lang="es"><meta charset="utf-8"><title>(1) ${chats[0][1]} te envió un mensaje</title>
+<style>body{margin:0;display:flex;height:100vh;font:15px sans-serif}#list{width:300px;height:420px;overflow-y:auto;border-right:1px solid #ccc}[role=row]{height:64px}a{display:block;color:#111;text-decoration:none;padding:8px}.new{font-weight:600}.name{display:block}.sr{position:absolute;width:1px;height:1px;overflow:hidden}[role=main]{flex:1;padding:12px}</style>
+<div role="navigation" aria-label="Lista de conversaciones"><h1>Chats</h1><div role="button" aria-label="Nuevo mensaje">+</div><div id="list"><div role="grid" aria-label="Chats"></div></div></div>
+<div role="main"></div>
+<script>
+const chats=${JSON.stringify(chats)}, main=document.querySelector('[role=main]'), grid=document.querySelector('[role=grid]'), list=document.getElementById('list');
+window.touched=[];
+document.addEventListener('click',e=>touched.push(e.target.textContent.slice(0,40)),true);document.addEventListener('input',e=>touched.push('input'),true);
+const row=([path,name,last,ago,unread])=>'<div role="row"><a role="link" href="'+path+'/">'+(unread?'<span class="sr">Mensaje no leído:</span>':'')+'<span class="name'+(unread?' new':'')+'">'+name+'</span><span class="'+(unread?'new':'')+'">'+last+'</span><span aria-hidden="true"> · </span><span>'+ago+'</span></a></div>';
+let drawn=0;
+const more=()=>{grid.insertAdjacentHTML('beforeend',chats.slice(drawn,drawn+8).map(row).join(''));drawn+=8};
+const open=path=>{const c=chats.find(x=>x[0]===path);if(!c)return;
+  main.innerHTML='<h2>'+c[1]+'</h2><div role="log" aria-label="Mensajes de la conversación con '+c[1]+'">'+c[5].map(m=>'<div role="row">'+m+'</div>').join('')+'</div><div role="textbox" contenteditable="true" aria-label="Mensaje"></div><div role="button" aria-label="Enviar">Enviar</div>'};
+const start=()=>{more();list.onscroll=()=>{if(drawn<chats.length&&list.scrollTop+list.clientHeight>list.scrollHeight-80)setTimeout(more,150)};
+  const at=${JSON.stringify(at ?? null)},opens=${JSON.stringify(opens ?? null)};
+  if(at)open(at);else if(opens){history.replaceState(null,'',opens+'/');open(opens)}else main.innerHTML='<div>Para: <input aria-label="Enviar mensaje a"></div>'};
+if(${Boolean(pin)}){const d=document.createElement('div');d.setAttribute('role','dialog');d.style.cssText='position:fixed;inset:100px;background:#fff;border:1px solid';d.innerHTML='<h2>Introduce tu PIN</h2><p>Escribe tu PIN para restaurar el historial de chats.</p><input id="pin" aria-label="PIN">';document.body.append(d);
+  d.querySelector('input').oninput=e=>{if(e.target.value.length===6){d.remove();fetch('/pin',{method:'POST'});start()}}}
+else setTimeout(start,400);
+</script></html>`;

@@ -4,7 +4,8 @@
  * the screen, go down a few screens reading them (unfolding the text and the comments that are folded), or
  * write a text in the box that they opened. New posts are in composer.js.
  *
- * It never reads passwords, cookies or private chats, and it does not comment, join or react.
+ * It never reads passwords, cookies or private chats, and it does not comment, join or react. The chats have a file
+ * of their own, messages.js, which is not here unless the person allowed it.
  */
 (() => {
 // The extension can put it again in a page that was already open. If the one that is there works, it stays.
@@ -165,6 +166,13 @@ function postOf(el, max) {
 
 const LOOK_MS = 30_000;
 const STOPS = { sign_in: 'login', check: 'captcha', limited: 'blocked' };
+/** What Juanita is told about a page. */
+const pageAt = ({ pathname, search }) => (over) => ({ url: `https://www.facebook.com${pathname}${search}`, title: titleOf().slice(0, 300), barrier: null, detail: null, text: '', elements: [], groups: [], ...over });
+/** Whether Facebook asks to sign in, checks who is there or sets a limit. */
+const stopped = () => {
+  const b = globalThis.juanitaFacebook.barrier?.();
+  return b && { barrier: STOPS[b.code] ?? 'blocked', detail: b.message };
+};
 /**
  * For a mission: reads the page going down a few screens, as far as it is told, and says what there was. The only
  * things that it presses are the ones that unfold text: «Ver más», and in a post opened alone its comments and
@@ -204,12 +212,8 @@ async function look(screens, seconds) {
     const root = dialog?.querySelector('[role="article"]') ? dialog : document.querySelector('[role="main"]');
     return root ? [root] : [];
   };
-  const { origin, pathname, search } = location;
-  const page = (over) => ({ url: `https://www.facebook.com${pathname}${search}`, title: titleOf().slice(0, 300), barrier: null, detail: null, text: '', elements: [], groups: [], ...over });
-  const stopped = () => {
-    const b = globalThis.juanitaFacebook.barrier?.();
-    return b && page({ barrier: STOPS[b.code] ?? 'blocked', detail: b.message });
-  };
+  const { origin, pathname } = location;
+  const page = pageAt(location);
   if (pathname.startsWith('/messages') || !origin) return page({ barrier: 'blocked', detail: 'Tus mensajes no los leo.' });
 
   const pressed = new WeakSet();
@@ -272,7 +276,7 @@ async function look(screens, seconds) {
   }
   gather(); // the time may have come right after going down
   const stop = stopped();
-  if (stop) return stop;
+  if (stop) return page(stop);
   scrollTo({ top: 0 });
   const main = document.querySelector('[role="main"]');
   const name = globalThis.juanitaFacebook.groupId?.() && main?.querySelector('h1')?.innerText.trim();
@@ -333,5 +337,5 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   }
 });
 
-globalThis.juanitaFacebook = { alive: () => Boolean(chrome.runtime?.id), titleOf, wait, same, onScreen, labelOf, textOf, clean, write };
+globalThis.juanitaFacebook = { alive: () => Boolean(chrome.runtime?.id), titleOf, wait, same, onScreen, labelOf, textOf, clean, write, pageAt, settled, stopped };
 })();

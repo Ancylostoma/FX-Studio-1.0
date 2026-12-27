@@ -8,14 +8,15 @@ import { facebookRule, MAX_DAYS, ON_FACEBOOK, usedOnFacebook, type Conditions } 
 import { publishEvent } from './events.ts';
 import { readMyGroups } from './missions/index.ts';
 import { letGo } from './publications.ts';
-import { allowSite, FACEBOOK, revokeSite, sitePermission } from './sites.ts';
+import { allowSite, FACEBOOK, forgetMessages, MESSENGER, revokeSite, sitePermission } from './sites.ts';
 
 /* «Facebook automático»: a permission that the person gives once, with an end date and a limit for each day.
  * With it, when they order something on Facebook, Juanita opens it, reads and publishes without asking again.
  *
  * It is made of two things that already existed: permission to read facebook.com, and an authorization to
  * publish in their places. It does nothing by itself: there has to be an order of the person, with their own
- * words (publications.ts, onOrder). Joining groups, commenting and private messages are never part of it. */
+ * words (publications.ts, onOrder). Joining groups and commenting are never part of it. Reading the chats of Messenger
+ * is not either: it is a permission apart, that is turned on and off next to this one. */
 
 export const autoInput = z.object({
   perDay: z.number().int().min(1).max(200),
@@ -28,10 +29,11 @@ export const pagesRead = (userId: string, now = new Date()) =>
   prisma.browserJob.count({ where: { userId, site: FACEBOOK, kind: 'open', status: { not: 'cancelled' }, createdAt: { gt: new Date(now.getTime() - DAY) } } });
 
 export async function facebookAuto(userId: string) {
-  const [rule, usedToday, site, pagesToday, groups] = await Promise.all([
+  const [rule, usedToday, site, messages, pagesToday, groups] = await Promise.all([
     facebookRule(userId),
     usedOnFacebook(userId),
     sitePermission(userId, FACEBOOK),
+    sitePermission(userId, MESSENGER),
     pagesRead(userId),
     prisma.facebookGroup.count({ where: { userId, membership: 'member' } }),
   ]);
@@ -43,6 +45,8 @@ export async function facebookAuto(userId: string) {
     usedToday,
     maxPerDay: config.BROWSER_POSTS_PER_DAY,
     reads: Boolean(site),
+    /** Until when she may read their chats in Messenger, or null. */
+    messagesUntil: messages?.expiresAt ?? null,
     pagesToday,
     pagesPerDay: config.FACEBOOK_PAGES_PER_DAY,
     groups,
@@ -70,6 +74,7 @@ export async function turnOff(userId: string, ip?: string) {
   const rules = await prisma.authorization.updateManyAndReturn({ where: { userId, ...ON_FACEBOOK, revokedAt: null }, data: { revokedAt: new Date() }, select: { id: true } });
   const site = await prisma.sitePermission.findFirst({ where: { userId, site: FACEBOOK } });
   if (site) await revokeSite(userId, site.id, ip);
+  await forgetMessages(userId, ip);
   // What was going to come out with it and has not started does not come out.
   const approvals = await prisma.approval.findMany({ where: { userId, status: 'approved', authorizationId: { in: rules.map((r) => r.id) } }, select: { id: true } });
   if (approvals.length) await letGo({ userId, approvalId: { in: approvals.map((a) => a.id) } }, 'Apagaste «Facebook automático» antes de publicar.');
@@ -84,7 +89,8 @@ export async function turnOff(userId: string, ip?: string) {
 /** One line for the assistant, so that she knows what she can do by herself. */
 export async function autoLine(userId: string): Promise<string> {
   const a = await facebookAuto(userId);
-  if (!a.on) return 'Facebook automático: apagado. Cada publicación espera el visto bueno de la persona. Se activa una vez en Publicaciones → «Facebook automático».';
+  const chats = `Leer Messenger: ${a.messagesUntil ? 'permitido' : 'sin permiso todavía; si lo ordena, el encargo lo pide con un botón'}.`;
+  if (!a.on) return `${chats} Facebook automático: apagado. Cada publicación espera el visto bueno de la persona. Se activa una vez en Publicaciones → «Facebook automático».`;
   const where = { groups: 'grupos', profile: 'perfil', pages: 'Páginas' };
-  return `Facebook automático: activado hasta el ${a.expiresAt!.toISOString().slice(0, 10)} en ${a.places.map((p) => where[p]).join(', ')}; hoy van ${a.usedToday} de ${a.perDay} publicaciones. Si la persona te ordena publicar, sale sola.`;
+  return `${chats} Facebook automático: activado hasta el ${a.expiresAt!.toISOString().slice(0, 10)} en ${a.places.map((p) => where[p]).join(', ')}; hoy van ${a.usedToday} de ${a.perDay} publicaciones. Si la persona te ordena publicar, sale sola.`;
 }

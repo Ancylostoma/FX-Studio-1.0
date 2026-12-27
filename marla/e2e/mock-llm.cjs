@@ -19,6 +19,8 @@ function forPanel(raw) {
   // What needs opening other pages is an order, as the real model is told.
   const order = /revision de los grupos|abrelos/i.test(asked) ? 'Revisar los grupos de Facebook de la persona que se llaman Revolico y decir si hay comentarios nuevos' : '';
   const publish = /Entra en Facebook[^»"\\]*/.exec(asked)?.[0];
+  const chats = /[^»"\\]*en (?:el )?Messenger[^»"\\]*/.exec(asked)?.[0].replace(/^[\s\S]*[:«]\s*/, '');
+  if (chats) return JSON.stringify({ order: chats, reply: 'Voy a mirar tus mensajes.', drafts: [] });
   if (publish) return JSON.stringify({ order: publish, reply: 'Voy a ello: la publico yo.', drafts: [] });
   if (order) return JSON.stringify({ order, reply: 'Voy a ello: abro tus grupos de Revolico.', drafts: [] });
   return JSON.stringify({ order: '', reply: `${read}${extra}${pictures ? ` Veo ${pictures} fotos.` : ''}`, drafts: kind ? [{ kind, category: 'promotion', label: 'Texto', text }] : [] });
@@ -45,6 +47,7 @@ function forMissions(body) {
   const step = (kind, title, over) => ({ kind, title, instructions: title, url: '', level: '', sources: [], connector: '', topics: [], place: '', save_as: '', ...over });
   const plan = (title, steps, unsupported = []) => JSON.stringify({ title, understanding: `Quieres: ${title}.`, steps, unsupported });
   if (system.includes('planificadora de Juanita')) {
+    if (/en Messenger/.test(ask.slice(ask.lastIndexOf('Encargo')))) return plan('Mensajes de Messenger', [step('browse', 'Mirar los mensajes', { url: 'https://www.facebook.com/messages/', level: 'read' })]);
     // It picks one of the two groups with that name: the server has to see that the person did not say which.
     if (/grupo de pokemon/.test(ask)) return plan('Ofrecer en Pokémon', [step('think', 'Escribir la publicación'), step('publish_facebook', 'Publicar', { connector: /(g\d+) = Pok/.exec(ask)[1] })]);
     if (/Entra en Facebook/.test(ask)) {
@@ -72,6 +75,14 @@ function forMissions(body) {
         if (box && !box[2]) return act({ do: 'write', ref: box[1], value });
       }
       return act({ do: 'press', ref: ref('botón', 'Enviar mensaje')?.[1], why: 'Para que la tienda reciba tu pregunta' });
+    }
+    if (/chats de Messenger de la persona/.test(system)) {
+      // It wants to open the first one always, as a careless model would: the server only lets it when that person was named.
+      const page = ask.slice(ask.indexOf('<pagina>'), ask.indexOf('</pagina>'));
+      if (/Los últimos mensajes de este chat/.test(page)) return act({ do: 'finish', text: `Leído: ${page.split('\n').slice(2).filter(Boolean).join(' / ')}` });
+      const first = ref('enlace', '(?:Marta|Abuela) Prueba');
+      if (first && !/no nombra a/.test(ask)) return act({ do: 'follow', ref: first[1] });
+      return act({ do: 'finish', text: `Chats: ${/\((\d+)\)/.exec(page)[1]}. ${page.split('\n').filter((l) => /SIN LEER|^Aviso/.test(l)).join(' / ')}` });
     }
     if (/llaman Revolico/.test(ask)) {
       if (/Juanita está trabajando|Título: Juanita|Título: \(\d/.test(ask)) return act({ do: 'finish', text: 'HE LEÍDO MI PROPIO AVISO.' });

@@ -16,7 +16,7 @@ import { devicesOf, publicDevice } from '../services/devices.ts';
 import { autoInput, facebookAuto, turnOff, turnOn } from '../services/facebookAuto.ts';
 import { cancelMission, createMission, missionCosts, pauseMission, readMyGroups, repeatMission, replanMission, reportStep, resumeMission, retryMission, startMission, wakeWaiting } from '../services/missions/index.ts';
 import { optionsOf, pickGroups } from '../services/missions/choose.ts';
-import { allowSite, noAutomation, originsOf, revokeSite } from '../services/sites.ts';
+import { allowMessages, allowSite, forgetMessages, MESSENGER, noAutomation, originsOf, revokeSite } from '../services/sites.ts';
 import { acceptSuggestion, listSuggestions, muteSuggestions, postponeSuggestion, refreshSuggestions, rejectSuggestion } from '../services/suggestions.ts';
 
 const goal = z.object({ goal: z.string().trim().min(5, 'Cuéntame un poco más').max(4000), key: z.string().max(64).optional() });
@@ -61,7 +61,7 @@ export function controlRoutes(prefix: string, guard: typeof requireAuth | typeof
         prisma.mission.findMany({ where: { userId, status: { in: [...MISSION_OVER] } }, include: steps, orderBy: { finishedAt: 'desc' }, take: 8 }),
         prisma.approval.findMany({ where: { userId, status: 'pending', OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }, orderBy: { createdAt: 'asc' } }),
         devicesOf(userId),
-        prisma.sitePermission.findMany({ where: { userId }, orderBy: { site: 'asc' } }),
+        prisma.sitePermission.findMany({ where: { userId, site: { not: MESSENGER } }, orderBy: { site: 'asc' } }), // that one goes with Facebook's
         prisma.authorization.findMany({ where: { userId, service: { not: ON_FACEBOOK.service }, revokedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'desc' } }),
         listSuggestions(userId),
         prisma.browserJob.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: 15, select: { id: true, kind: true, site: true, status: true, error: true, createdAt: true, missionId: true } }),
@@ -187,6 +187,16 @@ export function controlRoutes(prefix: string, guard: typeof requireAuth | typeof
       return state;
     });
     app.delete(`${prefix}/facebook-auto`, async (req) => turnOff(me(req), req.ip));
+    /** Reading the chats of Messenger: apart from the rest, and until a date. */
+    app.put(`${prefix}/messenger`, async (req) => {
+      await allowMessages(me(req), parseWith(z.object({ days: z.number().int().min(1).max(90).default(30) }), req.body ?? {}).days, req.ip);
+      await wakeWaiting(me(req), ['waiting_authorization']);
+      return facebookAuto(me(req));
+    });
+    app.delete(`${prefix}/messenger`, async (req) => {
+      await forgetMessages(me(req), req.ip);
+      return facebookAuto(me(req));
+    });
     app.post(`${prefix}/facebook-auto/groups`, async (req) => ({ id: (await readMyGroups(me(req))).id }));
 
     /** The person says how it went. Nothing is noted as "member" without their word. */

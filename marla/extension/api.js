@@ -144,6 +144,10 @@ export const FACEBOOK_SITE = 'facebook.com';
 /** Private or delicate parts of Facebook: they are not opened, whatever the server says. */
 export const privateInFacebook = (path) => /^\/(messages|t|settings|privacy|checkpoint|login|recover|security|payments?|facebook_pay|ads|adsmanager|billing|accountquality|hacked|dating|friends\/requests)(\/|$)/i.test(path);
 
+/** The person's chats in Messenger: the list, or one of them. They open only for a job that carries their permission for
+ * it, which is another one, and only to be read. */
+export const chatsInFacebook = (path) => /^\/messages\/(new\/?|(e2ee\/)?t\/[\w.-]+\/?)?$/i.test(path);
+
 /** Where Juanita never works alone, whatever the server says. The same list as in the server. */
 const HANDS_OFF = {
   'facebook.com': 'ahí leo grupos y publico, con tu permiso. Comentar, reaccionar, unirte a grupos y escribir mensajes lo haces tú.',

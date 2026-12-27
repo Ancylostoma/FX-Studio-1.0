@@ -19,6 +19,7 @@ export function stepWords(step: Pick<MissionStep, 'kind' | 'title' | 'input'>, p
     case 'choose_group':
       return 'Viendo en qué grupo va';
     case 'browse':
+      if (input.messages) return 'Mirando tus mensajes';
       if (/facebook\.com\/(search\/groups|groups\/(search|discover))/.test(url)) return 'Buscando grupos';
       if (/facebook\.com\/notifications/.test(url)) return 'Mirando tus avisos';
       if (groupUrl(url)) return step.title.replace(/^Leer /, 'Leyendo ');
