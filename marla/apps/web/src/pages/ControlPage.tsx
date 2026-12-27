@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Globe, Lightbulb, MonitorCheck, Send } from 'lucide-react';
 import { SITE_LEVELS, type SiteLevel } from '@marla/shared';
 import { api, errMsg } from '../lib/api.ts';
+import { lostConnection } from '../lib/extension.ts';
 import { isNative } from '../lib/platform.ts';
 import { useI18n, type MessageKey } from '../i18n/index.tsx';
 import type { Activity, Approval, BrowserDevice, ControlOverview, Mission, Suggestion } from '../lib/types.ts';
@@ -98,7 +99,7 @@ function Now({ d }: { d: ControlOverview }) {
   const { t } = useI18n();
   // Without a browser she can hardly do anything, so connecting it goes first, and stays to say that it worked.
   // The next time it is only in the permissions.
-  const [connecting] = useState(!d.devices.length && !isNative);
+  const [connecting] = useState((!d.devices.length && !isNative) || lostConnection(d.devices));
   const active = d.missions.filter((m) => !isOver(m));
   const [last, ...older] = d.missions.filter(isOver);
   return (
@@ -246,11 +247,12 @@ function Ideas({ ideas, muted }: { ideas: Suggestion[]; muted: ControlOverview['
 function Browsers({ devices }: { devices: BrowserDevice[] }) {
   const { t } = useI18n();
   const qc = useQueryClient();
-  const [first] = useState(!devices.length); // it stays open to say that it worked
+  const [first] = useState(!devices.length || lostConnection(devices)); // it stays open to say that it worked
   const remove = useMutation({ mutationFn: (id: string) => api(`/api/extension/devices/${id}`, { method: 'DELETE' }), onSettled: () => void qc.invalidateQueries({ queryKey: ['control'] }) });
   return (
     <Card title={t('ctl.browsers')}>
       {!devices.length && <p className="mb-3 text-sm text-slate-500">{t('ctl.noBrowser')}</p>}
+      {devices.length > 0 && lostConnection(devices) && <p className="mb-3 text-sm text-amber-800 dark:text-amber-300">{t('ctl.lost')}</p>}
       <ul className="flex flex-col gap-3">
         {devices.map((d) => (
           <li key={d.id} className="text-sm">

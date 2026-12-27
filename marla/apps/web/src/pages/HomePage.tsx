@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bot, CalendarDays, CheckCircle2, Circle, ClipboardList, GitBranch, GraduationCap, Lightbulb, Mail, Megaphone, MessagesSquare, Palette, PenLine, Plug, Plus, RefreshCcw, Search, ShieldCheck, Sparkles, TriangleAlert, Users, type LucideIcon } from 'lucide-react';
 import juanita from '../assets/juanita.webp';
 import { api, errMsg } from '../lib/api.ts';
+import { lostConnection } from '../lib/extension.ts';
 import { useI18n, type MessageKey } from '../i18n/index.tsx';
 import type { BrowserDevice, ControlOverview, Conversation, Dashboard, Mission, Recent } from '../lib/types.ts';
 import { useAgent } from '../components/agent.tsx';
@@ -218,8 +219,8 @@ function AgentCard({ devices, budget, hasProvider }: { devices: BrowserDevice[];
           <li className="flex items-center gap-2 font-medium">
             <span className={`mx-0.5 h-3 w-3 shrink-0 rounded-full ${state.dot}`} aria-hidden /> {t(state.key)}
           </li>
-          {row(Boolean(browser?.online && !browser.paused), '/control?tab=perms', t(!browser ? 'home.noBrowser' : browser.paused ? 'home.browserPaused' : browser.online ? 'home.browserReady' : 'home.browserOff'))}
-          {browser && row(true, '', t('home.extension', { v: browser.version }))}
+          {row(Boolean(browser?.online && !browser.paused), '/control?tab=perms', t(!browser ? 'home.noBrowser' : browser.paused ? 'home.browserPaused' : browser.online ? 'home.browserReady' : lostConnection(devices) ? 'home.browserLost' : 'home.browserOff'))}
+          {browser?.online && row(true, '', t('home.extension', { v: browser.version }))}
           {row(hasProvider && !spent, hasProvider ? '/ai' : '/settings#providers', t(!hasProvider ? 'home.noAi' : spent ? 'home.aiSpent' : 'home.aiReady'))}
         </ul>
       </div>

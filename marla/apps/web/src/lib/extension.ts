@@ -5,6 +5,8 @@ export const extensionVersion = () => document.documentElement.dataset.marlaExte
 /** The only address where the extension shows itself. From any other one it is connected with a code. */
 export const EXTENSION_HOME = 'http://localhost:8787';
 export const hasExtension = () => Boolean(extensionVersion());
+/** The extension is in this browser, but no browser of this person is talking to Juanita: it was installed again, and has no key. */
+export const lostConnection = (devices: { online: boolean; paused: boolean }[]) => hasExtension() && !devices.some((d) => d.online || d.paused);
 /** Before 1.3 it cannot open Facebook's box, write in it and add the photos. */
 export const extensionIsOld = () => {
   const [major = 0, minor = 0] = (extensionVersion() ?? '').split('.').map(Number);

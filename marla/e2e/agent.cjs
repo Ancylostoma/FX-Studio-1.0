@@ -138,6 +138,32 @@ run('Browser agent test', async (dir, after) => {
   await app.getByRole('button', { name: 'Desconectar', exact: true }).click();
   await panel.getByRole('button', { name: 'Abrir Juanita' }).waitFor({ timeout: 45_000 });
 
+  step('installed again, it has no key: Juanita says so, and one button connects it');
+  await app.goto(`${BASE}/#/control`);
+  await app.reload();
+  await app.getByRole('button', { name: 'Conectar la extensión' }).click();
+  await app.getByText('Conectado', { exact: true }).first().waitFor();
+  await panel.evaluate(() => chrome.storage.local.clear()); // what Chrome does when it is removed and loaded again
+  const known = await app.evaluate(async () => (await (await fetch('/api/control')).json()).devices[0].id);
+  // An hour later, for the person who looks: the browser that Juanita knew has not said anything.
+  await app.route('**/api/control', async (route) => {
+    const r = await route.fetch();
+    const d = await r.json();
+    await route.fulfill({ response: r, json: { ...d, devices: d.devices.map((x) => (x.id === known ? { ...x, online: false, version: '1.5.0' } : x)) } });
+  });
+  await app.setViewportSize({ width: 1400, height: 900 });
+  await app.goto(`${BASE}/#/`);
+  await app.reload();
+  await app.getByRole('link', { name: 'Conecta la extensión' }).waitFor();
+  await app.screenshot({ path: path.join(OUT, '23-lost-connection.png') });
+  await app.getByRole('link', { name: 'Conecta la extensión' }).click();
+  await app.getByText(/está en este Chrome, pero sin conectar/).waitFor();
+  await app.getByRole('button', { name: 'Conectar la extensión' }).click();
+  await app.getByText(/^Conectada\./).waitFor();
+  await app.getByText('Conectado', { exact: true }).first().waitFor();
+  await app.goto(`${BASE}/#/`);
+  await app.getByText('Navegador listo').waitFor();
+
   /** Approves from another place (the phone, for example) while Chrome is closed. */
   async function approveFromElsewhere() {
     const login = await fetch(`${BASE}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'ana@example.com', password: process.env.E2E_PASSWORD || 'contraseña-muy-segura-1' }) });

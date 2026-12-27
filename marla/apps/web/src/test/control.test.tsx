@@ -141,6 +141,22 @@ describe('control center', () => {
     ]);
   });
 
+  it('an extension that was installed again has lost its key: it says so, with the button to connect it in view', async () => {
+    const old = { id: 'd1', name: 'Chrome en Windows', version: '1.5.0', online: false, paused: false, lastSeenAt: now, currentSite: null };
+    show({ devices: [old] });
+    await screen.findByText('No hay ningún encargo en marcha.');
+    expect(screen.queryByText('Navegadores conectados')).toBeNull(); // without the extension here, that Chrome is just closed
+    cleanup();
+    document.documentElement.dataset.marlaExtension = '1.6.1';
+    show({ devices: [old] });
+    expect(await screen.findByText(/está en este Chrome, pero sin conectar/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Conectar la extensión' }).closest('details')).toBeNull();
+    cleanup();
+    show({ devices: [{ ...old, online: true }] }, {}, 'perms');
+    expect((await screen.findByText('Conectar otro navegador')).closest('details')!.open).toBe(false);
+    delete document.documentElement.dataset.marlaExtension;
+  });
+
   it('says what it does not know about the browser instead of guessing', async () => {
     show({ devices: [{ id: 'd1', name: 'Chrome en Windows', version: '1.3.0', online: true, paused: false, lastSeenAt: now, currentSite: null }], sites: [{ id: 'p1', site: 'tienda.com', level: 'read', account: null, expiresAt: null, inChrome: false }] }, {}, 'perms');
     expect(await screen.findByText(/La web abierta no se ve/)).toBeTruthy();
