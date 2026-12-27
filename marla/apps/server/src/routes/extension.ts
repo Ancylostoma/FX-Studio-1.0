@@ -6,6 +6,7 @@ import { requireAuth, requireExtension } from '../http/auth.ts';
 import { streamEvents } from '../http/sse.ts';
 import { parseWith } from '../http/validate.ts';
 import { claimJob, finishJob, giveBack, jobResult, waitForJob } from '../services/browserJobs.ts';
+import { mediaUrl } from '../services/media.ts';
 import { createPairingCode, extensionOrigin, isOnline, pairDevice, refreshDevice, revokeDevice } from '../services/devices.ts';
 import { publishEvent } from '../services/events.ts';
 import { assistOnPage, panelInput } from '../services/facebookPanel.ts';
@@ -81,7 +82,7 @@ export async function extensionRoutes(app: FastifyInstance) {
     const [now, asks] = await Promise.all([doingNow(userId), attention(userId)]);
     // "more": there is a mission under way that needs the browser, so it is worth asking again soon.
     return {
-      job: job && { id: job.id, missionId: job.missionId, kind: job.kind, site: job.site, payload: job.payload, words: jobWords(job, now.missions) },
+      job: job && { id: job.id, missionId: job.missionId, kind: job.kind, site: job.site, payload: withPhotos(job.payload), words: jobWords(job, now.missions) },
       publication,
       more: !idle && (Boolean(job) || now.busy),
       stopped,
@@ -105,10 +106,16 @@ export async function extensionRoutes(app: FastifyInstance) {
   });
 }
 
+/** The photos of a message travel as addresses that last a while, made when the browser takes it. */
+function withPhotos(payload: unknown) {
+  const { media, ...rest } = payload as { media?: string[] };
+  return media ? { ...rest, photos: media.map((id, i) => ({ name: `foto-${i + 1}`, url: mediaUrl(id, 'publish') })) } : rest;
+}
+
 const ASKS: Record<string, string> = { plan: 'Mira el plan', approval: 'Necesito tu aprobación', manual: 'Te toca a ti', choose: '¿En qué grupo?', site: 'Falta un permiso' };
 
 /** What waits for the person, so that the extension can say it once in a notification and count it. */
 async function attention(userId: string) {
   const missions = await prisma.mission.findMany({ where: { userId, waitReason: { in: Object.keys(ASKS) } }, orderBy: { updatedAt: 'desc' }, take: 20 });
-  return missions.map((m) => ({ id: `${m.id}:${m.waitReason}:${(m.waitDetail ?? '').slice(0, 60)}`, missionId: m.id, title: ASKS[m.waitReason!]!, body: `${m.title}${m.waitDetail && m.waitReason !== 'plan' ? `: ${m.waitDetail.slice(0, 200)}` : ''}` }));
+  return missions.map((m) => ({ id: `${m.id}:${m.waitReason}:${(m.waitDetail ?? '').slice(0, 60)}`, missionId: m.id, title: m.waitReason === 'choose' && m.waitDetail?.includes('WhatsApp') ? '¿Qué chat es?' : ASKS[m.waitReason!]!, body: `${m.title}${m.waitDetail && m.waitReason !== 'plan' ? `: ${m.waitDetail.slice(0, 200)}` : ''}` }));
 }

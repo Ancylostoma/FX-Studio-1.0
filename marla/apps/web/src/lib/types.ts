@@ -155,6 +155,18 @@ export interface FacebookAuto {
   messagesUntil: string | null;
 }
 
+/** Their WhatsApp Web: to read, or also to write what they order. */
+export interface WhatsappAccess {
+  /** Null: she may not enter. */
+  until: string | null;
+  writes: boolean;
+  perDay: number;
+  usedToday: number;
+  maxPerDay: number;
+  /** Whether Chrome lets the extension in. */
+  inChrome: boolean;
+}
+
 export interface ControlOverview {
   stopped: boolean;
   missions: Mission[];
@@ -162,6 +174,7 @@ export interface ControlOverview {
   devices: BrowserDevice[];
   sites: SiteAccess[];
   authorizations: Authorization[];
+  whatsapp: WhatsappAccess;
   suggestions: Suggestion[];
   mutedSuggestions: SuggestionType[];
   browser: { id: string; kind: string; site: string; status: string; error: string | null; createdAt: string }[];

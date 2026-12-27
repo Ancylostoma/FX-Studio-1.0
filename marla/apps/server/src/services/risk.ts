@@ -34,6 +34,8 @@ export function scopeOf(a: Pick<Approval, 'action' | 'payload' | 'destination'>)
       return { service: 'mcp', action: `${a.action}:${s('tool')}`, target: a.destination };
     case 'facebook_browser.publish':
       return { service: 'facebook_browser', action: a.action, target: a.destination };
+    case 'whatsapp.send':
+      return { service: 'web.whatsapp.com', action: a.action, target: a.destination };
     case 'browser.press':
       return { service: s('site'), action: `${a.action}:${plain(s('button'))}`, target: pathOf(s('page')) };
     default:
@@ -54,6 +56,7 @@ export function riskOf(action: string, payload: Record<string, unknown>): Risk {
     case 'facebook_page.publish':
     case 'facebook_page.reply':
     case 'facebook_browser.publish':
+    case 'whatsapp.send':
     case 'github.comment':
       return 'execute';
     case 'custom_rest.request':

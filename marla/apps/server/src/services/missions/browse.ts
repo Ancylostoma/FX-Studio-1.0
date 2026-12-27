@@ -307,12 +307,12 @@ function confirmed(s: State, page: Page, level: SiteLevel, proof: string): boole
 
 const notesText = (s: State) => (s.notes.length ? `\n\nLo que vi hasta ahí:\n${s.notes.join('\n')}` : '');
 
-const waitBrowser = (known: boolean, site: string): StepResult => ({
+export const waitBrowser = (known: boolean, site: string): StepResult => ({
   is: 'wait',
   reason: 'browser',
   detail: known ? `Abre Chrome para que pueda seguir en ${site}.` : 'Conecta la extensión de Chrome para que pueda trabajar en esta web.',
 });
-const waitChrome = (site: string): StepResult => ({ is: 'wait', reason: 'site', detail: `Chrome todavía no deja a Juanita entrar en ${site}. Pulsa «Dar permiso» en el panel de la extensión.` });
+export const waitChrome = (site: string): StepResult => ({ is: 'wait', reason: 'site', detail: `Chrome todavía no deja a Juanita entrar en ${site}. Pulsa «Dar permiso» en el panel de la extensión.` });
 
 /** Takes in what the browser reported. Returns something only when the step ends or has to wait. */
 async function takeResult(s: State, job: BrowserJob, site: string): Promise<StepResult | null> {

@@ -20,6 +20,8 @@ function forPanel(raw) {
   const order = /revision de los grupos|abrelos/i.test(asked) ? 'Revisar los grupos de Facebook de la persona que se llaman Revolico y decir si hay comentarios nuevos' : '';
   const publish = /Entra en Facebook[^»"\\]*/.exec(asked)?.[0];
   const chats = /[^»"\\]*en (?:el )?Messenger[^»"\\]*/.exec(asked)?.[0].replace(/^[\s\S]*[:«]\s*/, '');
+  const whatsapp = /\[wa\][^»"\\]*/.exec(asked)?.[0];
+  if (whatsapp) return JSON.stringify({ order: whatsapp, reply: 'Voy a tu WhatsApp.', drafts: [] });
   if (chats) return JSON.stringify({ order: chats, reply: 'Voy a mirar tus mensajes.', drafts: [] });
   if (publish) return JSON.stringify({ order: publish, reply: 'Voy a ello: la publico yo.', drafts: [] });
   if (order) return JSON.stringify({ order, reply: 'Voy a ello: abro tus grupos de Revolico.', drafts: [] });
@@ -44,9 +46,23 @@ function forMissions(body) {
   const system = `${textOf(body.system)}${body.messages.filter((m) => m.role === 'system').map((m) => textOf(m.content)).join('')}`;
   const ask = textOf(body.messages.findLast((m) => m.role === 'user')?.content);
   const url = /https?:\/\/\S+/.exec(ask.slice(ask.lastIndexOf('Encargo')))?.[0];
-  const step = (kind, title, over) => ({ kind, title, instructions: title, url: '', level: '', sources: [], connector: '', topics: [], place: '', save_as: '', ...over });
+  const step = (kind, title, over) => ({ kind, title, instructions: title, url: '', level: '', sources: [], connector: '', topics: [], place: '', save_as: '', chats: [], message: '', action: '', ...over });
   const plan = (title, steps, unsupported = []) => JSON.stringify({ title, understanding: `Quieres: ${title}.`, steps, unsupported });
   if (system.includes('planificadora de Juanita')) {
+    const errand = ask.slice(ask.lastIndexOf('Encargo'));
+    if (/\[wa\]/.test(errand)) {
+      const [, who, text] = /[Dd]ile a (.+?) que (.+?)(?:\n|$)/.exec(errand) ?? [];
+      const [, tidied] = /[Aa]rchiva el chat de (.+?)(?:\n|$)/.exec(errand) ?? [];
+      const [, words] = /[Bb]usca «(.+?)»/.exec(errand) ?? [];
+      const [, from] = /escribió (\S+)/.exec(errand) ?? [];
+      const [, muted] = /[Ss]ilencia a (.+?)(?:\n|$)/.exec(errand) ?? [];
+      const order = tidied ?? muted;
+      const steps = [
+        ...(who ? who.split(/, | y a /).map((w) => step('send_whatsapp', `Escribir a ${w}`, { chats: [w], message: `${text[0].toUpperCase()}${text.slice(1)}` })) : []),
+        ...(order ? [step('tidy_whatsapp', 'Ordenar el chat', { chats: [order], action: tidied ? 'archive' : 'mute' })] : []),
+      ];
+      return plan('Tu WhatsApp', steps.length ? steps : [step('read_whatsapp', 'Mirar tu WhatsApp', { chats: from ? [from] : [], topics: words ? [words] : [] })]);
+    }
     if (/en Messenger/.test(ask.slice(ask.lastIndexOf('Encargo')))) return plan('Mensajes de Messenger', [step('browse', 'Mirar los mensajes', { url: 'https://www.facebook.com/messages/', level: 'read' })]);
     // It picks one of the two groups with that name: the server has to see that the person did not say which.
     if (/grupo de pokemon/.test(ask)) return plan('Ofrecer en Pokémon', [step('think', 'Escribir la publicación'), step('publish_facebook', 'Publicar', { connector: /(g\d+) = Pok/.exec(ask)[1] })]);
@@ -65,6 +81,8 @@ function forMissions(body) {
     if (/Escríbeles/.test(ask)) return plan('Preguntar a la tienda', [step('browse', 'Escribir a la tienda', { url, level: 'execute' })]);
     return plan('Lavadoras de la tienda', [step('browse', 'Buscar las lavadoras', { url, level: 'read' }), step('think', 'Ordenarlas por precio')]);
   }
+  // What it was given, so that the test sees what reached the AI and what did not.
+  if (system.includes('mirar su propio WhatsApp')) return JSON.stringify({ text: ask.slice(ask.indexOf('<chats>') + 8, ask.indexOf('</chats>')).trim().replace(/\n+/g, ' / ') });
   if (system.includes('Manejas el navegador de Juanita')) {
     const act = (o) => JSON.stringify({ do: '', ref: '', value: '', note: '', why: '', text: '', items: [], proof: '', ...o });
     const ref = (role, name) => new RegExp(`(e\\d+) ${role} «${name}»(?: = «([^»]*)»)?`).exec(ask);

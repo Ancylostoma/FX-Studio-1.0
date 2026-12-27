@@ -10,7 +10,7 @@ import { letGo } from '../publications.ts';
 import { initialNextRun } from '../scheduler.ts';
 import { FACEBOOK } from '../sites.ts';
 import { MY_GROUPS_URL, type StepInput } from './plan.ts';
-import { pause } from './run.ts';
+import { OUTSIDE, pause } from './run.ts';
 import type { Item, StepOutput } from './types.ts';
 import { wakeMission } from './wake.ts';
 
@@ -123,8 +123,8 @@ export async function retryMission(userId: string, id: string) {
   const from = m.steps.find((s) => s.status === 'failed' || (s.status === 'completed' && s.verified === false));
   if (!from) throw conflict('No hay ningún paso que repetir.');
   // Every reading that failed, and what was concluded without them. A post that came out is never touched.
-  const published = m.steps.some((s) => s.kind.startsWith('publish_'));
-  const again = m.steps.filter((s) => s.position === from.position || (s.position > from.position && ((s.status === 'skipped' && s.error) || (from.kind === 'browse' && !published && (s.status === 'failed' || ['think', 'save'].includes(s.kind))))));
+  const published = m.steps.some((s) => OUTSIDE.includes(s.kind));
+  const again = m.steps.filter((s) => s.position === from.position || (s.position > from.position && ((s.status === 'skipped' && s.error) || (from.kind === 'send_whatsapp' && s.kind === from.kind && s.status === 'failed') || (from.kind === 'browse' && !published && (s.status === 'failed' || ['think', 'save'].includes(s.kind))))));
   await prisma.$transaction([
     prisma.missionStep.updateMany({ where: { id: { in: again.map((s) => s.id) } }, data: { status: 'created', state: {}, error: null, verified: null, startedAt: null, finishedAt: null, attempts: { increment: 1 } } }),
     prisma.mission.update({ where: { id }, data: { status: 'ready', error: null, result: null, finishedAt: null, attempts: { increment: 1 }, nextCheckAt: new Date() } }),

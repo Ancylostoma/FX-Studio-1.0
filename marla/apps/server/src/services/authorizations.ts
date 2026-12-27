@@ -12,10 +12,13 @@ import { scopeOf } from './risk.ts';
  * times in total and per day, until a date. Anything that differs in one of those asks again.
  * Deleting, paying, sharing or changing permissions can never be authorized in advance.
  *
- * «Facebook automático» (facebookAuto.ts) is one of these rules, for every place of the person in Facebook. It
- * is only looked at when the person ordered that publication with their own words. */
+ * «Facebook automático» (facebookAuto.ts) is one of these rules, for every place of the person in Facebook, and
+ * writing in WhatsApp (whatsapp.ts) is another, for the chats that they name. These two are only looked at when the
+ * person ordered that publication, or that message, with their own words. */
 
 export const ON_FACEBOOK = { service: 'facebook', action: 'facebook.publish', target: '*' } as const;
+export const ON_WHATSAPP = { service: 'web.whatsapp.com', action: 'whatsapp.send', target: '*' } as const;
+type Wide = typeof ON_FACEBOOK | typeof ON_WHATSAPP;
 
 export const MAX_DAYS = 90;
 export const MAX_COUNT = 200;
@@ -81,26 +84,29 @@ export async function authorizeLike(userId: string, approval: Approval, input: z
   return row;
 }
 
-const PUBLISHES_ON_FACEBOOK = ['facebook_page.publish', 'facebook_browser.publish'];
+const WIDE: Record<string, Wide> = { 'facebook_page.publish': ON_FACEBOOK, 'facebook_browser.publish': ON_FACEBOOK, 'whatsapp.send': ON_WHATSAPP };
 
+/** One of the two wide rules of the person, if it is on. */
+export const wideRule = (userId: string, wide: Wide, now = new Date()) =>
+  prisma.authorization.findFirst({ where: { userId, ...wide, revokedAt: null, expiresAt: { gt: now } }, orderBy: { createdAt: 'desc' } });
 /** The person's «Facebook automático», if it is on. */
-export const facebookRule = (userId: string, now = new Date()) =>
-  prisma.authorization.findFirst({ where: { userId, ...ON_FACEBOOK, revokedAt: null, expiresAt: { gt: now } }, orderBy: { createdAt: 'desc' } });
+export const facebookRule = (userId: string, now = new Date()) => wideRule(userId, ON_FACEBOOK, now);
 
 /** What came out with it in the last day. Turning it off and on again does not start a new count. */
-export const usedOnFacebook = async (userId: string, now = new Date(), db: Pick<typeof prisma, 'authorization' | 'approval'> = prisma) => {
-  const rules = await db.authorization.findMany({ where: { userId, ...ON_FACEBOOK }, select: { id: true } });
+export const usedWith = async (userId: string, wide: Wide, now = new Date(), db: Pick<typeof prisma, 'authorization' | 'approval'> = prisma) => {
+  const rules = await db.authorization.findMany({ where: { userId, ...wide }, select: { id: true } });
   return db.approval.count({ where: { userId, authorizationId: { in: rules.map((r) => r.id) }, decidedAt: { gt: new Date(now.getTime() - 86400_000) } } });
 };
+export const usedOnFacebook = (userId: string, now = new Date()) => usedWith(userId, ON_FACEBOOK, now);
 
 /**
  * Uses one turn of a rule that covers this action, or returns null. Two at once cannot pass the limit.
- * `ordered`: the person asked for this publication with their own words, so «Facebook automático» counts.
+ * `ordered`: the person asked for this with their own words, so the wide rule of that place counts.
  */
 export async function useAuthorization(approval: Approval, now = new Date(), ordered = false): Promise<Authorization | null> {
   if (approval.risk === 'sensitive') return null;
   const scope = scopeOf(approval);
-  const wide = ordered && PUBLISHES_ON_FACEBOOK.includes(approval.action);
+  const wide = ordered ? WIDE[approval.action] : undefined;
   const user = await prisma.user.findUniqueOrThrow({ where: { id: approval.userId } });
   if (user.automationStopped) return null;
   return prisma.$transaction(async (tx) => {
@@ -108,13 +114,13 @@ export async function useAuthorization(approval: Approval, now = new Date(), ord
       SELECT "id" FROM "Authorization"
       WHERE "userId" = ${approval.userId}
         AND (("service" = ${scope.service} AND "action" = ${scope.action} AND "target" = ${scope.target} AND "account" = ${approval.targetAccount})
-          OR (${wide} AND "service" = ${ON_FACEBOOK.service} AND "action" = ${ON_FACEBOOK.action}))
+          OR (${Boolean(wide)} AND "service" = ${wide?.service ?? ''} AND "action" = ${wide?.action ?? ''} AND "target" = '*'))
         AND "revokedAt" IS NULL AND "expiresAt" > ${now} AND "usedCount" < "maxCount"
       ORDER BY "createdAt" FOR UPDATE`;
     for (const { id } of ids) {
       const rule = await tx.authorization.findUniqueOrThrow({ where: { id } });
       if (!meets(asObject<Conditions>(rule.conditions), asObject<Record<string, unknown>>(approval.payload), user.timezone, now)) continue;
-      const today = rule.service === ON_FACEBOOK.service ? await usedOnFacebook(approval.userId, now, tx) : await tx.approval.count({ where: { authorizationId: id, decidedAt: { gt: new Date(now.getTime() - 86400_000) } } });
+      const today = wide && rule.target === '*' ? await usedWith(approval.userId, wide, now, tx) : await tx.approval.count({ where: { authorizationId: id, decidedAt: { gt: new Date(now.getTime() - 86400_000) } } });
       if (today >= rule.perDay) continue;
       const claimed = await tx.approval.updateMany({ where: { id: approval.id, status: 'pending' }, data: { authorizationId: id, decidedAt: now } });
       if (!claimed.count) return null;

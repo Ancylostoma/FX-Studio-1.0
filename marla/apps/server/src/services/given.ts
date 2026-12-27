@@ -1,6 +1,6 @@
 import { prisma } from '../db.ts';
 import { unknownNumbers } from './ads.ts';
-import { askedFor, refuses } from './intent.ts';
+import { askedFor, ordersMessage, refuses } from './intent.ts';
 
 /* What can go out in the person's name without them looking at it: only facts that came from them. A phone,
  * a price or a link that was read in somebody else's post, or that the model made up, is stopped here. */
@@ -33,7 +33,7 @@ export async function wordsOfOrder(conversationId: string, history: { role: stri
     const before = said[i--];
     if (!asked || !before) break;
     words.unshift(before.content);
-    if (askedFor(before.content) !== 'publish') continue;
+    if (askedFor(before.content) !== 'publish' && !ordersMessage(before.content)) continue;
     if (before.createdAt.getTime() < Date.now() - 86400_000) break;
     const since = { conversationId, createdAt: { gt: before.createdAt } };
     const [publications, missions] = await Promise.all([prisma.publication.count({ where: { ...since, status: { notIn: DRAFTS } } }), prisma.mission.count({ where: since })]);

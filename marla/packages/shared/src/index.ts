@@ -33,8 +33,12 @@ export type MissionStatus = (typeof MISSION_STATUSES)[number];
 export const MISSION_OVER: readonly MissionStatus[] = ['completed', 'partially_completed', 'failed', 'cancelled'];
 
 /** What a plan can be made of. Nothing outside this list can be planned or run. */
-export const STEP_KINDS = ['gather', 'check', 'browse', 'by_hand', 'think', 'compare_groups', 'my_groups', 'choose_group', 'save', 'publish_page', 'publish_facebook'] as const;
+export const STEP_KINDS = ['gather', 'check', 'browse', 'by_hand', 'think', 'compare_groups', 'my_groups', 'choose_group', 'save', 'publish_page', 'publish_facebook', 'read_whatsapp', 'send_whatsapp', 'tidy_whatsapp'] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
+
+/** What can be done to a chat of WhatsApp besides reading it and writing in it. All of it can be undone. */
+export const TIDY = ['archive', 'pin', 'unpin', 'mute', 'unmute', 'read', 'unread'] as const;
+export type Tidy = (typeof TIDY)[number];
 
 /** How far Juanita may go on a site: look, write without sending, or press buttons with approval. */
 export const SITE_LEVELS = ['read', 'prepare', 'execute'] as const;

@@ -141,6 +141,8 @@ export async function listen(onEvent, signal) {
 /* ------------------------------ Sites ------------------------------ */
 
 export const FACEBOOK_SITE = 'facebook.com';
+/** The person's WhatsApp Web. It has jobs of its own, with a permission of its own, and no others can enter there. */
+export const WHATSAPP_SITE = 'web.whatsapp.com';
 /** Private or delicate parts of Facebook: they are not opened, whatever the server says. */
 export const privateInFacebook = (path) => /^\/(messages|t|settings|privacy|checkpoint|login|recover|security|payments?|facebook_pay|ads|adsmanager|billing|accountquality|hacked|dating|friends\/requests)(\/|$)/i.test(path);
 
@@ -151,7 +153,8 @@ export const chatsInFacebook = (path) => /^\/messages\/(new\/?|(e2ee\/)?t\/[\w.-
 /** Where Juanita never works alone, whatever the server says. The same list as in the server. */
 const HANDS_OFF = {
   'facebook.com': 'ahí leo grupos y publico, con tu permiso. Comentar, reaccionar, unirte a grupos y escribir mensajes lo haces tú.',
-  'fb.com messenger.com instagram.com threads.com threads.net whatsapp.com meta.com': 'Meta no permite que los programas trabajen ahí por ti.',
+  'fb.com messenger.com instagram.com threads.com threads.net meta.com': 'Meta no permite que los programas trabajen ahí por ti.',
+  'whatsapp.com': 'tiene un permiso aparte. Actívalo arriba, en «WhatsApp», y pídemelo.',
   'revolico.com': 'prohíbe publicar y renovar con programas. Ahí te relleno el formulario y publicas tú.',
   'accounts.google.com login.microsoftonline.com appleid.apple.com paypal.com stripe.com binance.com coinbase.com': 'es un sitio de identidad o de dinero. Hazlo tú en su página.',
 };
@@ -170,7 +173,7 @@ export function siteOf(url) {
     return null;
   }
 }
-export const originsOf = (site) => (local(site) ? [`http://${site}/*`] : [`https://${site}/*`, `https://www.${site}/*`]);
+export const originsOf = (site) => (local(site) ? [`http://${site}/*`] : site === WHATSAPP_SITE ? [`https://${site}/*`] : [`https://${site}/*`, `https://www.${site}/*`]);
 /** Chrome gives the plain name or the one with www: either one is enough. */
 export async function chromeAllows(site) {
   const { origins = [] } = await chrome.permissions.getAll();

@@ -31,3 +31,33 @@ export function askedFor(words: string): Intent {
 export const refuses = (words: string) => /^\W*(no|nada|espera|todavia no|aun no|mejor (no|espera)|cancela\w*|olvida\w*|deja(lo|la)?|para(lo|la)?|stop|wait)\b/.test(plain(words)) || NOT_YET.test(plain(words));
 
 export const atMost = (wanted: Intent, words: string): Intent => ORDER[Math.min(ORDER.indexOf(wanted), ORDER.indexOf(askedFor(words)))]!;
+
+/* ------------------------------ WhatsApp ------------------------------ */
+
+const bare = (s: string) => plain(s.replace(/[;\n]+/g, '. ')).replace(/[^\p{L}\p{N}\s.+]/gu, ' ');
+const WHATSAPP = String.raw`\b(?:wh?a[tsh]{1,3}a{1,2}p+|gua[ts]{1,2}ap+|wpp|wsp)\w{0,4}\b`;
+const NAMED = new RegExp(WHATSAPP);
+/** "whatsapp", and also "whatsap", "wasap", "guasap", "wpp"… */
+export const mentionsWhatsapp = (order: string) => NAMED.test(bare(order));
+
+/** How an ad says where to reach the person, or what others did: "escríbanme", "¿qué me escribió?". Neither is an order. */
+const OTHERS = /\b(?:escrib|contact|envi|mand|llam|dej|habl|contest|respond|avis)\w*(?:me|nos)\b|\b(?:me|nos) (?:ha\w* )?(?:escrib|envi|mand|contest|respond|avis|pregunt)\w*/g;
+/** "mándale", "envíaselo", "escribirle", "que le contestes", "dile"… and not "contestó" or "mandó". */
+const SEND = /\b(?:(?:re)?envi|mand|contest|avis|pregunt|felicit|salud)(?:a|ar|e|es)(?:le|les|sel[oa]s?|l[oa]s?)?\b|\b(?:escrib|respond)(?:e|er|ir|a|as)(?:le|les|sel[oa]s?|l[oa]s?)?\b|\b(?:di|decir|recuerda|recordar|pasa|pasar|comparte|compartir)(?:les?|sel[oa]s?)\b|\b(?:send|reply|tell|write|forward|text) (?!me\b)\w+/;
+/** "míralos sin contestar", "no le escribas". */
+const DO_NOT = /\b(?:no|sin|nunca|don t|not|without)\b(?: \w+){0,2} (?:(?:re)?envi|mand|escrib|contest|respond|avis|send|repl|writ)\w*/g;
+/** Whether they ordered to write to somebody. */
+export const ordersMessage = (order: string) => SEND.test(bare(order).replace(OTHERS, ' ').replace(DO_NOT, ' '));
+
+const LOOK = String.raw`\b(?:revis|le[ea]|mir|ver\b|abr[ei]|entra|cheq|busc|resum|hay\b|tengo|quien|que\b|dime|dijo|check|read|open|any)\w*`;
+const LOOKS = new RegExp(String.raw`${LOOK}(?:(?!escrib[ae]|contact|interesad|public)[^.]){0,70}?${WHATSAPP}|${WHATSAPP}(?:(?!escrib[ae]|contact|interesad|public)[^.]){0,40}?${LOOK}`);
+/** Asked to look there: «¿tengo WhatsApps nuevos?», «revisa mi wasap». */
+export const asksForWhatsapp = (order: string) => LOOKS.test(bare(order).replace(/\b(?:escrib|contact|llam)\w*(?:me|nos)\b/g, ' contact '));
+
+const ELSEWHERE = /\b(?:mess?enger|facebook|face|correo|e ?mail|gmail|sms|telegram|instagram|comentari\w*)\b/;
+/** To write to somebody without saying where means WhatsApp, which is the only place where Juanita writes to people. */
+export const meansWhatsapp = (order: string) => mentionsWhatsapp(order) || (ordersMessage(order) && !ELSEWHERE.test(bare(order)));
+
+/** They ordered to read what is unread, although the others will see it. Looking whether there is something new is not that. */
+export const opensUnread = (order: string) =>
+  /\b(?:le(?:e|er|eme|erme|elos|eras)|abr[ei]\w*|resum\w+|contesta\w*|respond[ea]\w*|read|open)\b[^.]{0,50}(?:sin leer|no leid|pendientes?\b|sin contestar|sin responder|unread)/.test(bare(order));

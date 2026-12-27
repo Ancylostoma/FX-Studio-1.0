@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MISSION_OVER, type MissionStatus } from '@marla/shared';
 import { AlertTriangle, Check, Circle, CircleDot, ExternalLink, Minus, X } from 'lucide-react';
 import { api, errMsg } from '../lib/api.ts';
 import { wakeExtension } from '../lib/extension.ts';
 import { useI18n, type MessageKey } from '../i18n/index.tsx';
-import type { Approval, FoundItem, Mission, MissionStep } from '../lib/types.ts';
+import type { Approval, ControlOverview, FoundItem, Mission, MissionStep } from '../lib/types.ts';
 import { ApprovalCard } from './approval.tsx';
 import { Badge, Button, Card, Field, type Tone } from './ui.tsx';
 
@@ -52,6 +52,44 @@ export function AllowMessenger({ act }: { act: ReturnType<typeof useControl> }) 
   );
 }
 
+/** The same for WhatsApp, where she may also write: what it can cost comes first. */
+export function AllowWhatsapp({ act, reads }: { act: ReturnType<typeof useControl>; reads?: boolean }) {
+  const { t } = useI18n();
+  const allow = (write: boolean) => () => act.mutate({ path: 'whatsapp', method: 'PUT', body: { write, days: MESSAGES_DAYS } }, { onSuccess: wakeExtension });
+  return (
+    <div className="flex flex-col gap-2 text-sm">
+      {!reads && (
+        <>
+          <p>{t('wa.what')}</p>
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-xs text-slate-600 dark:text-slate-300">
+            <li className="text-amber-800 dark:text-amber-300">{t('wa.risk')}</li>
+            <li className="text-amber-800 dark:text-amber-300">{t('msg.ai')}</li>
+            <li>{t('wa.seen')}</li>
+            <li>{t('wa.never')}</li>
+          </ul>
+        </>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="primary" disabled={act.isPending} onClick={allow(true)}>
+          {t('wa.write', { days: MESSAGES_DAYS })}
+        </Button>
+        {!reads && (
+          <Button disabled={act.isPending} onClick={allow(false)}>
+            {t('mis.readOnly')}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** In a mission that waits for it: the button for what is missing, and none when it is only Chrome's part. */
+function WhatsappHere({ act }: { act: ReturnType<typeof useControl> }) {
+  const q = useQuery({ queryKey: ['control'], queryFn: () => api<ControlOverview>('/api/control') });
+  const w = q.data?.whatsapp;
+  return w && !w.writes && (!w.until || w.inChrome) ? <AllowWhatsapp act={act} reads={Boolean(w.until)} /> : null;
+}
+
 function StepIcon({ s }: { s: MissionStep }) {
   const { t } = useI18n();
   const [Icon, tone] = s.status === 'completed' ? ([Check, 'text-emerald-600'] as const) : s.status === 'failed' ? ([X, 'text-red-600'] as const) : s.status === 'created' ? ([Circle, 'text-slate-400'] as const) : pending(s) ? ([CircleDot, 'text-brand-600'] as const) : ([Minus, 'text-slate-400'] as const);
@@ -65,7 +103,7 @@ function Steps({ steps, skip, onSkip, full }: { steps: MissionStep[]; skip?: str
       {steps.map((s) => {
         const text = (
           <span className="min-w-0 break-words">
-            {s.title} <span className="text-xs text-slate-500">({!s.input.site && s.level !== 'manual' ? t('mis.inside') : `${s.input.site ? `${s.input.site}: ` : ''}${t(`mis.level.${s.level}` as MessageKey)}`})</span>
+            {s.title} <span className="text-xs text-slate-500">({s.input.site === 'web.whatsapp.com' ? t('mis.whatsapp') : !s.input.site && s.level !== 'manual' ? t('mis.inside') : `${s.input.site ? `${s.input.site}: ` : ''}${t(`mis.level.${s.level}` as MessageKey)}`})</span>
           </span>
         );
         return (
@@ -159,9 +197,12 @@ function Which({ m, step, act }: { m: Mission; step: MissionStep; act: ReturnTyp
             {o.name}
           </Button>
         ))}
-        <Button variant="primary" loading={act.isPending} onClick={pick(options.map((o) => o.id))}>
-          {t('mis.inAll')}
-        </Button>
+        {/* A message goes to one chat: the one that they say. */}
+        {step.kind === 'choose_group' && (
+          <Button variant="primary" loading={act.isPending} onClick={pick(options.map((o) => o.id))}>
+            {t('mis.inAll')}
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -218,6 +259,7 @@ export function MissionCard({ m, approvals, full }: { m: Mission; approvals: App
   const done = m.steps.filter((s) => s.status === 'completed').length;
   const over = isOver(m);
   const onMessenger = m.waitReason === 'site' && step?.input.messages === true;
+  const onWhatsapp = m.waitReason === 'site' && step?.input.site === 'web.whatsapp.com';
   const onFacebook = m.waitReason === 'site' && !onMessenger && step?.input.site === 'facebook.com';
   const button = (label: MessageKey, name: string, opts: { body?: unknown; variant?: 'primary' } = {}): ReactNode => (
     <Button key={name} size="sm" variant={opts.variant} disabled={act.isPending} onClick={go(name, opts.body)}>
@@ -247,7 +289,8 @@ export function MissionCard({ m, approvals, full }: { m: Mission; approvals: App
                 </div>
               )}
               {onMessenger && <AllowMessenger act={act} />}
-              {m.waitReason === 'site' && step?.input.site && !onFacebook && !onMessenger && (
+              {onWhatsapp && <WhatsappHere act={act} />}
+              {m.waitReason === 'site' && step?.input.site && !onFacebook && !onMessenger && !onWhatsapp && (
                 <>
                   <Button variant="primary" className="self-start" loading={act.isPending} onClick={() => act.mutate({ path: 'sites', body: { site: step.input.site, level: step.level } })}>
                     {t('mis.allow', { site: step.input.site, level: t(`mis.level.${step.level}` as MessageKey) })}

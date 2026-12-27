@@ -9,10 +9,12 @@ import { wakeMission } from './missions/wake.ts';
 
 /* What Juanita asks the browser to do, one thing at a time. The extension takes a job, does it and
  * reports. Opening and writing can be repeated if the browser goes away halfway; pressing a button
- * cannot: nobody knows whether it was pressed, so it is never tried twice. */
+ * or sending a message cannot: nobody knows whether it was done, so it is never tried twice. */
 
 const LEASE_MS = 120_000;
 const TRIES = 3;
+/** What cannot be taken back nor done twice. */
+const ONCE = ['press', 'message'];
 
 const clip = (n: number) => z.string().transform((s) => s.slice(0, n));
 const element = z.object({
@@ -49,14 +51,18 @@ export const jobResult = z.object({
   page: pageInput.nullish(),
   /** Read back from the box after writing in it. */
   value: clip(5000).nullish(),
+  /** In WhatsApp: the chats that its list, or its search, shows. `message`: it is a message that has those words. */
+  chats: z.array(z.object({ name: clip(150), unread: z.boolean().default(false), says: clip(400), message: z.boolean().default(false) })).max(80).nullish(),
 });
+export type Chat = NonNullable<z.infer<typeof jobResult>['chats']>[number];
 export type JobResult = z.infer<typeof jobResult>;
 
 export interface NewJob {
   userId: string;
   missionId: string;
   stepId: string;
-  kind: 'open' | 'fill' | 'press';
+  /** `chats`, `message` and `tidy` are of WhatsApp: looking at the list or at one chat, writing in one, and putting it in order. */
+  kind: 'open' | 'fill' | 'press' | 'chats' | 'message' | 'tidy';
   site: string;
   payload: Record<string, unknown>;
   key: string;
@@ -126,7 +132,7 @@ export async function waitForJob(device: BrowserDevice, seconds: number, gone: (
   }
 }
 
-const VERB = { open: 'Abrí', fill: 'Escribí en', press: 'Pulsé un botón en' } as const;
+const VERB = { open: 'Abrí', fill: 'Escribí en', press: 'Pulsé un botón en', chats: 'Miré', message: 'Mandé un mensaje en', tidy: 'Ordené un chat en' } as const;
 
 export async function finishJob(device: BrowserDevice, id: string, result: JobResult) {
   const job = await prisma.browserJob.findFirst({ where: { id, userId: device.userId, deviceId: device.id } });
@@ -134,9 +140,9 @@ export async function finishJob(device: BrowserDevice, id: string, result: JobRe
   if (['done', 'failed'].includes(job.status)) return { ok: true, repeated: true }; // the first report counts
   if (job.status === 'cancelled') {
     // It was stopped while the browser was at it. If the button was already pressed, the person must know.
-    if (result.ok && job.kind === 'press' && !job.result) {
+    if (result.ok && ONCE.includes(job.kind) && !job.result) {
       await prisma.browserJob.update({ where: { id }, data: { result: { ok: true } } });
-      await recordActivity({ userId: job.userId, missionId: job.missionId, type: 'browser.done', summary: `Cuando paraste, ya había pulsado el botón en ${job.site}`, connector: 'browser' });
+      await recordActivity({ userId: job.userId, missionId: job.missionId, type: 'browser.done', summary: job.kind === 'message' ? 'Cuando paraste, el mensaje de WhatsApp ya había salido' : `Cuando paraste, ya había pulsado el botón en ${job.site}`, connector: 'browser' });
     }
     return { ok: true, cancelled: true };
   }
@@ -165,10 +171,10 @@ export async function recoverJobs(now = new Date()) {
   const lost = await prisma.browserJob.findMany({ where: { status: 'leased', leaseUntil: { lt: now } } });
   for (const job of lost) {
     const data =
-      job.kind === 'press'
+      ONCE.includes(job.kind)
         ? { status: 'uncertain', error: 'El navegador se fue justo al pulsar', finishedAt: now }
         : job.attempts < TRIES
-          ? { status: 'queued', deviceId: job.kind === 'open' ? null : job.deviceId }
+          ? { status: 'queued', deviceId: job.kind === 'fill' ? job.deviceId : null }
           : { status: 'failed', error: 'El navegador no respondió', finishedAt: now };
     const r = await prisma.browserJob.updateMany({ where: { id: job.id, status: 'leased' }, data: { ...data, leaseUntil: null } });
     if (r.count) await wakeMission(job.missionId);
@@ -176,5 +182,5 @@ export async function recoverJobs(now = new Date()) {
   return lost.length;
 }
 
-export const cancelJobs = (where: { userId?: string; missionId?: string }, reason: string) =>
+export const cancelJobs = (where: { id?: string; userId?: string; missionId?: string }, reason: string) =>
   prisma.browserJob.updateMany({ where: { ...where, status: { in: ['queued', 'leased'] } }, data: { status: 'cancelled', error: reason, finishedAt: new Date(), leaseUntil: null } });

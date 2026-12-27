@@ -8,7 +8,7 @@ import { ProviderError } from '../../ai/types.ts';
 import { audit, recordActivity } from '../audit.ts';
 import { BudgetError } from '../budget.ts';
 import { publishEvent } from '../events.ts';
-import { askedFor } from '../intent.ts';
+import { askedFor, ordersMessage } from '../intent.ts';
 import { notify } from '../notifications.ts';
 import { suggestNext } from '../suggestions.ts';
 import { tellConversation } from '../telling.ts';
@@ -24,6 +24,9 @@ import { wakeMission } from './wake.ts';
 const LEASE_MS = 60_000;
 /** Waits between tries after a temporary failure. */
 const RETRY_MS = [30_000, 3 * 60_000];
+/** What is done outside, in one place each time: that one does not come out says nothing of the others. */
+export const OUTSIDE: string[] = ['publish_page', 'publish_facebook', 'send_whatsapp', 'tidy_whatsapp'];
+const READINGS = ['browse', 'read_whatsapp'];
 const FINISHED_STEP = ['completed', 'skipped', 'failed', 'cancelled'];
 
 async function acquire(id: string, lease: string) {
@@ -115,11 +118,11 @@ async function turn(m: MissionWithSteps, lease: string): Promise<boolean> {
       await saveStep({ status: 'failed', error: r.error.slice(0, 600), state: {}, finishedAt: new Date() }); // the text of the page is not kept
       await recordActivity({ userId: m.userId, missionId: m.id, type: 'mission.failed_step', summary: `${step.title}: ${r.error.slice(0, 300)}` });
       // One page that cannot be read does not stop the reading of the others, nor telling what was seen in them.
-      if (['browse', 'my_groups'].includes(step.kind) && m.steps.some((s) => s.id !== step.id && s.kind === 'browse' && (s.status === 'completed' || (s.status === 'created' && (step.kind === 'my_groups' || (s.input as StepInput).groups === undefined))))) return true;
+      if (['my_groups', ...READINGS].includes(step.kind) && m.steps.some((s) => s.id !== step.id && READINGS.includes(s.kind) && (s.status === 'completed' || (s.status === 'created' && (step.kind === 'my_groups' || (s.input as StepInput).groups === undefined))))) return true;
       // The list could not be read now, but Juanita has the one from before.
       if (step.kind === 'my_groups' && m.steps.some((s) => s.kind === 'choose_group' && s.status === 'created')) return true;
       // Otherwise the rest counted on this step. Publishing in one place does not depend on having done it in another.
-      await prisma.missionStep.updateMany({ where: { missionId: m.id, status: 'created', ...(step.kind.startsWith('publish_') ? { kind: { notIn: ['publish_page', 'publish_facebook'] } } : {}) }, data: { status: 'skipped', error: 'No se hizo porque falló un paso anterior.' } });
+      await prisma.missionStep.updateMany({ where: { missionId: m.id, status: 'created', ...(OUTSIDE.includes(step.kind) ? { kind: { notIn: OUTSIDE } } : {}) }, data: { status: 'skipped', error: 'No se hizo porque falló un paso anterior.' } });
       return true;
   }
 }
@@ -128,9 +131,12 @@ async function turn(m: MissionWithSteps, lease: string): Promise<boolean> {
  * What the person ordered with their own words starts without asking them to accept the plan: the order is the
  * yes. It does not open any door. Each step still needs the permission of its site, each button its approval, and
  * each post its approval or «Facebook automático»; where one is missing, it stops there and asks for that.
- * What Juanita suggested, or publishing when nobody spoke of publishing, waits for a yes.
+ * What Juanita suggested, or publishing or writing to somebody when nobody spoke of it, waits for a yes.
  */
-const startsAlone = (m: Mission, p: Plan) => Boolean(m.words) && (!p.steps.some((s) => s.kind.startsWith('publish_')) || askedFor(m.words!) === 'publish');
+const startsAlone = (m: Mission, p: Plan) =>
+  Boolean(m.words) &&
+  (!p.steps.some((s) => s.kind.startsWith('publish_')) || askedFor(m.words!) === 'publish') &&
+  (!p.steps.some((s) => s.kind === 'send_whatsapp') || ordersMessage(m.words!));
 
 async function plan(m: MissionWithSteps, lease: string): Promise<boolean> {
   await change(m, lease, { status: 'planning', nextCheckAt: new Date(Date.now() + LEASE_MS) });
@@ -187,7 +193,7 @@ const CALL: Partial<Record<string, { title: string; kind: 'alert' | 'approval' }
 async function wait(m: Mission, lease: string, r: Extract<StepResult, { is: 'wait' }>, where: string, status: MissionStatus = WAITING[r.reason]) {
   const minute = new Date(Date.now() + 60_000);
   await change(m, lease, { status, waitReason: r.reason, waitDetail: r.detail.slice(0, 600), nextCheckAt: r.reason === 'manual' || r.reason === 'choose' ? null : r.until && r.reason !== 'approval' ? r.until : minute });
-  const call = CALL[r.reason];
+  const call = r.reason === 'choose' && r.detail.includes('WhatsApp') ? { ...CALL.choose!, title: '¿Qué chat es?' } : CALL[r.reason];
   // One notice for each thing, not one per minute. Approvals send their own.
   if (call) await notify({ userId: m.userId, kind: call.kind, title: call.title, body: `${m.title}: ${r.detail}`, link: `/control/${m.id}`, important: r.reason !== 'budget', dedupeKey: `mission:${m.id}:${where}:${r.reason}:${r.detail}`.slice(0, 190) });
 }
@@ -200,15 +206,17 @@ async function finish(m: MissionWithSteps, lease: string) {
   const unsure = ok.filter((s) => s.verified === false);
   const outs = ok.map((s) => ({ kind: s.kind, out: s.output as unknown as StepOutput }));
   // What the person wants to read is the last thing written for them, not "I saved it".
-  const main = outs.findLast((o) => o.out.text && ['think', 'save', 'compare_groups', 'my_groups', 'browse', 'publish_page', 'publish_facebook'].includes(o.kind)) ?? outs.at(-1);
+  const main = outs.findLast((o) => o.out.text && ['think', 'save', 'compare_groups', 'my_groups', 'browse', 'read_whatsapp', ...OUTSIDE].includes(o.kind)) ?? outs.at(-1);
   // Several places: how it went in each one, and then what was published.
-  const posts = m.steps.filter((s) => s.kind.startsWith('publish_') && (s.status === 'completed' || s.status === 'failed'));
-  const wrote = posts.length ? outs.findLast((o) => o.kind === 'think')?.out.text : undefined;
-  const result = posts.length ? [posts.flatMap((s) => (s.status === 'completed' ? [(s.output as unknown as StepOutput).text] : [])).join('\n'), wrote && `El texto:\n${wrote}`].filter(Boolean).join('\n\n') : main?.out.text;
+  const posts = m.steps.filter((s) => OUTSIDE.includes(s.kind) && (s.status === 'completed' || s.status === 'failed'));
+  const wrote = posts.some((s) => s.kind.startsWith('publish_')) ? outs.findLast((o) => o.kind === 'think')?.out.text : undefined;
+  const chats = outs.findLast((o) => o.kind === 'read_whatsapp')?.out.text;
+  const result = posts.length ? [posts.flatMap((s) => (s.status === 'completed' ? [(s.output as unknown as StepOutput).text] : [])).join('\n'), wrote && `El texto:\n${wrote}`, chats].filter(Boolean).join('\n\n') : main?.out.text;
   const items = outs.findLast((o) => o.out.items?.length)?.out.items ?? [];
   const next = [...new Set(outs.flatMap((o) => o.out.next ?? []))].slice(0, 3);
   const pending = [
-    ...unsure.map((s) => `«${s.title}» está hecho, pero no pude comprobar el resultado.`),
+    // A message that may have gone out says so in its own words.
+    ...unsure.filter((s) => s.kind !== 'send_whatsapp').map((s) => `«${s.title}» está hecho, pero no pude comprobar el resultado.`),
     ...m.steps.filter((s) => s.status === 'skipped' && !s.error).map((s) => `«${s.title}» lo saltaste.`),
   ];
   // "I could not…" is not a finished errand, although every page opened.
@@ -216,7 +224,7 @@ async function finish(m: MissionWithSteps, lease: string) {
   const all = !short && !failed.length && !unsure.length && m.steps.every((s) => s.status === 'completed');
   // Looking for the group is not part of what was asked: if only that came out, nothing did.
   const real = ok.some((s) => !['my_groups', 'choose_group'].includes(s.kind));
-  const nothing = failed.length > 0 && (!real || (posts.length > 0 && posts.every((s) => s.status === 'failed')));
+  const nothing = failed.length > 0 && (!real || (posts.length > 0 && !chats && posts.every((s) => s.status === 'failed')));
   await over(m, all ? 'completed' : nothing ? 'failed' : 'partially_completed', {
     result: ((real || !failed.length) && result) || null,
     items: items as object[],

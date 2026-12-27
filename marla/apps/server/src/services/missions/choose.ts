@@ -19,6 +19,7 @@ const MAX_OPTIONS = 12;
 const ASKED_FOR = 86400_000;
 /** How the question begins, wherever it is asked. */
 export const WHICH = '¿En cuál publico?';
+const YES = /^\P{L}*(s[ií]|es[ea]|ok|dale|correcto|yes)(?!\p{L})[^?]{0,30}$/iu;
 
 export interface Option {
   id: string;
@@ -73,7 +74,9 @@ export async function chooseGroup(ctx: StepContext): Promise<StepResult> {
 }
 
 /** What the person has to choose from, for the ones that show the mission. */
-export const optionsOf = (s: Pick<MissionStep, 'kind' | 'state'>) => (s.kind === 'choose_group' ? asObject<State>(s.state).options : undefined);
+export const optionsOf = (s: Pick<MissionStep, 'kind' | 'state'>) => (ASKS.includes(s.kind) ? asObject<State>(s.state).options : undefined);
+/** The ones that ask which chat of WhatsApp keep their question in the same place. There it is always one. */
+const ASKS = ['choose_group', 'read_whatsapp', 'send_whatsapp', 'tidy_whatsapp'];
 
 /** The person said which one, or which ones. */
 export async function pickGroups(userId: string, id: string, stepId: string, groups: string[]): Promise<Option[]> {
@@ -81,10 +84,10 @@ export async function pickGroups(userId: string, id: string, stepId: string, gro
   const step = m?.steps.find((s) => s.id === stepId);
   if (!m || !step) throw notFound('Encargo');
   const options = optionsOf(step) ?? [];
-  if (m.waitReason !== 'choose' || !options.length) throw conflict('Este encargo ya no está preguntando en qué grupo.');
-  const picked = options.filter((o) => groups.includes(o.id));
-  if (!picked.length) throw badRequest('Elige uno de los grupos de la lista.');
-  await prisma.missionStep.update({ where: { id: stepId }, data: { status: 'running', state: { options: options.map(({ id, name }) => ({ id, name })), picked: picked.map((o) => o.id) } } });
+  if (m.waitReason !== 'choose' || !options.length) throw conflict('Este encargo ya no está preguntando.');
+  const picked = options.filter((o) => groups.includes(o.id)).slice(0, step.kind === 'choose_group' ? undefined : 1);
+  if (!picked.length) throw badRequest('Elige uno de la lista.');
+  await prisma.missionStep.update({ where: { id: stepId }, data: { status: 'running', state: { ...asObject(step.state), options: options.map(({ id, name }) => ({ id, name })), picked: picked.map((o) => o.id) } } });
   await recordActivity({ userId, missionId: id, type: 'mission.by_person', summary: `Elegiste: ${picked.map((o) => o.name).join(', ')}` });
   const r = await prisma.mission.updateMany({ where: { id, status: 'waiting_approval' }, data: { status: 'ready', waitReason: null, waitDetail: null, nextCheckAt: new Date() } });
   if (r.count) await publishEvent(userId, { type: 'mission', missionId: id, status: 'ready' });
@@ -100,9 +103,12 @@ export async function answerWhich(userId: string, text: string, where: { convers
   if (refuses(text)) return null;
   const asking = await prisma.mission.findMany({ where: { userId, ...where, waitReason: 'choose', updatedAt: { gt: new Date(Date.now() - ASKED_FOR) } }, include: { steps: true }, orderBy: { updatedAt: 'desc' }, take: 5 });
   for (const m of asking) {
-    const step = m.steps.find((s) => s.status === 'waiting_approval' && s.kind === 'choose_group');
-    const picked = step && chosen(text, optionsOf(step) ?? []);
-    if (picked?.length) return { mission: m, picked: await pickGroups(userId, m.id, step!.id, picked.map((o) => o.id)) };
+    const step = m.steps.find((s) => s.status === 'waiting_approval' && optionsOf(s)?.length);
+    const options = (step && optionsOf(step)) ?? [];
+    const one = step && step.kind !== 'choose_group';
+    const picked = one && options.length === 1 && YES.test(text) ? options : chosen(text, options);
+    if (one && picked && picked.length > 1) continue; // to one of them, and not to all
+    if (step && picked?.length) return { mission: m, picked: await pickGroups(userId, m.id, step.id, picked.map((o) => o.id)) };
   }
   return null;
 }

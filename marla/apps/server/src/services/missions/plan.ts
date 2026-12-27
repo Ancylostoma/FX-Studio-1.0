@@ -1,13 +1,15 @@
 import { z } from 'zod';
 import type { Mission } from '../../generated/prisma/client.ts';
-import { MISSION_OVER, SITE_LEVELS, STEP_KINDS, type SiteLevel, type StepKind } from '@marla/shared';
+import { MISSION_OVER, SITE_LEVELS, STEP_KINDS, TIDY, type SiteLevel, type StepKind, type Tidy } from '@marla/shared';
 import { prisma } from '../../db.ts';
 import { askJson } from '../../ai/complete.ts';
 import { permissionsOf } from '../../connectors/base.ts';
 import { list, shape, str } from '../ads.ts';
 import { groupHome, groupUrl } from '../communities.ts';
 import { groupsNamed, meant, plain, speaksOfSeveral, wordsOf } from '../groupNames.ts';
-import { asksForMessages, asksForMore, CHATS_URL, FACEBOOK, inMessenger, levelAllows, mayMeanMessages, noAutomation, privateInFacebook, siteOf } from '../sites.ts';
+import { asksForWhatsapp, meansWhatsapp, mentionsWhatsapp, opensUnread, ordersMessage } from '../intent.ts';
+import { asksForMessages, asksForMore, CHATS_URL, FACEBOOK, inMessenger, levelAllows, mayMeanMessages, noAutomation, privateInFacebook, siteOf, WHATSAPP } from '../sites.ts';
+import { MAX_RECIPIENTS } from '../whatsapp.ts';
 
 /* Turns what the person asked for into a list of steps taken from a closed catalogue.
  * The model proposes; the rules below decide what is possible, how far each step goes and what is not. */
@@ -34,6 +36,15 @@ export interface StepInput {
   groups?: string;
   /** The person's chats in Messenger, which have a permission of their own. */
   messages?: boolean;
+  /** WhatsApp: the chats, by the name or the number that the person said. To write to, or to put in order, only one. */
+  chats?: string[];
+  /** WhatsApp: words to look for in all the chats. */
+  find?: string[];
+  /** WhatsApp: open also the ones that are not read yet. */
+  unread?: boolean;
+  /** WhatsApp: the message, if it is known since the beginning. Otherwise it is written from what the other steps found. */
+  say?: string;
+  tidy?: Tidy;
   /** By hand: whether what the person sees there is needed for the next steps. */
   capture?: boolean;
   /**
@@ -80,6 +91,9 @@ const answer = z.object({
         topics: z.array(z.string()).catch([]),
         place: word,
         save_as: word,
+        chats: z.array(z.string()).catch([]),
+        message: word,
+        action: word,
       }),
     ), // none, when nothing of it can be done: if one were compulsory, the model would make it up
   unsupported: z.array(z.object({ what: z.string(), why: word, instead: word })).catch([]),
@@ -88,12 +102,12 @@ const oneOf = (values: readonly string[]) => ({ type: 'string', enum: [...values
 const ANSWER = shape({
   title: str,
   understanding: str,
-  steps: list(shape({ kind: oneOf(STEP_KINDS.filter((k) => k !== 'choose_group')), title: str, instructions: str, url: str, level: oneOf(['', ...SITE_LEVELS]), sources: list(oneOf(GATHER_SOURCES)), connector: str, topics: list(str), place: str, save_as: oneOf(['', ...SAVE_AS]) })),
+  steps: list(shape({ kind: oneOf(STEP_KINDS.filter((k) => k !== 'choose_group')), title: str, instructions: str, url: str, level: oneOf(['', ...SITE_LEVELS]), sources: list(oneOf(GATHER_SOURCES)), connector: str, topics: list(str), place: str, save_as: oneOf(['', ...SAVE_AS]), chats: list(str), message: str, action: oneOf(['', ...TIDY]) })),
   unsupported: list(shape({ what: str, why: str, instead: str })),
 });
 
-const step = (s: Partial<Record<'kind' | 'title' | 'instructions' | 'url' | 'level' | 'connector' | 'place' | 'save_as', string>> & { sources?: string[]; topics?: string[] }) => ({
-  kind: '', title: '', instructions: '', url: '', level: '', sources: [], connector: '', topics: [], place: '', save_as: '', ...s,
+const step = (s: Partial<Record<'kind' | 'title' | 'instructions' | 'url' | 'level' | 'connector' | 'place' | 'save_as' | 'message' | 'action', string>> & { sources?: string[]; topics?: string[]; chats?: string[] }) => ({
+  kind: '', title: '', instructions: '', url: '', level: '', sources: [], connector: '', topics: [], place: '', save_as: '', chats: [], message: '', action: '', ...s,
 });
 
 const SYSTEM = `Eres la planificadora de Juanita, una asistente personal. Conviertes un encargo en un plan corto de pasos (7 como mucho). No haces el trabajo: solo el plan.
@@ -109,6 +123,9 @@ Tipos de paso, y no hay otros:
 - my_groups: abrir en Facebook la lista de grupos de la persona y apuntarlos. Solo si pide actualizar esa lista: si falta un grupo, Juanita la mira sola.
 - publish_page: publicar en una Página de Facebook conectada el texto del último think. connector: su código (c1…).
 - publish_facebook: publicar en un grupo donde la persona ya está, o en su perfil, el texto del último think con las fotos que adjuntó. connector: el código del grupo (g1, g2…) o "perfil". place: las palabras con las que la persona nombró el grupo, tal como las dijo. Si dio un enlace, url. Un paso por cada sitio.
+- read_whatsapp: mirar el WhatsApp de la persona y contestarle lo que preguntó. chats: los nombres o teléfonos de los chats que nombra, tal como los dijo; vacío para ver la lista y quién ha escrito. topics: palabras que pide buscar en todos sus chats. instructions: qué quiere saber. Ya trae el resumen: no hace falta un think después.
+- send_whatsapp: mandar UN mensaje de WhatsApp a UNA persona o grupo que ella nombra. chats: a quién, con su nombre o teléfono tal como lo dijo. message: el texto que le llega, escrito para quien lo recibe. Si el texto depende de lo que se lea antes, message vacío e instructions con lo que tiene que decir. Las fotos adjuntas van incluidas. Un paso por cada destinatario.
+- tidy_whatsapp: ordenar UN chat de WhatsApp. chats: cuál. action: archive (archivar), pin o unpin (fijar), mute o unmute (silenciar), read o unread (marcar como leído o no leído).
 
 Reglas:
 - El encargo es una orden y Juanita la cumple sola: abre ella las páginas. No le pidas a la persona que abra, lea ni pegue nada que se pueda hacer con browse.
@@ -120,7 +137,10 @@ Reglas:
 - publish_facebook y publish_page: solo si el encargo pide publicar. Justo antes va un think que escribe SOLO el texto final de la publicación. Si pide leer antes en qué está la gente, el browse va primero.
 - Mensajes de Messenger: un browse con url https://www.facebook.com/messages/ y level read, solo si el encargo habla de mensajes. No leas otra página en su lugar. Contestar lo hace la persona: si lo pide, un think que escriba las respuestas para copiar. Si además habla de comentarios, esos no están en Messenger: otro browse, de sus avisos.
 - Si nada de lo que pide se puede hacer, steps va vacío y unsupported dice por qué. No añadas pasos que no pidió.
-- Instagram, WhatsApp y la web de Revolico: nunca browse. Usa by_hand y pide lo que la persona vea allí.
+- WhatsApp: solo con read_whatsapp, send_whatsapp y tidy_whatsapp, nunca con browse ni by_hand. Si pide mandarle algo a alguien y no dice por dónde, es por WhatsApp. send_whatsapp solo si pide escribir o contestar; «mira quién me escribió» es solo read_whatsapp.
+- En WhatsApp, «dile a Ana que llego tarde» es message «Llego tarde.», no «Ana, dice que llega tarde». No añadas saludos, datos ni promesas que la persona no dio.
+- Escribir a todos los contactos o a muchas personas, llamar, borrar mensajes o chats, bloquear, crear o dejar grupos, los estados y los ajustes de WhatsApp: unsupported, eso lo hace la persona. Mandarlo más tarde o a una hora: también unsupported, porque Juanita lo manda en el momento.
+- Instagram y la web de Revolico: nunca browse. Usa by_hand y pide lo que la persona vea allí.
 - No inventes direcciones: usa solo webs que la persona nombre, sitios autorizados o servicios muy conocidos.
 - Si falta algo o no se puede hacer, dilo en unsupported con el motivo y qué se puede hacer en su lugar.
 - Antes de think o save tiene que haber un paso que traiga datos, salvo que el encargo ya los traiga.
@@ -169,6 +189,17 @@ ${JSON.stringify({
     step({ kind: 'browse', title: 'Mirar tus avisos', url: 'https://www.facebook.com/notifications', level: 'read', instructions: 'Busca avisos de comentarios o respuestas en publicaciones de la persona en grupos de Revolico. Apunta quién, en qué grupo y qué dice.' }),
     step({ kind: 'browse', title: 'Leer los grupos de Revolico', place: 'Revolico', level: 'read', instructions: 'Lee las últimas publicaciones y sus comentarios. Apunta los comentarios nuevos y las preguntas sin contestar.' }),
     step({ kind: 'think', title: 'Decir qué hay nuevo', instructions: 'Di si hay comentarios nuevos: de quién, en qué grupo, qué dice y a cuáles conviene contestar. Si no hay, dilo claramente.' }),
+  ],
+  unsupported: [],
+})}
+
+Ejemplo 5. Encargo: «Mira en WhatsApp qué me dijo Marta del pedido y dile a Luis que mañana paso por la tienda».
+${JSON.stringify({
+  title: 'El pedido de Marta y aviso a Luis',
+  understanding: 'Quieres saber qué te dijo Marta del pedido por WhatsApp y avisar a Luis de que mañana pasas por la tienda.',
+  steps: [
+    step({ kind: 'read_whatsapp', title: 'Leer el chat de Marta', chats: ['Marta'], instructions: 'Qué dijo del pedido: qué quiere, cuándo y si espera respuesta.' }),
+    step({ kind: 'send_whatsapp', title: 'Avisar a Luis', chats: ['Luis'], message: 'Luis, mañana paso por la tienda.' }),
   ],
   unsupported: [],
 })}`;
@@ -287,6 +318,17 @@ export function settlePlan(raw: Raw, connectors: Usable[], groups: Groups = {}):
     readChats();
     unsupported.splice(0, unsupported.length, ...unsupported.filter((u) => !/(leer|abrir|entrar|revisar|ver|mirar|acceder)\b.*(mess?enger|mensajes)|^\W*(mess?enger|mensajes)/i.test(u.what)));
   }
+  // The same with WhatsApp.
+  const inWhatsapp = mentionsWhatsapp(order);
+  if (inWhatsapp) unsupported.splice(0, unsupported.length, ...unsupported.filter((u) => !(mentionsWhatsapp(u.what) && /\b(leer|abrir|entrar|revisar|ver|mirar|acceder|buscar|enviar|mandar|escribir|contestar|responder)\b/i.test(u.what) && !/\b(todos|todas|much[oa]s|mas[ao]|hora|más tarde|mañana)\b/i.test(u.what))));
+  const readWhatsapp = (title = 'Mirar tu WhatsApp', instructions = '', chats: string[] = [], find: string[] = []) => {
+    const before = steps.find((x) => x.kind === 'read_whatsapp');
+    // One look does for everything that they want to know.
+    if (before) Object.assign(before.input, { chats: [...new Set([...before.input.chats!, ...chats])], find: [...new Set([...before.input.find!, ...find])], instructions: [before.input.instructions, instructions].filter(Boolean).join(' ').slice(0, 1500) });
+    else steps.push({ kind: 'read_whatsapp', title, level: 'read', input: { site: WHATSAPP, chats, find, unread: opensUnread(order), instructions: instructions || 'Di quién ha escrito, qué quiere y a quién conviene contestar.' } });
+  };
+  const namesOf = (s: Raw['steps'][number]) => [...new Set([...s.chats, ...(s.chats.length ? [] : [s.place])].map((c) => c.trim().slice(0, 100)).filter(Boolean))];
+  const writes = (n = 0) => steps.filter((x) => x.kind === 'send_whatsapp').length + n;
   const connectorOf = (code: string) => connectors[Number(/^c(\d+)$/.exec(code)?.[1]) - 1] ?? connectors.find((c) => c.label === code);
 
   for (const s of raw.steps.slice(0, MAX_STEPS)) {
@@ -317,6 +359,11 @@ export function settlePlan(raw: Raw, connectors: Usable[], groups: Groups = {}):
           break;
         }
         if (onlyMessages && (!at || siteOf(at) === FACEBOOK)) break;
+        if (at && /(^|\.)(whatsapp\.com|wa\.me)$/.test(siteOf(at) ?? '')) {
+          if (inWhatsapp) readWhatsapp(undefined, instructions);
+          else leaveOut(title, 'Tu WhatsApp solo lo miro cuando me lo pides.', 'Dímelo con esas palabras: «mira mis WhatsApp».');
+          break;
+        }
         // Their groups: by code, by address or by a word of their name. Reading one more does no harm, so nobody is asked.
         const link = groupHome(s.url);
         const one = coded(s.connector, mine) ?? (link && !order.includes(link) ? members.find((g) => groupUrl(g.url) === link) : undefined);
@@ -364,12 +411,40 @@ export function settlePlan(raw: Raw, connectors: Usable[], groups: Groups = {}):
       }
       case 'by_hand': {
         const url = /^https:\/\//i.test(s.url) && URL.canParse(s.url) ? s.url : undefined;
+        if ((inWhatsapp || meansWhatsapp(order)) && mentionsWhatsapp(`${title} ${instructions} ${url ?? ''}`)) {
+          leaveOut(title, 'En WhatsApp eso lo haces tú.', instructions !== title ? instructions : '');
+          break;
+        }
         // She reads them herself: nobody has to bring them to her. Answering is told at the end, without waiting for it.
         if (messages && /mess?enger|mensaj|\bchats?\b|contest|respond/i.test(`${title} ${instructions} ${url ?? ''}`)) {
           leaveOut(title, 'Contestar lo haces tú.', instructions !== title ? instructions : '');
           break;
         }
         add('by_hand', 'manual', { url, site: (url && siteOf(url)) || undefined, instructions: instructions || title, capture: true });
+        break;
+      }
+      case 'read_whatsapp':
+        if (inWhatsapp || meansWhatsapp(order) || (!messages && mayMeanMessages(order))) readWhatsapp(title, instructions, namesOf(s).slice(0, 8), s.topics.map((t) => t.trim().slice(0, 80)).filter(Boolean).slice(0, 3));
+        else leaveOut(title, 'Tu WhatsApp solo lo miro cuando me lo pides.', 'Dímelo con esas palabras: «mira mis WhatsApp».');
+        break;
+      case 'send_whatsapp': {
+        const to = namesOf(s);
+        if (!inWhatsapp && ordersMessage(order) && !meansWhatsapp(order)) leaveOut(title, 'Yo solo escribo a la gente por WhatsApp.', 'Si es por ahí, dímelo así: «mándale un WhatsApp a…». En otro sitio lo mandas tú.');
+        else if (asksForWhatsapp(order) && !ordersMessage(order)) leaveOut(title, 'No me pediste escribir a nadie.', 'Si quieres que lo haga, dímelo así: «dile a … que …».');
+        else if (!to.length || /^(tod[oa]s?|mis contactos|mis clientes|varios)\b/i.test(to[0]!)) leaveOut(title, 'No sé a quién escribir.', `Dime sus nombres, hasta ${MAX_RECIPIENTS} en cada encargo.`);
+        else {
+          for (const who of to.slice(0, Math.max(0, MAX_RECIPIENTS - writes()))) {
+            if (steps.some((x) => x.kind === 'send_whatsapp' && plain(x.input.chats![0]!) === plain(who))) continue;
+            steps.push({ kind: 'send_whatsapp', title: to.length > 1 ? `Escribir a ${who}`.slice(0, 150) : title, level: 'execute', input: { site: WHATSAPP, chats: [who], ...(s.message ? { say: s.message.slice(0, 4000) } : {}), instructions: instructions || title } });
+          }
+          if (writes(to.length) > MAX_RECIPIENTS && to.some((who) => !steps.some((x) => x.kind === 'send_whatsapp' && x.input.chats![0] === who))) leaveOut(`Escribir a más de ${MAX_RECIPIENTS} personas`, 'WhatsApp bloquea los números que mandan mensajes en masa.', 'Pídemelo para los demás en otro encargo, o usa una lista de difusión en tu teléfono.');
+        }
+        break;
+      }
+      case 'tidy_whatsapp': {
+        const tidy = TIDY.find((t) => t === s.action);
+        if (!tidy || !namesOf(s).length || !/archiv|fij|ancl|silenci|sonid|marc|pin|le[ií]d|mute|read/i.test(order)) leaveOut(title, 'No me dijiste qué chat ni qué hacer con él.', 'Dímelo así: «archiva el chat de …».');
+        else for (const who of namesOf(s).slice(0, MAX_STEPS)) steps.push({ kind: 'tidy_whatsapp', title: namesOf(s).length > 1 ? `${title}: ${who}`.slice(0, 150) : title, level: 'execute', input: { site: WHATSAPP, chats: [who], tidy } });
         break;
       }
       case 'compare_groups':
@@ -383,6 +458,10 @@ export function settlePlan(raw: Raw, connectors: Usable[], groups: Groups = {}):
         break;
     }
   }
+  // They asked to look there and the model left it out.
+  if (asksForWhatsapp(order) && !steps.some((x) => x.kind.endsWith('_whatsapp'))) readWhatsapp();
+  // What it reads comes already summed up.
+  if (steps.length === 2 && steps[0]!.kind === 'read_whatsapp' && steps[1]!.kind === 'think') steps.pop();
   // A post needs somebody to write it, and a group known only by its name has to be looked for first.
   const publishes = steps.findIndex((x) => x.kind.startsWith('publish_'));
   if (publishes >= 0 && !steps.slice(0, publishes).some((x) => x.kind === 'think')) {

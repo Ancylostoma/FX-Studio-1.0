@@ -8,6 +8,7 @@ import { facebookRule, MAX_DAYS, ON_FACEBOOK, usedOnFacebook, type Conditions } 
 import { publishEvent } from './events.ts';
 import { readMyGroups } from './missions/index.ts';
 import { letGo } from './publications.ts';
+import { whatsappLine } from './whatsapp.ts';
 import { allowSite, FACEBOOK, forgetMessages, MESSENGER, revokeSite, sitePermission } from './sites.ts';
 
 /* «Facebook automático»: a permission that the person gives once, with an end date and a limit for each day.
@@ -89,7 +90,7 @@ export async function turnOff(userId: string, ip?: string) {
 /** One line for the assistant, so that she knows what she can do by herself. */
 export async function autoLine(userId: string): Promise<string> {
   const a = await facebookAuto(userId);
-  const chats = `Leer Messenger: ${a.messagesUntil ? 'permitido' : 'sin permiso todavía; si lo ordena, el encargo lo pide con un botón'}.`;
+  const chats = `Leer Messenger: ${a.messagesUntil ? 'permitido' : 'sin permiso todavía; si lo ordena, el encargo lo pide con un botón'}. ${await whatsappLine(userId)}`;
   if (!a.on) return `${chats} Facebook automático: apagado. Cada publicación espera el visto bueno de la persona. Se activa una vez en Publicaciones → «Facebook automático».`;
   const where = { groups: 'grupos', profile: 'perfil', pages: 'Páginas' };
   return `${chats} Facebook automático: activado hasta el ${a.expiresAt!.toISOString().slice(0, 10)} en ${a.places.map((p) => where[p]).join(', ')}; hoy van ${a.usedToday} de ${a.perDay} publicaciones. Si la persona te ordena publicar, sale sola.`;

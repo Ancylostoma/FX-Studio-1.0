@@ -3,7 +3,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import ControlPage from '../pages/ControlPage.tsx';
-import type { Approval, ControlOverview, FacebookAuto, Mission, MissionStep } from '../lib/types.ts';
+import type { Approval, ControlOverview, FacebookAuto, Mission, MissionStep, WhatsappAccess } from '../lib/types.ts';
 import { mockFetch, renderWithProviders } from './utils.tsx';
 
 beforeEach(() => localStorage.clear());
@@ -22,8 +22,9 @@ const approval: Approval = {
   id: 'a1', status: 'pending', action: 'browser.press', title: 'Pulsar «Enviar»', targetAccount: 'Ana', destination: 'https://tienda.com/contacto', consequences: 'Se envía el formulario.', payload: { button: 'Enviar', form: [{ ref: 'e1', name: 'Mensaje', value: 'Hola' }] },
   result: null, error: null, expiresAt: null, createdAt: now, decidedAt: null, executedAt: null, connectorId: null, runId: null, missionId: 'm1', version: 1, risk: 'execute', supported: false, verifiable: false, why: 'Para preguntar el precio', permissions: ['tienda.com'],
 };
+const wa = (over: Partial<WhatsappAccess> = {}): WhatsappAccess => ({ until: null, writes: false, perDay: 10, usedToday: 0, maxPerDay: 30, inChrome: true, ...over });
 const overview = (over: Partial<ControlOverview> = {}): ControlOverview => ({
-  stopped: false, missions: [], approvals: [], devices: [], sites: [], authorizations: [], suggestions: [], mutedSuggestions: [], browser: [], schedules: [], budget: { spentUsd: 0.5, limitUsd: 9.5 }, ...over,
+  stopped: false, missions: [], approvals: [], devices: [], sites: [], authorizations: [], whatsapp: wa(), suggestions: [], mutedSuggestions: [], browser: [], schedules: [], budget: { spentUsd: 0.5, limitUsd: 9.5 }, ...over,
 });
 const auto = (over: Partial<FacebookAuto> = {}): FacebookAuto => ({ on: false, perDay: 5, places: ['groups', 'profile', 'pages'], expiresAt: null, usedToday: 0, maxPerDay: 20, groups: 0, messagesUntil: null, ...over });
 const show = (over: Partial<ControlOverview>, routes: Record<string, unknown> = {}, tab = '') => {
@@ -88,6 +89,50 @@ describe('control center', () => {
     await userEvent.click(card.getByRole('button', { name: 'Quitar permiso' }));
     await card.findByText('Apagado');
     expect(sent()).toEqual([['PUT /api/control/messenger', { days: 30 }], ['DELETE /api/control/messenger', {}]]);
+  });
+
+  it('WhatsApp says first that the number can be blocked, and lets the person choose only reading', async () => {
+    const waiting = mission({ status: 'waiting_authorization', waitReason: 'site', waitDetail: 'Necesito tu permiso para entrar en tu WhatsApp Web.', approvedAt: now });
+    waiting.steps = [{ ...waiting.steps[0]!, kind: 'read_whatsapp', status: 'waiting_authorization', level: 'read', input: { site: 'web.whatsapp.com' } }];
+    const sent = show({ missions: [waiting] }, { 'PUT /api/control/whatsapp': wa() });
+    const card = await screen.findByRole('region', { name: 'Lavadoras' });
+    await within(card).findByText(/puede bloquear tu número/);
+    within(card).getByText(/se envía a la IA que tienes elegida/);
+    expect(within(card).queryByRole('button', { name: /^Permitir/ })).toBeNull(); // it is not one more website
+    await userEvent.click(within(card).getByRole('button', { name: 'Solo leer' }));
+    await userEvent.click(within(card).getByRole('button', { name: 'Leer y escribir lo que yo ordene (30 días)' }));
+    await waitFor(() => expect(sent()).toEqual([['PUT /api/control/whatsapp', { write: false, days: 30 }], ['PUT /api/control/whatsapp', { write: true, days: 30 }]]));
+  });
+
+  it('when only Chrome is missing, it says where that is given instead of asking for the same again', async () => {
+    const waiting = mission({ status: 'waiting_authorization', waitReason: 'site', waitDetail: 'Chrome todavía no deja a Juanita entrar en web.whatsapp.com. Pulsa «Dar permiso» en el panel de la extensión.', approvedAt: now });
+    waiting.steps = [{ ...waiting.steps[0]!, kind: 'send_whatsapp', status: 'waiting_authorization', level: 'execute', input: { site: 'web.whatsapp.com' } }];
+    show({ missions: [waiting], whatsapp: wa({ until: now, inChrome: false }) });
+    const card = await screen.findByRole('region', { name: 'Lavadoras' });
+    within(card).getByText(/en el panel de la extensión/);
+    expect(within(card).queryByRole('button', { name: /Leer|Solo leer/ })).toBeNull();
+  });
+
+  it('WhatsApp in the permissions: the limit a day, and taking it away', async () => {
+    const sent = show({ whatsapp: wa({ until: now, writes: true, usedToday: 3 }) }, { 'PUT /api/control/whatsapp': wa(), 'DELETE /api/control/whatsapp': wa() }, 'perms');
+    const title = await screen.findByText('WhatsApp');
+    const card = within(title.closest('details')!);
+    card.getByText('Hoy 3 de 10 mensajes');
+    await userEvent.click(title);
+    await userEvent.clear(card.getByLabelText('Mensajes al día (hasta 30)'));
+    await userEvent.type(card.getByLabelText('Mensajes al día (hasta 30)'), '20');
+    await userEvent.click(card.getByRole('button', { name: 'Guardar' }));
+    await userEvent.click(card.getByRole('button', { name: 'Quitar permiso' }));
+    await waitFor(() => expect(sent()).toEqual([['PUT /api/control/whatsapp', { write: true, perDay: 20, days: 30 }], ['DELETE /api/control/whatsapp', {}]]));
+  });
+
+  it('asks which chat, and a message cannot go to all of them', async () => {
+    const asking = mission({ waitReason: 'choose', waitDetail: 'En tu WhatsApp hay 2 chats con «Ana»', approvedAt: now, steps: [step('a', { kind: 'send_whatsapp', status: 'waiting_approval', input: { site: 'web.whatsapp.com' }, options: [{ id: 'w1', name: 'Ana Trabajo' }, { id: 'w2', name: 'Ana Vecina' }] })] });
+    const sent = show({ missions: [asking] }, { 'POST /api/control/missions/m1/steps/a/choose': { ok: true } });
+    const card = await screen.findByRole('region', { name: 'Lavadoras' });
+    expect(within(card).queryByRole('button', { name: 'En todos' })).toBeNull();
+    await userEvent.click(within(card).getByRole('button', { name: 'Ana Vecina' }));
+    await waitFor(() => expect(sent()).toEqual([['POST /api/control/missions/m1/steps/a/choose', { groups: ['w2'] }]]));
   });
 
   it('asks in which group when the order fits several, and sends the one that is chosen', async () => {

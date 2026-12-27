@@ -12,7 +12,7 @@ import { ApprovalCard } from '../components/approval.tsx';
 import { ConnectBrowser } from '../components/browser.tsx';
 import { ActivityItem, When } from '../components/common.tsx';
 import { FacebookAutoCard } from '../components/facebookAuto.tsx';
-import { MessengerCard } from '../components/messenger.tsx';
+import { MessengerCard, WhatsappCard } from '../components/messenger.tsx';
 import { isOver, MissionBadge, MissionCard, useControl } from '../components/mission.tsx';
 import { Badge, Button, Card, EmptyState, ErrorState, Field, Fold, PageHeader, Spinner, Tabs } from '../components/ui.tsx';
 
@@ -86,6 +86,7 @@ function Overview() {
           <>
             <FacebookAutoCard />
             <MessengerCard />
+            <WhatsappCard w={d.whatsapp} />
             <Browsers devices={d.devices} />
             <Sites d={d} />
             <Authorizations d={d} />

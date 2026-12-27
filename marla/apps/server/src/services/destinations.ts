@@ -50,6 +50,8 @@ export const COMPOSER_VERSION = '1.3.0';
 export const READER_VERSION = '1.6.0';
 /** From this one on, the extension can read the list of chats, if the person allows it. */
 export const CHATS_VERSION = '1.7.0';
+/** … and the first one that works in WhatsApp Web. */
+export const WHATSAPP_VERSION = '1.8.0';
 
 export function versionAtLeast(have: string | null, need: string): boolean {
   if (!have) return false;

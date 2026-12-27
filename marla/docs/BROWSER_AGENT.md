@@ -5,7 +5,7 @@ Este documento dice qué había antes, qué se cambió, cómo funciona ahora y q
 ## Lo primero: tres límites
 
 1. **«La nube» es el ordenador donde está instalada Juanita.** Si se instala en el PC de casa, con el PC apagado no trabaja nada. El servidor puede estar en otra máquina ([SERVIDOR.md](SERVIDOR.md)); entonces sí sigue con el PC apagado, menos los pasos que necesitan Chrome, que esperan.
-2. **En Instagram, WhatsApp y Revolico los encargos no trabajan, ni con permiso. En Facebook, solo leen y publican.** Meta retiró la API de Grupos en abril de 2024 y sus normas piden usar su API o tener su permiso; las de Revolico prohíben publicar y renovar con programas. Con el permiso «Facebook automático», Juanita entra en Facebook cuando se lo ordenas, lee y publica. No es una vía oficial y Meta puede limitar la cuenta. No se une, no comenta, no reacciona y no escribe mensajes; leerlos necesita [otro permiso](PUBLICAR.md#leer-messenger-un-permiso-aparte), apagado de fábrica. Ver [PUBLICAR.md](PUBLICAR.md#facebook-automático-un-permiso-y-después-solo-órdenes).
+2. **En Instagram y Revolico los encargos no trabajan, ni con permiso. En Facebook, solo leen y publican. En WhatsApp Web, solo con [su propio permiso](WHATSAPP.md).** Meta retiró la API de Grupos en abril de 2024 y sus normas piden usar su API o tener su permiso; las de Revolico prohíben publicar y renovar con programas. Con el permiso «Facebook automático», Juanita entra en Facebook cuando se lo ordenas, lee y publica. No es una vía oficial y Meta puede limitar la cuenta. No se une, no comenta, no reacciona y no escribe mensajes; leerlos necesita [otro permiso](PUBLICAR.md#leer-messenger-un-permiso-aparte), apagado de fábrica. Ver [PUBLICAR.md](PUBLICAR.md#facebook-automático-un-permiso-y-después-solo-órdenes).
 3. **No salta comprobaciones para humanos, inicios de sesión, pagos ni bloqueos.** Se para, lo dice y ofrece hacerlo a mano.
 
 ## Auditoría de lo que había (versión 1.1.0 de la extensión)
@@ -109,11 +109,11 @@ Tareas vencidas, preguntas sin responder, conectores caídos, anuncios sin publi
 |---|---|---|
 | `apps/server/test/services/{missions,permissions,scheduler}.test.ts`, `test/api/extension.test.ts` | Servidor y PostgreSQL reales; modelo y navegador fingidos | Motor real, webs simuladas |
 | `e2e/agent.cjs` | Servidor, worker, extensión y Chromium reales; tienda local y modelo simulado | La pulsación en «Permitir» de Chrome está simulada: una prueba no puede hacerla |
-| `e2e/facebook.cjs`, `e2e/composer.cjs`, `e2e/auto.cjs`, `e2e/messages.cjs`, `e2e/extension.cjs` | Extensión real sobre imitaciones de Facebook, Messenger y Revolico | Webs simuladas |
+| `e2e/facebook.cjs`, `e2e/composer.cjs`, `e2e/auto.cjs`, `e2e/messages.cjs`, `e2e/whatsapp.cjs`, `e2e/extension.cjs` | Extensión real sobre imitaciones de Facebook, Messenger, WhatsApp Web y Revolico | Webs simuladas |
 
 `e2e/agent.cjs` cubre: conexión, orden que empieza sola, permiso por web, lectura en otra pestaña, formulario, edición antes de aprobar, una sola pulsación aunque muera el worker, pausa, STOP, cierre y vuelta de Chrome con una aprobación pendiente, y desconexión.
 
-**Sin comprobar:** facebook.com, Messenger y revolico.com reales, cómo de bien elige Claude los pasos en webs reales, la suspensión de un PC de verdad (se prueba cortando la conexión y cerrando Chrome) y un servidor alquilado.
+**Sin comprobar:** facebook.com, Messenger, web.whatsapp.com y revolico.com reales, cómo de bien elige Claude los pasos en webs reales, la suspensión de un PC de verdad (se prueba cortando la conexión y cerrando Chrome) y un servidor alquilado.
 
 ## Lo que se pidió y no se hizo así
 

@@ -18,7 +18,7 @@ Describes lo que quieres publicar, adjuntas las fotos y dices dónde. Juanita es
 - Si Facebook pide una comprobación, un inicio de sesión o avisa de un límite, Juanita se para y te lo dice. No resuelve captchas, no imita a una persona y no vuelve a pulsar.
 - No lee ni guarda contraseñas ni cookies.
 
-Unirse a grupos, comentar, reaccionar y escribir mensajes siguen siendo cosa tuya. Leer tus mensajes de Messenger es [otro permiso](#leer-messenger-un-permiso-aparte).
+Unirse a grupos, comentar, reaccionar y escribir mensajes siguen siendo cosa tuya. Leer tus mensajes de Messenger es [otro permiso](#leer-messenger-un-permiso-aparte), y tu WhatsApp Web, [otro](WHATSAPP.md).
 
 ## Facebook automático: un permiso y después solo órdenes
 

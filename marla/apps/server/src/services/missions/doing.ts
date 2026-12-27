@@ -24,6 +24,12 @@ export function stepWords(step: Pick<MissionStep, 'kind' | 'title' | 'input'>, p
       if (/facebook\.com\/notifications/.test(url)) return 'Mirando tus avisos';
       if (groupUrl(url)) return step.title.replace(/^Leer /, 'Leyendo ');
       return step.title;
+    case 'read_whatsapp':
+      return 'Mirando tu WhatsApp';
+    case 'send_whatsapp':
+      return `Escribiendo a ${input.chats?.[0] ?? 'un chat'}`;
+    case 'tidy_whatsapp':
+      return 'Ordenando tus chats';
     case 'think':
       return publishesNext ? 'Escribiendo la publicación' : 'Ordenando lo que encontré';
     case 'compare_groups':
@@ -88,7 +94,7 @@ export async function doingNow(userId: string) {
     (m) =>
       ['created', 'planning', 'ready', 'running', 'verifying'].includes(m.status) &&
       m.waitReason !== 'retry' &&
-      (!m.steps.length || m.steps.some((s) => ['browse', 'my_groups', 'publish_facebook'].includes(s.kind))),
+      (!m.steps.length || m.steps.some((s) => ['browse', 'my_groups', 'publish_facebook', 'read_whatsapp', 'send_whatsapp', 'tidy_whatsapp'].includes(s.kind))),
   );
   const missions: Doing[] = open.map((m) => ({ id: m.id, title: m.title, words: wordsOf(m), waits: waits(m) }));
   const ended = over.filter((m) => !open.some((o) => o.id === m.id)).map((m) => ({ id: m.id, words: ENDED[m.status]! }));

@@ -2,9 +2,12 @@
  * The tabs where Juanita works. One order after another, Facebook is done in the same tab: hers if there is one, or
  * the one that the person has open, as long as nothing would be lost in it. Another site gets another tab.
  *
+ * WhatsApp works in one tab only, so there it is always the person's, if they have it open, and nothing else is done
+ * in it. What is half written in a chat stays in that chat.
+ *
  * While she is at it, the tab is in a group of Chrome with her name, next to its title. It goes away when she ends.
  */
-import { FACEBOOK_SITE, privateInFacebook, read, siteOf } from './api.js';
+import { FACEBOOK_SITE, privateInFacebook, read, siteOf, WHATSAPP_SITE } from './api.js';
 
 const NAME = 'Juanita';
 const LOAD_MS = 25_000;
@@ -41,9 +44,12 @@ async function busy(tab) {
   }
 }
 
+const inWhatsapp = (tab) => Boolean(tab.url) && siteOf(tab.url) === WHATSAPP_SITE;
+
 /** A tab of the same site that can be used: first hers, and on Facebook also the person's, the last that they saw. */
 async function free(site) {
   const [mine, open, taken] = await Promise.all([hers(), chrome.tabs.query({}), tabs()]);
+  if (site === WHATSAPP_SITE) return open.find((t) => inWhatsapp(t) && !t.incognito)?.id ?? null;
   const inUse = Object.values(taken);
   const known = open.filter((t) => t.url && siteOf(t.url) === site && !t.pinned && !t.incognito);
   const her = known.filter((t) => mine.includes(t.id) && (site === FACEBOOK_SITE || !inUse.includes(t.id)));
@@ -59,7 +65,12 @@ async function free(site) {
  */
 export async function tabOf(missionId, site, mustExist = false, open) {
   if (open !== undefined) return give(missionId, open);
-  const known = await there((await tabs())[missionId]);
+  let known = await there((await tabs())[missionId]);
+  // The tab of WhatsApp is not taken to other places, nor the one of another place to WhatsApp.
+  if (known && known.url !== 'about:blank' && inWhatsapp(known) !== (site === WHATSAPP_SITE)) {
+    await leave(known);
+    known = null;
+  }
   if (known && (mustExist || site !== FACEBOOK_SITE || !(await busy(known)))) return give(missionId, known.id);
   if (mustExist) throw Object.assign(new Error('Se cerró la pestaña donde estaba trabajando'), { problem: 'stale' });
   const other = await free(site);
@@ -97,7 +108,7 @@ export async function showPage(missionId, url) {
 }
 
 /**
- * Lets go of the ones of missions that are over. Of hers, one of Facebook stays for the next order, and also the one
+ * Lets go of the ones of missions that are over. Of hers, one of Facebook and one of WhatsApp stay for the next order, and also the one
  * that the person is looking at. The rest of hers are closed.
  */
 export async function release({ missions }) {
@@ -111,14 +122,14 @@ export async function release({ missions }) {
     const tab = await there(id);
     if (!tab) continue;
     await unlabel(tab);
-    const facebook = tab.url && siteOf(tab.url) === FACEBOOK_SITE;
-    if (mine.includes(id) && !tab.active && !(facebook && (await onlyOne(id, mine))) && !(await busy(tab).catch(() => true))) await chrome.tabs.remove(id).catch(() => undefined);
+    const site = tab.url && siteOf(tab.url);
+    if (mine.includes(id) && !tab.active && !([FACEBOOK_SITE, WHATSAPP_SITE].includes(site) && (await onlyOne(id, mine, site))) && !(await busy(tab).catch(() => true))) await chrome.tabs.remove(id).catch(() => undefined);
   }
   const left = [];
   for (const id of mine) if (await there(id)) left.push(id);
   await chrome.storage.session.set({ hers: left });
 }
-const onlyOne = async (id, mine) => !(await chrome.tabs.query({})).some((t) => t.id !== id && mine.includes(t.id) && t.url && siteOf(t.url) === FACEBOOK_SITE);
+const onlyOne = async (id, mine, site) => !(await chrome.tabs.query({})).some((t) => t.id !== id && mine.includes(t.id) && t.url && siteOf(t.url) === site);
 
 /* ------------------------------ Her name, next to the tab ------------------------------ */
 
@@ -133,6 +144,11 @@ async function label(tabId) {
   } catch {
     // nothing to do
   }
+}
+/** The mission goes on somewhere else: this one stays as it was. */
+async function leave(tab) {
+  await unlabel(tab);
+  await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => globalThis.juanitaSign?.({ state: 'over', words: 'Sigo en otra pestaña.' }) }).catch(() => undefined);
 }
 async function unlabel(tab) {
   try {

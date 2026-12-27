@@ -6,6 +6,7 @@ import { prisma } from '../db.ts';
 import { AppError, badRequest } from '../lib/errors.ts';
 import { audit, recordActivity } from './audit.ts';
 import { publishEvent } from './events.ts';
+import { mentionsWhatsapp } from './intent.ts';
 
 /* Where Juanita may work with the browser, and how far.
  *
@@ -22,7 +23,13 @@ const NO_AUTOMATION: { sites: string[]; upTo?: SiteLevel; reason: string; byHand
     byHand: 'Para que entre sola a leer y a publicar, activa «Facebook automático». Unirte y comentar lo haces tú.',
   },
   {
-    sites: ['fb.com', 'messenger.com', 'instagram.com', 'threads.com', 'threads.net', 'whatsapp.com', 'meta.com'],
+    // Not as any other website: with its own permission, its own steps and its own limits (whatsapp.ts).
+    sites: ['whatsapp.com'],
+    reason: 'En WhatsApp trabajo con un permiso aparte.',
+    byHand: 'Actívalo en Permisos → «WhatsApp» y pídemelo: «mira mis WhatsApp».',
+  },
+  {
+    sites: ['fb.com', 'messenger.com', 'instagram.com', 'threads.com', 'threads.net', 'meta.com'],
     reason: 'Meta no permite que un programa trabaje aquí por ti.',
     byHand: 'Ábrelo tú; Juanita te ayuda a escribir lo que necesites.',
   },
@@ -74,16 +81,21 @@ export const inMessenger = (url: string) => URL.canParse(url) && (/(^|\.)messeng
 export const isChat = (url: string) => URL.canParse(url) && siteOf(url) === FACEBOOK && /^\/messages\/(e2ee\/)?t\/[\w.-]+\/?$/i.test(new URL(url).pathname);
 /** Asked to look there. "Escríbanme al Messenger", in an ad, is only how to reach the person. */
 export const asksForMessages = (order: string) =>
+  !(mentionsWhatsapp(order) && !/mess?enger|\bface/i.test(order)) &&
   /(?<!\p{L})(rev[ií]s|l[eé][eéa]|m[ií]r|ver(?!\p{L})|[aá]br|entr|cheq|check|read|open|dime|resum|hay|tengo|contest|respond|busc)\p{L}*(?:(?!escr[ií]b|contact|interesad|public)[^.;\n]){0,70}?(mess?enger|\binbox|mensajes?\s+(privad|direct|(de|del|en)\s+(el\s+|mi\s+)?face))/iu.test(order);
 /** Less clear words that may mean it: «¿qué me han escrito?». */
-export const mayMeanMessages = (order: string) => asksForMessages(order) || /mensaj|\bchats?\b|escrito|escribi[oó]|conversaci|\binbox\b/i.test(order);
+export const mayMeanMessages = (order: string) => asksForMessages(order) || (!mentionsWhatsapp(order) && /mensaj|\bchats?\b|escrito|escribi[oó]|conversaci|\binbox\b/i.test(order));
 /** Whether the order also speaks of something that can be read or done outside those conversations. */
 export const asksForMore = (order: string) => /\b(comentari|coment[oó]|avisos?\b|notificaci|grupos?\b|public|anunci|busca|investig)/i.test(order);
+
+/** The person's WhatsApp Web. */
+export const WHATSAPP = 'web.whatsapp.com';
+export const WHATSAPP_URL = 'https://web.whatsapp.com/';
 
 export const levelAllows = (given: string, needed: SiteLevel) => SITE_LEVELS.indexOf(given as SiteLevel) >= SITE_LEVELS.indexOf(needed);
 
 /** The origins that Chrome has to grant for a site. */
-export const originsOf = (site: string) => (isLocal(site) ? [`http://${site}/*`] : [`https://${site}/*`, `https://www.${site}/*`]);
+export const originsOf = (site: string) => (isLocal(site) ? [`http://${site}/*`] : site === WHATSAPP ? [`https://${site}/*`] : [`https://${site}/*`, `https://www.${site}/*`]);
 
 export async function sitePermission(userId: string, site: string): Promise<SitePermission | null> {
   const p = await prisma.sitePermission.findUnique({ where: { userId_site: { userId, site } } });

@@ -6,11 +6,12 @@
  * It wakes up every 30 seconds to say that the browser is there and to ask for work. While a mission is
  * using the browser it asks again right after each step, for ten minutes at most.
  */
-import { address, call, chatsInFacebook, chromeAllows, Disconnected, FACEBOOK_SITE, handsOff, HOME, pair, privateInFacebook, read, siteOf, tellStop, VERSION, write } from './api.js';
+import { address, call, chatsInFacebook, chromeAllows, Disconnected, FACEBOOK_SITE, handsOff, HOME, pair, privateInFacebook, read, siteOf, tellStop, VERSION, WHATSAPP_SITE, write } from './api.js';
 import { FACEBOOK, helper } from './front.js';
 import { ALONE, inFront, release, settled, showPage, tabOf, tabs } from './tabs.js';
 
 const REVOLICO = 'https://www.revolico.com/';
+const WHATSAPP = 'https://web.whatsapp.com';
 const LOOP_MS = 10 * 60_000;
 const LOAD_MS = 25_000;
 const store = chrome.storage.local;
@@ -145,17 +146,19 @@ async function run(job) {
 
 async function perform(job) {
   try {
-    if (!(await allowed(job.site, job.kind === 'open' ? 'read' : 'execute'))) return { ok: false, problem: 'no_permission', detail: `Chrome no deja entrar en ${job.site}` };
+    if (!(await allowed(job.site, job.kind))) return { ok: false, problem: 'no_permission', detail: `Chrome no deja entrar en ${job.site}` };
     if ((await read('stopped')).stopped) return { ok: false, problem: 'refused', detail: 'Parada de emergencia' };
     return await DO[job.kind](job);
   } catch (err) {
     return { ok: false, problem: err.problem ?? 'error', detail: err.message };
   }
 }
-const allowed = async (site, level) => !handsOff(site, level) && (await chromeAllows(site));
+/** WhatsApp has its own jobs, and they are of no use in any other site. */
+const IN_WHATSAPP = ['chats', 'message', 'tidy'];
+const allowed = async (site, kind) => (site === WHATSAPP_SITE) === IN_WHATSAPP.includes(kind) && (site === WHATSAPP_SITE || !handsOff(site, kind === 'open' ? 'read' : 'execute')) && (await chromeAllows(site));
 
-/** What was under way when Chrome closed or stopped the worker. Opening and writing are done again. A button is not:
- * nobody knows whether it was pressed. */
+/** What was under way when Chrome closed or stopped the worker. Opening and writing are done again. A button is not,
+ * nor a message: nobody knows whether it was pressed. */
 async function recover() {
   const { running } = await read('running');
   if (!running) return;
@@ -218,6 +221,74 @@ const DO = {
     }
   },
 };
+
+/* ------------------------------ WhatsApp ------------------------------ */
+
+const inChats = async (tabId, name, ...args) => {
+  const [r] = await chrome.scripting.executeScript({ target: { tabId }, args: [name, args], func: (n, a) => globalThis.juanitaWhatsapp?.[n](...a) });
+  if (!r?.result) throw Object.assign(new Error('WhatsApp se volvió a cargar'), { problem: 'stale' });
+  return r.result;
+};
+
+/** Leaves WhatsApp ready in front, with the chat open if one was asked for: in front, because that is how it draws it all.
+ * Returns the tab and the title of the chat, or why it could not be. */
+async function enterWhatsapp({ missionId, words, payload: { open, phone } }, careful) {
+  if (phone && !/^\d{8,15}$/.test(phone)) return { why: { ok: false, problem: 'refused', detail: 'Ese número no es válido' } };
+  const tabId = await tabOf(missionId, WHATSAPP_SITE);
+  await sign(tabId, working(words));
+  const tab = await chrome.tabs.get(tabId);
+  const there = tab.url && siteOf(tab.url) === WHATSAPP_SITE;
+  // Without a number it is not loaded again: what the person has there stays as it is.
+  const go = phone ? () => chrome.tabs.update(tabId, { url: `${WHATSAPP}/send?phone=${phone}` }) : !there ? () => chrome.tabs.update(tabId, { url: `${WHATSAPP}/` }) : tab.discarded ? () => chrome.tabs.reload(tabId) : null;
+  if (go && (await afterLoading(tabId, go)) === 'closed') return { why: { ok: false, problem: 'stale', detail: 'Se cerró la pestaña de WhatsApp' } };
+  await inFront(tabId);
+  await sign(tabId);
+  await chrome.scripting.executeScript({ target: { tabId }, func: () => void (globalThis.juanitaStopped = false) });
+  await chrome.scripting.executeScript({ target: { tabId }, files: ['whatsapp.js'] });
+  let r = await inChats(tabId, 'ready');
+  if (r.ok && phone) r = await inChats(tabId, 'openedByNumber', phone);
+  if (r.ok && open) r = await inChats(tabId, 'open', open, careful);
+  return r.ok ? { tabId, name: open ?? r.title } : { why: r };
+}
+/** They pressed STOP, or «Parar» in the sign, while it was at it. */
+const halted = async (missionId) => (await read('stopped')).stopped || (await chrome.storage.session.get('halted')).halted === missionId;
+const HALTED = { ok: false, problem: 'refused', detail: 'Lo paraste' };
+
+Object.assign(DO, {
+  /** Looking: the list, what its search finds, or one chat. */
+  async chats(job) {
+    const { payload } = job;
+    const { tabId, why } = await enterWhatsapp(job, false);
+    if (why) return why;
+    if (payload.open || payload.phone) return inChats(tabId, 'read');
+    return inChats(tabId, ...(payload.find ? ['find', payload.find] : ['list']));
+  },
+  /** One message to one chat. Until it is written and checked nothing is sent. */
+  async message(job) {
+    const { id, missionId, site, payload } = job;
+    const { text, photos = [] } = payload;
+    const files = [];
+    for (const p of photos) files.push(await download(p));
+    const { tabId, name, why } = await enterWhatsapp(job, true);
+    if (why) return why;
+    const ready = await inChats(tabId, 'write', { name, text, photos: files });
+    if (!ready.ok) return ready;
+    if (await halted(missionId)) return HALTED;
+    // From here on, if the worker dies nobody knows whether it went out.
+    await write({ running: { job: { id, missionId, site, kind: 'message' }, pressing: true } });
+    try {
+      return await inChats(tabId, 'send', { name, text, photos: files.length });
+    } catch (err) {
+      return { ok: false, problem: 'uncertain', detail: err.message };
+    }
+  },
+  /** Archiving, pinning, muting or marking one. */
+  async tidy(job) {
+    const { payload } = job;
+    const { tabId, why } = await enterWhatsapp({ ...job, payload: {} }, false);
+    return why ?? inChats(tabId, 'tidy', payload.open, payload.action);
+  },
+});
 
 /** Facebook, only to read. In front, because in a hidden tab Facebook does not draw it all. */
 async function readFacebook(missionId, { url, scroll = 0, seconds = 30, messages }, words) {
@@ -384,8 +455,11 @@ async function stopHere(tabId) {
   if (publishing?.tabId === tabId) await write({ publishing: { ...publishing, halt: true } });
   const mission = Object.entries(await tabs()).find(([m, id]) => id === tabId && m !== ALONE)?.[0];
   if (mission) {
+    await chrome.storage.session.set({ halted: mission });
     await call(`control/missions/${mission}/cancel`, { body: {} }).catch((err) => {
-      if (err.status !== 409) throw err; // it had already ended
+      if (err.status === 409) return; // it had already ended
+      void chrome.storage.session.remove('halted'); // Juanita does not know, so it goes on, and the sign says it
+      throw err;
     });
   }
   void work();

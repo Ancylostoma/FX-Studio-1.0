@@ -46,7 +46,7 @@ export interface ProposeInput {
   stepId?: string;
   /** The person is pressing the button right now: no need to call them nor to use up an authorization. */
   byPerson?: boolean;
-  /** The person ordered exactly this publication: «Facebook automático» may let it out. */
+  /** The person ordered exactly this: «Facebook automático», or their permission to write in WhatsApp, may let it out. */
   ordered?: boolean;
   /** Something in it has to be looked at by the person: no authorization lets it out. */
   hold?: boolean;
@@ -56,7 +56,9 @@ export interface ProposeInput {
 export const BROWSER_PRESS = 'browser.press';
 /** Published through the person's browser by the extension, once approved. */
 export const BROWSER_PUBLISH = 'facebook_browser.publish';
-const inBrowser = (action: string) => action === BROWSER_PRESS || action === BROWSER_PUBLISH;
+/** A message to one chat of their WhatsApp Web, sent by the mission that asked for it, once approved. */
+export const WHATSAPP_SEND = 'whatsapp.send';
+const inBrowser = (action: string) => [BROWSER_PRESS, BROWSER_PUBLISH, WHATSAPP_SEND].includes(action);
 
 /** Whoever keeps the content of an action hears about what the person decides on it. */
 interface Follower {
