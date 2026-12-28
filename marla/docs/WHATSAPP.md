@@ -43,7 +43,8 @@ Con «Leer y escribir», tu orden es el permiso. Aun así espera tu visto bueno 
 - hoy ya le mandaste, o ya subiste, eso mismo;
 - se pasó el tope del día;
 - el envío anterior se cortó y no se sabe si salió;
-- pediste que te escribiera un estado, pero no que lo subiera.
+- pediste que te escribiera un estado, pero no que lo subiera;
+- hablaste de tu estado, pero no está claro que mandaras subirlo. Te lo enseña en vez de descartarlo.
 
 Si diste el permiso de escribir antes de la versión 1.9.0, los estados no entran en él: cada uno espera tu visto bueno hasta que pulses «Dejar que suba mis estados» en *Permisos*.
 

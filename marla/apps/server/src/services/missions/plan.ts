@@ -7,7 +7,7 @@ import { permissionsOf } from '../../connectors/base.ts';
 import { list, shape, str } from '../ads.ts';
 import { groupHome, groupUrl } from '../communities.ts';
 import { groupsNamed, meant, plain, speaksOfSeveral, wordsOf } from '../groupNames.ts';
-import { asksForWhatsapp, meansWhatsapp, mentionsWhatsapp, opensUnread, onlyStatus, ordersMessage, ordersStatus, wantsStatus } from '../intent.ts';
+import { asksForWhatsapp, meansWhatsapp, mentionsWhatsapp, opensUnread, onlyStatus, ordersMessage, ordersStatus, speaksOfChats, speaksOfStatus, wantsStatus } from '../intent.ts';
 import { asksForMessages, asksForMore, CHATS_URL, FACEBOOK, inMessenger, levelAllows, mayMeanMessages, noAutomation, privateInFacebook, siteOf, WHATSAPP } from '../sites.ts';
 import { MAX_RECIPIENTS } from '../whatsapp.ts';
 
@@ -125,7 +125,7 @@ Tipos de paso, y no hay otros:
 - publish_facebook: publicar en un grupo donde la persona ya está, o en su perfil, el texto del último think con las fotos que adjuntó. connector: el código del grupo (g1, g2…) o "perfil". place: las palabras con las que la persona nombró el grupo, tal como las dijo. Si dio un enlace, url. Un paso por cada sitio.
 - read_whatsapp: mirar el WhatsApp de la persona y contestarle lo que preguntó. chats: los nombres o teléfonos de los chats que nombra, tal como los dijo; vacío para ver la lista y quién ha escrito. topics: palabras que pide buscar en todos sus chats. instructions: qué quiere saber. Ya trae el resumen: no hace falta un think después.
 - send_whatsapp: mandar UN mensaje de WhatsApp a UNA persona o grupo que ella nombra. chats: a quién, con su nombre o teléfono tal como lo dijo. message: el texto que le llega, escrito para quien lo recibe. Si el texto depende de lo que se lea antes, message vacío e instructions con lo que tiene que decir. Las fotos adjuntas van incluidas. Un paso por cada destinatario.
-- status_whatsapp: subir UN estado al WhatsApp de la persona, con texto, con las fotos adjuntas o con las dos cosas. message: el texto del estado, si lo dio o si basta con lo que dijo (400 caracteres como mucho). Si depende de lo que se lea antes, message vacío e instructions con lo que tiene que decir. Si solo quiere subir la foto, los dos vacíos. Un solo paso por encargo.
+- status_whatsapp: subir UN estado al WhatsApp de la persona, con texto, con las fotos adjuntas o con las dos cosas. message: el texto del estado, si lo dio o si basta con lo que dijo (400 caracteres como mucho). Si depende de lo que se lea antes, message vacío e instructions con lo que tiene que decir. Si solo quiere subir la foto, los dos vacíos. Si describe el texto («un signo de interrogación», «un corazón»), pon el signo: «?», «❤️». Un solo paso por encargo, y ninguno antes para abrir WhatsApp ni para mirar los chats.
 - tidy_whatsapp: ordenar UN chat de WhatsApp. chats: cuál. action: archive (archivar), pin o unpin (fijar), mute o unmute (silenciar), read o unread (marcar como leído o no leído).
 
 Reglas:
@@ -434,12 +434,15 @@ export function settlePlan(raw: Raw, connectors: Usable[], groups: Groups = {}):
         break;
       }
       case 'read_whatsapp':
+        // To post a status there is nothing to look at in their chats.
+        if (speaksOfStatus(order) && !speaksOfChats(order) && !s.chats.length && !s.topics.length) break;
         if (inWhatsapp || meansWhatsapp(order) || (!messages && mayMeanMessages(order))) readWhatsapp(title, instructions, namesOf(s).slice(0, 8), s.topics.map((t) => t.trim().slice(0, 80)).filter(Boolean).slice(0, 3));
         else leaveOut(title, 'Tu WhatsApp solo lo miro cuando me lo pides.', 'Dímelo con esas palabras: «mira mis WhatsApp».');
         break;
       case 'send_whatsapp': {
         const to = namesOf(s);
-        if (!inWhatsapp && ordersMessage(order) && !meansWhatsapp(order)) leaveOut(title, 'Yo solo escribo a la gente por WhatsApp.', 'Si es por ahí, dímelo así: «mándale un WhatsApp a…». En otro sitio lo mandas tú.');
+        if (wantsStatus(order) && to.some((who) => /^(?:mi |tu |el )?(?:estados?|status)\b/i.test(who))) postStatus(title, s.message, instructions);
+        else if (!inWhatsapp && ordersMessage(order) && !meansWhatsapp(order)) leaveOut(title, 'Yo solo escribo a la gente por WhatsApp.', 'Si es por ahí, dímelo así: «mándale un WhatsApp a…». En otro sitio lo mandas tú.');
         else if (asksForWhatsapp(order) && !ordersMessage(order)) leaveOut(title, 'No me pediste escribir a nadie.', 'Si quieres que lo haga, dímelo así: «dile a … que …».');
         else if (!to.length || /^(tod[oa]s?|mis contactos|mis clientes|varios)\b/i.test(to[0]!)) leaveOut(title, 'No sé a quién escribir.', `Dime sus nombres, hasta ${MAX_RECIPIENTS} en cada encargo.`);
         else {
@@ -452,8 +455,9 @@ export function settlePlan(raw: Raw, connectors: Usable[], groups: Groups = {}):
         break;
       }
       case 'status_whatsapp':
-        if (wantsStatus(order)) postStatus(title, s.message, instructions);
-        else leaveOut(title, 'No me pediste subir ningún estado.', 'Si quieres que lo haga, dímelo así: «sube a mi estado que …».');
+        // Without a clear order it is not thrown away: its step shows the text and waits for a yes.
+        if (speaksOfStatus(order)) postStatus(title, s.message, instructions);
+        else leaveOut(title, 'No vi que me hablaras de tu estado.', 'Si quieres que suba uno, dímelo así: «sube a mi estado que …».');
         break;
       case 'tidy_whatsapp': {
         const tidy = TIDY.find((t) => t === s.action);
@@ -476,11 +480,13 @@ export function settlePlan(raw: Raw, connectors: Usable[], groups: Groups = {}):
   if (wantsStatus(order)) {
     // The model said that a status cannot be posted. It can, now and with text or photos: not a video, nor at another time.
     const other = /v[ií]deo|audio|voz|enlace|link|\bhoras?\b|a las? \d|ma[nñ]ana|tarde|noche|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|program|cada|todos los|tomorrow|later|every|schedule/i;
-    if (!steps.length && !other.test(order)) {
+    if (!steps.some((x) => x.kind !== 'think') && !other.test(order)) {
       unsupported.splice(0, unsupported.length, ...unsupported.filter((u) => !/\b(estados?|status)\b/i.test(u.what)));
       postStatus('Subir tu estado', '', order.slice(0, 1500));
     }
     if (steps.length && ordersStatus(order) && !steps.some((x) => x.kind === 'status_whatsapp') && !unsupported.some((u) => /\b(estados?|status)\b/i.test(u.what))) leaveOut('Subir tu estado de WhatsApp', 'Aquí solo va lo demás que pediste.', 'Pídemelo aparte: «sube a mi estado que …».');
+  } else if (speaksOfStatus(order) && !speaksOfChats(order)) {
+    if (!steps.length && !unsupported.length) leaveOut('Tu estado de WhatsApp', 'De los estados solo sé subir los tuyos, y no entendí qué quieres poner.', 'Dímelo así: «sube a mi estado que …».');
   } else if (asksForWhatsapp(order) && !steps.some((x) => x.kind.endsWith('_whatsapp'))) readWhatsapp();
   // What it reads comes already summed up.
   if (steps.length === 2 && steps[0]!.kind === 'read_whatsapp' && steps[1]!.kind === 'think') steps.pop();

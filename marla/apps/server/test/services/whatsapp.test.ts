@@ -4,7 +4,7 @@ import { setProviderOverride } from '../../src/ai/index.ts';
 import type { AiProvider } from '../../src/ai/types.ts';
 import { prisma } from '../../src/db.ts';
 import { recoverJobs, type JobResult } from '../../src/services/browserJobs.ts';
-import { asksForWhatsapp, meansWhatsapp, mentionsWhatsapp, opensUnread, onlyStatus, ordersMessage, ordersStatus, wantsStatus } from '../../src/services/intent.ts';
+import { asksForWhatsapp, meansWhatsapp, mentionsWhatsapp, onlyStatus, opensUnread, ordersMessage, ordersStatus, speaksOfStatus, wantsStatus } from '../../src/services/intent.ts';
 import { answerWhich } from '../../src/services/missions/choose.ts';
 import { createMission, repeatNow } from '../../src/services/missions/index.ts';
 import { saveMedia } from '../../src/services/media.ts';
@@ -137,6 +137,13 @@ describe('what the person says', () => {
     all(wantsStatus, [...posts, ...writes], neither);
     // With a place of Facebook named, it is for both.
     all((t) => onlyStatus(t, 'Ventas Holguín'), ['Sube a mi estado que tengo lavadoras', 'publica en mi estado la oferta'], ['Publica en el grupo Ventas y sube lo mismo a mi estado', 'Publícalo en Ventas Holguín, y en mi estado', 'Publica en mi perfil y en mi estado', 'Publica en Ventas Holguín']);
+  });
+  it('knows it too when it is written in a hurry, and does not throw away what is not clear', () => {
+    const posts = ['entra a whatsapp y sube un ? a estado', 'abre whatsapp y pon un ? en estado', 'sube estado con un ?', 'sube un ? a mi esatdo', 'sube a mi estad ode whatsapp un ?', 'sube a mie stado un ?', 'sueb a miestado un ?', 'suve un ? a mi estado', 'me subes un ? a mi estado', 'coloca un ? en mi estado de WhatsApp', 'añade a mi estado un ?', 'sube un estatus con ?', 'escribe en mi estado que hoy no trabajo', 'sube un signo de interrogación como estado'];
+    const unclear = ['puedes subir estados?\nun signo de interrogación', 'quiero un estado con un ?', 'un ? de estado en whatsapp', 'WhatsApp estado ?'];
+    const neither = ['publica en Estados Unidos', 'vendo lavadora en estado impecable, publícala', 'borra mi estado', 'dime si ha estado escribiendo Ana', 'publica que el estado del motor es bueno', 'mira quién me escribió por whatsapp', 'no lo subas a mi estado', 'sube mi estado de cuenta'];
+    all(ordersStatus, posts, [...unclear, ...neither]);
+    all(speaksOfStatus, [...posts, ...unclear], neither);
   });
   it('finds the chat by a part of its name, and does not take a slip for sure', () => {
     const names = LIST.map((c) => c.name);
@@ -513,6 +520,34 @@ describe('their status', () => {
     await p.order('Pon en mi estado que mañana sí');
     expect(await p.browser()).toEqual(['status Mañana sí.']);
   });
+  it('«?» and nothing else, however it was written, without looking at any chat', async () => {
+    const p = await person();
+    // What the model answered to the first person who tried it: to look at the chats first.
+    model({ plan: [{ ...planOf(look()), steps: [...planOf(look({ title: 'Abrir WhatsApp' })).steps, ...planOf(status('?')).steps] }] });
+    const id = await p.order('entra a whatsapp y sube un ? a estado');
+    expect(await p.browser()).toEqual(['status ?']);
+    expect(await p.get(id)).toMatchObject({ status: 'completed', result: 'Tu estado está subido. Se ve durante 24 horas: «?»', unsupported: [] });
+  });
+  it('when it is not clear that they ordered it, it is shown and waits: it is not thrown away, and no chat is read', async () => {
+    const p = await person();
+    model({ plan: [planOf(status('?'))] });
+    const id = await p.order('whatsapp, un ? de estado, abre');
+    expect(await p.browser()).toEqual([]);
+    expect((await p.get(id)).waitReason).toBe('approval');
+    const [a] = await p.pending();
+    expect(a).toMatchObject({ why: expect.stringMatching(/No estoy segura/) });
+    await p.call('POST', `/control/approvals/${a!.id}/approve`, {});
+    expect(await p.browser()).toEqual(['status ?']);
+  });
+  it('if the model says that it cannot, she does it; and what nobody asked for is not posted', async () => {
+    const p = await person();
+    model({ plan: [{ ...planOf(look()), unsupported: [{ what: 'Subir el estado', why: 'No se puede', instead: '' }] }, { ...planOf(look()), steps: [...planOf(look()).steps, ...planOf(status('Compren.')).steps] }], status: [{ text: '?', missing: '' }], read: [{ text: 'Marta pregunta.' }] });
+    await p.order('entra a mi whatsapp y sube un ? a mi estado');
+    expect(await p.browser()).toEqual(['status ?']);
+    const id = await p.order('Mira mi WhatsApp y dime quién me ha escrito');
+    expect(await p.browser()).toEqual(['chats']);
+    expect(await p.get(id)).toMatchObject({ status: 'completed', unsupported: [{ why: expect.stringMatching(/No vi que me hablaras/) }] });
+  });
   it('asked only to write it, it is shown and not posted', async () => {
     const p = await person();
     model({ plan: [planOf(status('', { instructions: 'Vender la nevera' }))], status: [{ text: 'Vendo nevera. Escríbeme.', missing: '' }] });
@@ -570,7 +605,7 @@ describe('their status', () => {
     expect((await kinds('Publica en mi estado que hoy no trabajo'))[1]).toEqual(['think', 'status_whatsapp']);
     const [id, only] = await kinds('Mira mi WhatsApp y dime cómo está el estado del pedido de Marta');
     expect(only).toEqual(['read_whatsapp']);
-    expect((await p.get(id)).unsupported[0].why).toMatch(/No me pediste subir/);
+    expect((await p.get(id)).unsupported[0].why).toMatch(/No vi que me hablaras/);
     const [forced, one] = await kinds('Sube a mi estado de WhatsApp que tengo ofertas');
     expect([one, (await p.get(forced)).unsupported]).toEqual([['status_whatsapp'], []]);
     const [later, none] = await kinds('Sube a mi estado a las 9 que tengo ofertas');

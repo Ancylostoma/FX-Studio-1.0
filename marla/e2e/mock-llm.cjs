@@ -58,6 +58,9 @@ function forMissions(body) {
       const [, muted] = /[Ss]ilencia a (.+?)(?:\n|$)/.exec(errand) ?? [];
       const order = tidied ?? muted;
       const [status, says = ''] = /a mi estado(?: que (.+?))?(?:\n|$)/.exec(errand) ?? [];
+      // As the first person who tried it wrote it, and as a small model planned it: with a look at the chats that nobody asked for.
+      const [, sign] = /[Ss]ube un (\S+) a estado/.exec(errand) ?? [];
+      if (sign) return plan('Tu WhatsApp', [step('read_whatsapp', 'Mirar tu WhatsApp'), step('status_whatsapp', 'Subir el estado', { message: sign })]);
       const steps = [
         ...(who ? who.split(/, | y a /).map((w) => step('send_whatsapp', `Escribir a ${w}`, { chats: [w], message: `${text[0].toUpperCase()}${text.slice(1)}` })) : []),
         ...(order ? [step('tidy_whatsapp', 'Ordenar el chat', { chats: [order], action: tidied ? 'archive' : 'mute' })] : []),

@@ -8,7 +8,7 @@ import { ProviderError } from '../../ai/types.ts';
 import { audit, recordActivity } from '../audit.ts';
 import { BudgetError } from '../budget.ts';
 import { publishEvent } from '../events.ts';
-import { askedFor, ordersMessage, wantsStatus } from '../intent.ts';
+import { askedFor, ordersMessage } from '../intent.ts';
 import { notify } from '../notifications.ts';
 import { suggestNext } from '../suggestions.ts';
 import { tellConversation } from '../telling.ts';
@@ -131,13 +131,13 @@ async function turn(m: MissionWithSteps, lease: string): Promise<boolean> {
  * What the person ordered with their own words starts without asking them to accept the plan: the order is the
  * yes. It does not open any door. Each step still needs the permission of its site, each button its approval, and
  * each post its approval or «Facebook automático»; where one is missing, it stops there and asks for that.
- * What Juanita suggested, or publishing or writing to somebody when nobody spoke of it, waits for a yes.
+ * What Juanita suggested, or publishing or writing to somebody when nobody spoke of it, waits for a yes. A status
+ * is not here: its own step shows the text and waits, unless they clearly ordered to post it.
  */
 const startsAlone = (m: Mission, p: Plan) =>
   Boolean(m.words) &&
   (!p.steps.some((s) => s.kind.startsWith('publish_')) || askedFor(m.words!) === 'publish') &&
-  (!p.steps.some((s) => s.kind === 'send_whatsapp') || ordersMessage(m.words!)) &&
-  (!p.steps.some((s) => s.kind === 'status_whatsapp') || wantsStatus(m.words!));
+  (!p.steps.some((s) => s.kind === 'send_whatsapp') || ordersMessage(m.words!));
 
 async function plan(m: MissionWithSteps, lease: string): Promise<boolean> {
   await change(m, lease, { status: 'planning', nextCheckAt: new Date(Date.now() + LEASE_MS) });

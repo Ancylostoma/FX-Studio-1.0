@@ -312,6 +312,11 @@ run('WhatsApp test', async (dir, after) => {
   assert.ok(signs.some((s) => /Subiendo tu estado/.test(s)), signs.join(' | '));
   await tabs()[0].locator('#side').waitFor();
 
+  step('Only «?», written in a hurry: it goes up, and the chats are not looked at');
+  await tell('Entra a whatsapp y sube un ? a estado');
+  assert.match(await result(), /Tu estado está subido. Se ve durante 24 horas: «\?»/);
+  assert.deepEqual(did.splice(0), ['statuses', 'status ?']);
+
   step('The same again is asked first, and nothing goes out without the yes');
   await tell('Sube a mi estado que hoy hay ofertas 🧺');
   await last().getByText(/Hoy ya subiste esto mismo/).waitFor({ timeout: 30_000 });

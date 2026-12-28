@@ -50,21 +50,42 @@ const DO_NOT = /\b(?:no|sin|nunca|don t|not|without)\b(?: \w+){0,2} (?:(?:re)?en
 export const ordersMessage = (order: string) => SEND.test(bare(order).replace(OTHERS, ' ').replace(DO_NOT, ' '));
 
 /** Their own status, which their contacts see for a day. Not "en buen estado", "el estado de mi pedido" nor "mi estado de cuenta". */
-const ELSE_STATUS = String.raw`(?! (?:de |en )?(?:mi |el )?(?:cuenta|salud|animo|civil|facebook|face|instagram|telegram|excelente|impecable|perfecto|muy|fisico)\b)`;
-const MY_STATUS = String.raw`(?:\b(?:mis?|una?|unos|otro|nuevo|al|como|de|para|my) (?:estados?|status)\b${ELSE_STATUS}|\b(?:a|en|por) (?:los )?estados\b${ELSE_STATUS}|\b(?:el|los) estados?\b(?! del?\b)${ELSE_STATUS}|\b(?:estados?|historias?) (?:de|del|en)(?: mi| el)? ${WHATSAPP}|${WHATSAPP} status\b)`;
-const POST = String.raw`\b(?:sub(?:e|ir|as)|publi(?:ca|car|que|ques|quen)|pon(?:er|gas?)?|cuelg(?:a|ues)|colgar|mont(?:a|ar|es)|compart(?:e|ir|as)|post(?:ea|ear|ees)?|upload|share|put)(?:me)?(?:l[oa]s?)?\b`;
+const ELSE_STATUS = String.raw`(?! (?:de |en )?(?:mi |el )?(?:cuenta|salud|animo|civil|facebook|face|instagram|telegram|excelente|impecable|perfecto|muy|fisico|unidos)\b)`;
+/** Slips of people who write in a hurry: "mi esatdo", "mie stado", "miestado", "estad ode whatsapp", "un estatus", "suve". */
+const about = (order: string) =>
+  bare(order)
+    .replace(/\bestatus\b/g, 'estado')
+    .replace(/\bestad o(?=(?:de|del|que|con|en)?\b)/g, 'estado ')
+    .replace(/\b(?:e stado|es tado|est ado|esta do|esatdo|estdao|estaod|etsado|setado|estdo|esatod|estadp|estadi|estafo)(s?)\b/g, 'estado$1')
+    .replace(/\b(mis?|al|el|de|un) ?(?:e ?)?stado(s?)\b/g, '$1 estado$2')
+    .replace(/\bmie stado(s?)\b/g, 'mi estado$1')
+    .replace(/\b(mis?|al|un)(estados?)\b/g, '$1 $2')
+    .replace(/\b(?:suve|sueb|sbue|usbe|zube|suube)(?=(?:me)?(?:l[oa]s?)?\b)/g, 'sube')
+    .replace(/ +/g, ' ');
+const MY_STATUS = String.raw`(?:\b(?:mis?|una?|unos|otro|nuevo|al|como|de|para|my) (?:estados?|status)\b${ELSE_STATUS}|\b(?:a|en|por) (?:los )?estados\b${ELSE_STATUS}|\ba estado\b${ELSE_STATUS}|\ben estado(?= *(?:$|\.))|\b(?:el|los) estados?\b(?! del?\b)${ELSE_STATUS}|\b(?:estados?|historias?) (?:de|del|en)(?: mi| el)? ${WHATSAPP}|${WHATSAPP} status\b)`;
+const POST = String.raw`\b(?:sub(?:e|ir|as)|publi(?:ca|car|que|ques|quen)|pon(?:er|gas?)?|cuelg(?:a|ues)|colgar|mont(?:a|ar|es)|compart(?:e|ir|as)|post(?:ea|ear|ees)?|coloc(?:a|ar)|anad(?:e|ir)|agreg(?:a|ar)|upload|share|put)(?:me)?(?:l[oa]s?)?\b|\bme (?:subes|pones|publicas|cuelgas)\b`;
 const SEND_THERE = String.raw`(?:${POST}|\b(?:actualiza|actualizar|cambia|cambiar|manda|mandar|envia|enviar|update)(?:me)?(?:l[oa]s?)?\b)`;
 const SAME_SENTENCE = String.raw`(?:[^.]|\.(?=\d))`;
-const TO_STATUS = new RegExp(String.raw`${SEND_THERE}${SAME_SENTENCE}{0,300}?${MY_STATUS}|${MY_STATUS}${SAME_SENTENCE}{0,60}?${POST}`);
+/** "escribe en mi estado que…" puts it there. "escríbeme un estado" does not. */
+const WRITE_IN = String.raw`\bescrib(?:e|ir|as)\b${SAME_SENTENCE}{0,200}? ?\ben (?:mis?|el|los) (?:estados?|status)\b${ELSE_STATUS}`;
+const TO_STATUS = new RegExp(String.raw`(?:${SEND_THERE})${SAME_SENTENCE}{0,300}?${MY_STATUS}|${MY_STATUS}${SAME_SENTENCE}{0,60}?(?:${POST})|(?:${POST}) estado\b${ELSE_STATUS}(?! del?\b(?! ${WHATSAPP}))|${WRITE_IN}`);
 /** Asked to have one written: nothing says yet that it goes out. */
 const WRITE_ONE = new RegExp(String.raw`\b(?:haz|hacer|hagas|crea|crear|escrib[eai]\w*|redact\w+|prepar\w+|dise[nñ]\w+|make|write)(?:me)?\b${SAME_SENTENCE}{0,60}?${MY_STATUS}`);
 /** "no lo subas a mi estado", "publícalo en el grupo, no en mi estado", "… y no lo subas". "Sin preguntarme" is not one of these. */
-const NO = String.raw`\b(?:no|sin|nunca|don t|not|without)\b(?! (?:me |yo |tu |que |lo )*(?:pregunt|pid|ped|esper|consult|aprob|confirm|avis))(?: \w+){0,2} ${SEND_THERE}`;
+const NO = String.raw`\b(?:no|sin|nunca|don t|not|without)\b(?! (?:me |yo |tu |que |lo )*(?:pregunt|pid|ped|esper|consult|aprob|confirm|avis))(?: \w+){0,2} (?:${SEND_THERE})`;
 const NOT_STATUS = [new RegExp(String.raw`${NO}${SAME_SENTENCE}{0,60}?${MY_STATUS}|\b(?:no|ni|menos) (?:a|en|al)\b(?: \w+)? estados?\b`, 'g'), new RegExp(NO, 'g')];
 /** Whether they ordered to post something in their status: «sube a mi estado…», «en mi estado pon…». */
-export const ordersStatus = (order: string) => TO_STATUS.test(NOT_STATUS.reduce((t, not) => t.replace(not, ' '), bare(order)));
+const without = (order: string) => NOT_STATUS.reduce((t, not) => t.replace(not, ' '), about(order));
+export const ordersStatus = (order: string) => TO_STATUS.test(without(order));
 /** … or at least to have it ready: «hazme un estado de la lavadora». That one waits for their yes. */
-export const wantsStatus = (order: string) => ordersStatus(order) || WRITE_ONE.test(bare(order));
+export const wantsStatus = (order: string) => ordersStatus(order) || WRITE_ONE.test(about(order));
+const SOME_STATUS = new RegExp(String.raw`(?<!\b(?:buen|mal|perfecto|excelente|mejor|peor|gran|que|cual|he|has|ha|han|hemos|habia|haber) )\b(?:estados?|status)\b${ELSE_STATUS}(?! del?\b(?! (?:mi |el )?${WHATSAPP}))`);
+const TAKE_AWAY = new RegExp(String.raw`\b(?:borr|elimin|quit|delet|remov)\w*${SAME_SENTENCE}{0,40}?\b(?:estados?|status)\b`, 'g');
+/** They speak of their status in some way that is not a clear order. Enough to show them the text and ask, never to post it. */
+export const speaksOfStatus = (order: string) => wantsStatus(order) || SOME_STATUS.test(without(order).replace(TAKE_AWAY, ' '));
+/** Something about their chats, and not only that WhatsApp has to be opened to do another thing there. */
+export const speaksOfChats = (order: string) =>
+  /\b(?:chats?|mensaj\w*|convers\w*|escrit[oa]s?|escribio|escribieron|escriben|contest\w*|respond\w*|respuest\w*|quien\w*|le(?:e|er|eme|elos|ido|idos)|pendientes?|nuev[oa]s|dij\w*|dice\w*|busc\w*|resum\w*|messages?|who|unread|said)\b/.test(bare(order));
 const wordsIn = (s: string) => bare(s).split(/[^\p{L}\p{N}]+/u);
 /** Their status and no other place: nothing of Facebook is named, nor `place`. It must not end up published there. */
 export const onlyStatus = (order: string, place = '') =>
