@@ -249,6 +249,14 @@ describe('one order and nothing else', () => {
     expect((await prisma.message.findMany({ where: { conversationId: conversation.id } })).at(-1)!.content).toMatch(/^✅ Publicado en Ventas Holguín/);
   });
 
+  it('the chat takes "mi estado" for a post: with the permission on it does not go out either', async () => {
+    const p = await person();
+    model({ chat: [{ tool: 'prepare_publication', input: { text: POST, intent: 'publish', destination: { type: 'facebook_group', name: 'ventas holguin' } } }, { say: 'Lista.' }] });
+    await runAgent({ userId: p.user.id, input: 'Sube a mi estado: lavadoras nuevas a 250 USD, 55512345', trigger: 'chat' });
+    expect((await p.work()).publication).toBeNull();
+    expect(await prisma.approval.findFirst({ where: { status: 'pending' } })).toMatchObject({ why: expect.stringMatching(/tu estado de WhatsApp, y esto va a Facebook/) });
+  });
+
   it('a group known only by its name: looks at the list of groups first', async () => {
     const p = await person({ groups: false, on: false });
     const { body } = await p.auto();
@@ -832,6 +840,17 @@ describe('orders written next to the page, in the panel', () => {
     expect(r.reply).not.toMatch(/Pulsa/);
     const { publication } = await p.work();
     expect(publication).toMatchObject({ text: POST, mode: 'publish', missionId: r.mission!.id, destination: { url: GROUP } });
+  });
+
+  it('"mi estado" is the one of WhatsApp: with a group in front and the permission on, nothing goes to Facebook', async () => {
+    const p = await panel();
+    const front = { page: { ...SEEN, place: 'Grupo «Ventas Holguín»', url: GROUP } };
+    // The model gets it wrong twice: it writes a post for the panel, and plans to publish it on Facebook.
+    model({ panel: [say('', [post], 'Aquí la tienes. Pulsa Publicar ahora.')], plan: [planOf(write, publish())], think: [text()] });
+    const r = await p.ask('Sube a mi estado que vendo lavadoras a 250 USD, 55512345', front);
+    expect(r).toMatchObject({ reply: expect.stringMatching(/tu estado de WhatsApp/), mission: { id: expect.any(String) } });
+    expect((await p.get(r.mission!.id)).steps.map((s: { kind: string }) => s.kind)).toEqual(['think', 'status_whatsapp']);
+    expect(await prisma.publication.count()).toBe(0);
   });
 
   it('"publica en el grupo de…" is not an order for the group that is in front, and the answer to "which one" is taken here too', async () => {

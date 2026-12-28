@@ -4,7 +4,7 @@ import { prisma } from '../db.ts';
 import { askJson } from '../ai/complete.ts';
 import { facebookRule } from './authorizations.ts';
 import { wordsInPanel } from './given.ts';
-import { askedFor, refuses } from './intent.ts';
+import { askedFor, refuses, wantsStatus } from './intent.ts';
 import { imagesForAi, ownMedia } from './media.ts';
 import { groupUrl } from './communities.ts';
 import { namedIn, speaksOfGroup } from './groupNames.ts';
@@ -62,7 +62,7 @@ const ANSWER = shape({ order: str, reply: str, drafts: list(shape({ kind: oneOf(
 const SYSTEM =
   'Eres Juanita y acompañas a la persona mientras usa su navegador, en Facebook o en otra web. Ves el texto que tiene ahora en pantalla y, si está escribiendo, lo que hay en su cuadro. ' +
   'Haces dos cosas: ayudar con lo que hay en pantalla, y cumplir órdenes. ' +
-  'ÓRDENES. Tú abres páginas y grupos, buscas, lees, revisas comentarios y publicas, en su navegador y sin que la persona intervenga. Si lo que pide no se puede contestar con lo que hay en pantalla (abrir o revisar grupos, ver si hay comentarios nuevos, buscar algo en Facebook o en otra web, publicar en un sitio que no es el que tiene delante o en varios, leer y después publicar), escribe en "order" el encargo completo: qué hacer, dónde (con el nombre y la dirección si habla del sitio que tiene delante), y todos los datos y textos que dio en la conversación. En reply di solo que vas a ello. ' +
+  'ÓRDENES. Tú abres páginas y grupos, buscas, lees, revisas comentarios y publicas, en su navegador y sin que la persona intervenga. Si lo que pide no se puede contestar con lo que hay en pantalla (abrir o revisar grupos, ver si hay comentarios nuevos, buscar algo en Facebook o en otra web, publicar en un sitio que no es el que tiene delante o en varios, leer y después publicar, y todo lo de su WhatsApp: leer, escribir a alguien o subir su estado), escribe en "order" el encargo completo: qué hacer, dónde (con el nombre y la dirección si habla del sitio que tiene delante), y todos los datos y textos que dio en la conversación. En reply di solo que vas a ello. ' +
   'Nunca digas que no puedes abrir grupos o páginas, ni que solo ves la pantalla, ni le pidas que abra, busque o pegue algo que puedes mirar tú. Si dice «ábrelos tú», «hazlo tú» o parecido, la orden es lo que pidió antes en la conversación. «Los grupos de Revolico» son todos sus grupos de Facebook que llevan esa palabra. Si nombra un grupo solo por una parte («el grupo de Pokémon»), déjalo en "order" como lo dijo y no le pidas el nombre completo: se busca entre los suyos y, si hay varios, se le pregunta en cuál. ' +
   'Lo que sigue haciendo ella: unirse a grupos, enviar comentarios y mensajes, y pulsar el botón final en revolico.com. ' +
   'Si basta con lo que hay en pantalla, deja "order" vacío. ' +
@@ -122,7 +122,8 @@ export async function assistOnPage(userId: string, input: z.infer<typeof panelIn
   if (!goal) return { reply: r.reply, intent, mission: null, drafts: r.drafts.map((d) => ({ ...d, notGiven: notGiven(d.text, prompt) })) };
   const m = await createMission(userId, { goal, origin: 'extension', words: wordsInPanel(input.history, input.instruction), photos, key: input.key && `panel:${input.key}` });
   // The post is written by the mission. A comment or another text that came along is still useful here.
-  return { reply: r.order ? r.reply : 'Voy a ello: la escribo y la publico yo. Te digo aquí cómo queda.', intent, mission: { id: m.id }, drafts: r.drafts.filter((d) => d.kind !== 'post').map((d) => ({ ...d, notGiven: notGiven(d.text, prompt) })) };
+  const going = wantsStatus(input.instruction) ? 'Voy a ello: tu estado de WhatsApp. Te digo aquí cómo queda.' : 'Voy a ello: la escribo y la publico yo. Te digo aquí cómo queda.';
+  return { reply: r.order ? r.reply : going, intent, mission: { id: m.id }, drafts: r.drafts.filter((d) => d.kind !== 'post').map((d) => ({ ...d, notGiven: notGiven(d.text, prompt) })) };
 }
 
 /**
@@ -132,6 +133,8 @@ export async function assistOnPage(userId: string, input: z.infer<typeof panelIn
 async function orderIn(userId: string, { page, instruction }: z.infer<typeof panelInput>, r: z.infer<typeof answer>, intent: string): Promise<string> {
   const post = r.drafts.find((d) => d.kind === 'post');
   if (r.order) return r.order.length < 5 ? instruction : r.order;
+  // Their WhatsApp status is never the page that they have in front.
+  if (wantsStatus(instruction)) return instruction;
   if (intent !== 'publish' || refuses(instruction) || !post || !page.place || !(await facebookRule(userId))) return '';
   // "Publica en el grupo de pokemon" with another group in front is not an order for the one in front.
   const named = namedIn(instruction, await prisma.facebookGroup.findMany({ where: { userId, membership: 'member' } }));

@@ -51,6 +51,7 @@ export function WhatsappCard({ w }: { w: WhatsappAccess }) {
       ) : (
         <div className="flex flex-col gap-3 text-sm">
           <p>{t(w.writes ? 'wa.howWrite' : 'wa.howRead')}</p>
+          {w.statuses && <p>{t('wa.howStatus', { used: w.statusesToday, max: w.maxStatuses })}</p>}
           {!w.inChrome && <p className="text-amber-800 dark:text-amber-300">{t('wa.chrome')}</p>}
           <p className="text-xs text-slate-500">
             {t('wa.risk')} {t('msg.until')} <When date={w.until} relative={false} />
@@ -60,7 +61,7 @@ export function WhatsappCard({ w }: { w: WhatsappAccess }) {
               className="flex flex-wrap items-end gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
-                act.mutate({ path: 'whatsapp', method: 'PUT', body: { write: true, perDay, days: 30 } });
+                act.mutate({ path: 'whatsapp', method: 'PUT', body: { write: true, statuses: w.statuses, perDay, days: 30 } });
               }}
             >
               <Field label={t('wa.perDay', { max: w.maxPerDay })}>{(id) => <input id={id} type="number" required min={1} max={w.maxPerDay} className="w-24" value={perDay} onChange={(e) => setPerDay(Number(e.target.value))} />}</Field>
@@ -70,6 +71,14 @@ export function WhatsappCard({ w }: { w: WhatsappAccess }) {
             </form>
           ) : (
             <AllowWhatsapp act={act} reads />
+          )}
+          {w.writes && !w.statuses && w.maxStatuses > 0 && (
+            <div className="flex flex-col items-start gap-2">
+              <p>{t('wa.noStatus')}</p>
+              <Button variant="primary" size="sm" disabled={act.isPending} onClick={() => act.mutate({ path: 'whatsapp', method: 'PUT', body: { write: true, statuses: true, perDay: w.perDay, days: 30 } })}>
+                {t('wa.allowStatus')}
+              </Button>
+            </div>
           )}
           <Button size="sm" className="self-start" disabled={act.isPending} onClick={() => act.mutate({ path: 'whatsapp', method: 'DELETE' })}>
             {t('msg.stop')}

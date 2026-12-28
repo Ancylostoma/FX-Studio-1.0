@@ -58,7 +58,9 @@ export const BROWSER_PRESS = 'browser.press';
 export const BROWSER_PUBLISH = 'facebook_browser.publish';
 /** A message to one chat of their WhatsApp Web, sent by the mission that asked for it, once approved. */
 export const WHATSAPP_SEND = 'whatsapp.send';
-const inBrowser = (action: string) => [BROWSER_PRESS, BROWSER_PUBLISH, WHATSAPP_SEND].includes(action);
+/** A status of their WhatsApp, which their contacts see for a day. */
+export const WHATSAPP_STATUS = 'whatsapp.status';
+const inBrowser = (action: string) => [BROWSER_PRESS, BROWSER_PUBLISH, WHATSAPP_SEND, WHATSAPP_STATUS].includes(action);
 
 /** Whoever keeps the content of an action hears about what the person decides on it. */
 interface Follower {

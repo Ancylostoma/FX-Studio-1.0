@@ -1,7 +1,7 @@
 /**
  * The person's WhatsApp Web, with a permission of its own. Nothing is opened until they give it. Then one order is
  * enough: she looks at the list without opening the chats, reads the one that they named, writes to who they named,
- * with photos too, and archives or mutes. She asks when the name fits two, writes in no other chat, never presses
+ * with photos too, posts a status, and archives or mutes. She asks when the name fits two, writes in no other chat, never presses
  * «Enviar» twice, and stops when they say so or when WhatsApp puts a limit. The QR is for the person.
  *
  * SIMULATED: WhatsApp Web is the stand-in of whatsapp-page.cjs, answered here at its real address, and the model is
@@ -94,9 +94,9 @@ run('WhatsApp test', async (dir, after) => {
     await (tabs()[0] ?? (await ctx.newPage())).goto(`${WEB}/`);
   };
 
-  // E2E_PART runs only one of the three, which do not depend on each other.
+  // E2E_PART runs only one of the five, which do not depend on each other.
   const part = (n) => !process.env.E2E_PART || process.env.E2E_PART === String(n);
-  const allowed = () => app.evaluate(() => fetch('/api/control/whatsapp', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-marla-csrf': decodeURIComponent(/marla_csrf=([^;]+)/.exec(document.cookie)[1]) }, body: JSON.stringify({ write: true, days: 30, perDay: 20 }) }).then((r) => { if (!r.ok) throw new Error(`whatsapp: ${r.status}`); }));
+  const allowed = () => app.evaluate(() => fetch('/api/control/whatsapp', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-marla-csrf': decodeURIComponent(/marla_csrf=([^;]+)/.exec(document.cookie)[1]) }, body: JSON.stringify({ write: true, statuses: true, days: 30, perDay: 20 }) }).then((r) => { if (!r.ok) throw new Error(`whatsapp: ${r.status}`); }));
 
   if (part(1)) {
   step('Without the permission she opens nothing, and says first what it can cost');
@@ -220,9 +220,7 @@ run('WhatsApp test', async (dir, after) => {
   assert.deepEqual(did.splice(0), ['Archivar chat: Vecino 3', 'Silenciar notificaciones: Vecino 4', 'for Siempre']);
 
   }
-  if (part(3)) {
-  await allowed();
-  step('With photos: they go with their text, once');
+  const attach = async () => {
   const chooser = panel.waitForEvent('filechooser');
   await panel.getByRole('button', { name: 'Adjuntar fotografías' }).first().click();
   const png = await app.evaluate(() => {
@@ -232,6 +230,11 @@ run('WhatsApp test', async (dir, after) => {
   });
   await (await chooser).setFiles([{ name: 'lavadora.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') }]);
   await panel.locator('#attached img').first().waitFor();
+  };
+  if (part(3)) {
+  await allowed();
+  step('With photos: they go with their text, once');
+  await attach();
   await tell('Dile a Luis Gómez que esta es la lavadora');
   await result();
   const [opened, withPhoto, ...rest] = did.splice(0);
@@ -298,7 +301,77 @@ run('WhatsApp test', async (dir, after) => {
   await last().getByRole('button', { name: 'Solo leer' }).waitFor({ timeout: 30_000 });
   await last().getByRole('button', { name: 'Cancelar' }).click();
   }
-  assert.ok(did.every((d) => !/^(blocked|deleted)/.test(d)));
+  if (part(4)) {
+  await allowed();
+  const posted = () => did.splice(0).filter((d) => d !== 'statuses');
+  await reload({});
+  step('A status with text, with one order: no chat is opened, and she goes back to the chats');
+  await tell('Sube a mi estado que hoy hay ofertas 🧺');
+  assert.match(await result(), /Tu estado está subido. Se ve durante 24 horas: «Hoy hay ofertas 🧺»/);
+  assert.deepEqual(did.splice(0), ['statuses', 'status Hoy hay ofertas 🧺']);
+  assert.ok(signs.some((s) => /Subiendo tu estado/.test(s)), signs.join(' | '));
+  await tabs()[0].locator('#side').waitFor();
+
+  step('The same again is asked first, and nothing goes out without the yes');
+  await tell('Sube a mi estado que hoy hay ofertas 🧺');
+  await last().getByText(/Hoy ya subiste esto mismo/).waitFor({ timeout: 30_000 });
+  await panel.screenshot({ path: path.join(OUT, '60-status-approve.png') });
+  assert.deepEqual(did, []);
+  await last().getByRole('button', { name: 'Rechazar' }).click();
+  assert.match(await result('Terminado a medias'), /No subí tu estado porque lo rechazaste/);
+
+  step('With a photo, in English, and with a chat of the person open: nothing touches that chat');
+  await reload({ english: true, posted: 'Today at 9:40 am' });
+  await tabs()[0].locator('.chat').first().click();
+  await tabs()[0].locator('footer .box').waitFor();
+  await attach();
+  await tell('Sube a mi estado que vendo esta lavadora');
+  await result();
+  const [opened, withPhoto, ...rest] = posted();
+  assert.deepEqual([opened, rest], ['opened Marta Ruiz', []]);
+  assert.match(withPhoto, /^status Vendo esta lavadora \[image\/\w+ \d{3,}\]$/);
+  await tabs()[0].screenshot({ path: path.join(OUT, '61-status-after.png') });
+
+  step('Only the photo: she does not make up a text');
+  await reload({});
+  await attach();
+  await tell('Sube esta foto a mi estado');
+  await result();
+  assert.match(posted()[0], /^status  \[image\/\w+ \d{3,}\]$/);
+  }
+  if (part(5)) {
+  await allowed();
+  const posted = () => did.splice(0).filter((d) => d !== 'statuses');
+  const nothingLeft = () => tabs()[0].waitForFunction(() => !document.querySelector('.over') && !document.querySelector('.menu') && document.querySelector('#side'), null, { timeout: 5000 });
+  step('What WhatsApp does not accept, or marks as not sent, is not told as posted; nothing stays half written');
+  await reload({ status: 'stuck' });
+  await tell('Sube a mi estado que uno');
+  assert.match(await result('No salió'), /No subí tu estado. WhatsApp no lo aceptó/);
+  await nothingLeft();
+  await reload({ status: 'broken' });
+  await tell('Sube a mi estado que dos');
+  assert.match(await result('No salió'), /no pudo subirlo/);
+  assert.deepEqual(posted(), ['status Uno', 'status Dos']);
+
+  step('With no connection it stays going, and that is what is told');
+  await reload({ offline: true });
+  await tell('Sube a mi estado que tres');
+  assert.match(await result(), /todavía lo está subiendo/);
+
+  step('Nothing was seen to change: she says that she does not know, and does not press again');
+  await reload({ status: 'silent', posted: 'hace 5 minutos' });
+  await tell('Sube a mi estado que cuatro');
+  assert.match(await result('Terminado a medias'), /No pude ver si tu estado llegó a salir. Míralo en «Mi estado»/);
+  assert.deepEqual(posted(), ['status Tres', 'status Cuatro']);
+  await nothingLeft();
+
+  step('A limit that WhatsApp puts');
+  await reload({ limit: 'Tu cuenta está restringida por ahora.' });
+  await tell('Sube a mi estado que cinco');
+  assert.match(await result('No salió'), /ha puesto un límite a tu cuenta/);
+  assert.deepEqual(posted(), ['status Cinco']);
+  }
+  assert.ok(did.every((d) => !/^(blocked|deleted|looked|the )/.test(d)));
 
   // The suite that comes after works for the same person: this browser must not look available.
   await panel.getByRole('tab', { name: 'Permisos' }).click();

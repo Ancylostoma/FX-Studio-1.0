@@ -13,7 +13,7 @@ import { groupUrl, noteMember } from './communities.ts';
 import { checkDestination, COMPOSER_VERSION, pagesOf, PROFILE_URL, versionAtLeast, type Destination, type DestinationCheck } from './destinations.ts';
 import { publishEvent } from './events.ts';
 import { givenByPerson, notFromPerson } from './given.ts';
-import { askedFor } from './intent.ts';
+import { askedFor, onlyStatus } from './intent.ts';
 import { mediaUrl, ownMedia, publicMedia, publishable, warningsFor } from './media.ts';
 import { wakeMission } from './missions/wake.ts';
 import { notify } from './notifications.ts';
@@ -322,6 +322,7 @@ export async function publishNow(userId: string, id: string, opts: { version?: n
  * one of their places, and it has no phone, price or link that did not come from them.
  */
 async function onOrder(p: Full, words: string): Promise<{ ordered: boolean; hold?: boolean; why?: string }> {
+  if (onlyStatus(words, p.destinationName ?? '')) return { ordered: false, hold: true, why: 'Me hablaste de tu estado de WhatsApp, y esto va a Facebook. Míralo antes de que salga.' };
   const given = await givenByPerson(p.userId, { conversationId: p.conversationId, words });
   const odd = notFromPerson(p.text, given);
   // In a group or in their profile, not even an authorization for that very place lets these out.

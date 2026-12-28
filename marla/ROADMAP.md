@@ -45,6 +45,7 @@ Canvas LMS, GitHub, Gmail + Calendar, Páginas de Meta, MCP remoto con permisos 
 - ✅ Interfaz más sencilla (extensión 1.6.1, app 0.7.0): portada con una sola caja, 11 secciones en el menú y 5 botones en el móvil, lo secundario plegado, aspecto oscuro o claro. No se ha quitado ninguna función.
 - ✅ Leer Messenger (extensión 1.7.0, app 0.7.1): permiso aparte y apagado de fábrica; resume la lista de chats sin abrirlos, abre solo el de quien nombras y no contesta a nadie. Probado con una imitación.
 - ✅ WhatsApp Web (extensión 1.8.0, app 0.7.2): permiso aparte y apagado de fábrica; lee, busca, resume, escribe a quien nombras (con fotos) y ordena chats, con topes ([docs/WHATSAPP.md](docs/WHATSAPP.md)). Probado con una imitación.
+- ✅ Estados de WhatsApp (extensión 1.9.0, app 0.7.3): texto y fotos, solo cuando lo ordenas, 3 al día, sin tocar tu privacidad. Probado con una imitación.
 - ⏳ web.whatsapp.com real.
 - ⏳ facebook.com real y una Página real de pruebas.
 - ⏳ Publicaciones programadas con fotos. Hoy un encargo programado publica solo texto en una Página.

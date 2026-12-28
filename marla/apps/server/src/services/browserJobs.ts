@@ -14,7 +14,7 @@ import { wakeMission } from './missions/wake.ts';
 const LEASE_MS = 120_000;
 const TRIES = 3;
 /** What cannot be taken back nor done twice. */
-const ONCE = ['press', 'message'];
+const ONCE = ['press', 'message', 'status'];
 
 const clip = (n: number) => z.string().transform((s) => s.slice(0, n));
 const element = z.object({
@@ -61,8 +61,8 @@ export interface NewJob {
   userId: string;
   missionId: string;
   stepId: string;
-  /** `chats`, `message` and `tidy` are of WhatsApp: looking at the list or at one chat, writing in one, and putting it in order. */
-  kind: 'open' | 'fill' | 'press' | 'chats' | 'message' | 'tidy';
+  /** `chats`, `message`, `status` and `tidy` are of WhatsApp: looking at the list or at one chat, writing in one, posting a status, and putting a chat in order. */
+  kind: 'open' | 'fill' | 'press' | 'chats' | 'message' | 'status' | 'tidy';
   site: string;
   payload: Record<string, unknown>;
   key: string;
@@ -132,7 +132,7 @@ export async function waitForJob(device: BrowserDevice, seconds: number, gone: (
   }
 }
 
-const VERB = { open: 'Abrí', fill: 'Escribí en', press: 'Pulsé un botón en', chats: 'Miré', message: 'Mandé un mensaje en', tidy: 'Ordené un chat en' } as const;
+const VERB = { open: 'Abrí', fill: 'Escribí en', press: 'Pulsé un botón en', chats: 'Miré', message: 'Mandé un mensaje en', status: 'Subí un estado en', tidy: 'Ordené un chat en' } as const;
 
 export async function finishJob(device: BrowserDevice, id: string, result: JobResult) {
   const job = await prisma.browserJob.findFirst({ where: { id, userId: device.userId, deviceId: device.id } });
@@ -142,7 +142,7 @@ export async function finishJob(device: BrowserDevice, id: string, result: JobRe
     // It was stopped while the browser was at it. If the button was already pressed, the person must know.
     if (result.ok && ONCE.includes(job.kind) && !job.result) {
       await prisma.browserJob.update({ where: { id }, data: { result: { ok: true } } });
-      await recordActivity({ userId: job.userId, missionId: job.missionId, type: 'browser.done', summary: job.kind === 'message' ? 'Cuando paraste, el mensaje de WhatsApp ya había salido' : `Cuando paraste, ya había pulsado el botón en ${job.site}`, connector: 'browser' });
+      await recordActivity({ userId: job.userId, missionId: job.missionId, type: 'browser.done', summary: job.kind === 'message' ? 'Cuando paraste, el mensaje de WhatsApp ya había salido' : job.kind === 'status' ? 'Cuando paraste, el estado de WhatsApp ya había salido' : `Cuando paraste, ya había pulsado el botón en ${job.site}`, connector: 'browser' });
     }
     return { ok: true, cancelled: true };
   }

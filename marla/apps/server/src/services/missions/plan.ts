@@ -7,7 +7,7 @@ import { permissionsOf } from '../../connectors/base.ts';
 import { list, shape, str } from '../ads.ts';
 import { groupHome, groupUrl } from '../communities.ts';
 import { groupsNamed, meant, plain, speaksOfSeveral, wordsOf } from '../groupNames.ts';
-import { asksForWhatsapp, meansWhatsapp, mentionsWhatsapp, opensUnread, ordersMessage } from '../intent.ts';
+import { asksForWhatsapp, meansWhatsapp, mentionsWhatsapp, opensUnread, onlyStatus, ordersMessage, ordersStatus, wantsStatus } from '../intent.ts';
 import { asksForMessages, asksForMore, CHATS_URL, FACEBOOK, inMessenger, levelAllows, mayMeanMessages, noAutomation, privateInFacebook, siteOf, WHATSAPP } from '../sites.ts';
 import { MAX_RECIPIENTS } from '../whatsapp.ts';
 
@@ -125,6 +125,7 @@ Tipos de paso, y no hay otros:
 - publish_facebook: publicar en un grupo donde la persona ya está, o en su perfil, el texto del último think con las fotos que adjuntó. connector: el código del grupo (g1, g2…) o "perfil". place: las palabras con las que la persona nombró el grupo, tal como las dijo. Si dio un enlace, url. Un paso por cada sitio.
 - read_whatsapp: mirar el WhatsApp de la persona y contestarle lo que preguntó. chats: los nombres o teléfonos de los chats que nombra, tal como los dijo; vacío para ver la lista y quién ha escrito. topics: palabras que pide buscar en todos sus chats. instructions: qué quiere saber. Ya trae el resumen: no hace falta un think después.
 - send_whatsapp: mandar UN mensaje de WhatsApp a UNA persona o grupo que ella nombra. chats: a quién, con su nombre o teléfono tal como lo dijo. message: el texto que le llega, escrito para quien lo recibe. Si el texto depende de lo que se lea antes, message vacío e instructions con lo que tiene que decir. Las fotos adjuntas van incluidas. Un paso por cada destinatario.
+- status_whatsapp: subir UN estado al WhatsApp de la persona, con texto, con las fotos adjuntas o con las dos cosas. message: el texto del estado, si lo dio o si basta con lo que dijo (400 caracteres como mucho). Si depende de lo que se lea antes, message vacío e instructions con lo que tiene que decir. Si solo quiere subir la foto, los dos vacíos. Un solo paso por encargo.
 - tidy_whatsapp: ordenar UN chat de WhatsApp. chats: cuál. action: archive (archivar), pin o unpin (fijar), mute o unmute (silenciar), read o unread (marcar como leído o no leído).
 
 Reglas:
@@ -137,9 +138,9 @@ Reglas:
 - publish_facebook y publish_page: solo si el encargo pide publicar. Justo antes va un think que escribe SOLO el texto final de la publicación. Si pide leer antes en qué está la gente, el browse va primero.
 - Mensajes de Messenger: un browse con url https://www.facebook.com/messages/ y level read, solo si el encargo habla de mensajes. No leas otra página en su lugar. Contestar lo hace la persona: si lo pide, un think que escriba las respuestas para copiar. Si además habla de comentarios, esos no están en Messenger: otro browse, de sus avisos.
 - Si nada de lo que pide se puede hacer, steps va vacío y unsupported dice por qué. No añadas pasos que no pidió.
-- WhatsApp: solo con read_whatsapp, send_whatsapp y tidy_whatsapp, nunca con browse ni by_hand. Si pide mandarle algo a alguien y no dice por dónde, es por WhatsApp. send_whatsapp solo si pide escribir o contestar; «mira quién me escribió» es solo read_whatsapp.
+- WhatsApp: solo con read_whatsapp, send_whatsapp, status_whatsapp y tidy_whatsapp, nunca con browse ni by_hand. Si pide mandarle algo a alguien y no dice por dónde, es por WhatsApp. send_whatsapp solo si pide escribir o contestar; «mira quién me escribió» es solo read_whatsapp.
 - En WhatsApp, «dile a Ana que llego tarde» es message «Llego tarde.», no «Ana, dice que llega tarde». No añadas saludos, datos ni promesas que la persona no dio.
-- Escribir a todos los contactos o a muchas personas, llamar, borrar mensajes o chats, bloquear, crear o dejar grupos, los estados y los ajustes de WhatsApp: unsupported, eso lo hace la persona. Mandarlo más tarde o a una hora: también unsupported, porque Juanita lo manda en el momento.
+- Escribir a todos los contactos o a muchas personas, llamar, borrar mensajes o chats, bloquear, unirse a grupos, crearlos o dejarlos, ver o contestar los estados de otros, borrar un estado, elegir quién lo ve y los ajustes de WhatsApp: unsupported, eso lo hace la persona. «Mi estado» es el de WhatsApp, salvo que diga Facebook: status_whatsapp, nunca publish_facebook. Mandarlo más tarde o a una hora: también unsupported, porque Juanita lo manda en el momento.
 - Instagram y la web de Revolico: nunca browse. Usa by_hand y pide lo que la persona vea allí.
 - No inventes direcciones: usa solo webs que la persona nombre, sitios autorizados o servicios muy conocidos.
 - Si falta algo o no se puede hacer, dilo en unsupported con el motivo y qué se puede hacer en su lugar.
@@ -327,6 +328,10 @@ export function settlePlan(raw: Raw, connectors: Usable[], groups: Groups = {}):
     if (before) Object.assign(before.input, { chats: [...new Set([...before.input.chats!, ...chats])], find: [...new Set([...before.input.find!, ...find])], instructions: [before.input.instructions, instructions].filter(Boolean).join(' ').slice(0, 1500) });
     else steps.push({ kind: 'read_whatsapp', title, level: 'read', input: { site: WHATSAPP, chats, find, unread: opensUnread(order), instructions: instructions || 'Di quién ha escrito, qué quiere y a quién conviene contestar.' } });
   };
+  const postStatus = (title: string, message: string, instructions: string) => {
+    if (steps.some((x) => x.kind === 'status_whatsapp')) return leaveOut(title, 'Subo un estado en cada encargo.', 'Pídeme el otro en un encargo aparte.');
+    steps.push({ kind: 'status_whatsapp', title, level: 'execute', input: { site: WHATSAPP, ...(message ? { say: message.slice(0, 4000) } : {}), ...(instructions ? { instructions } : {}) } });
+  };
   const namesOf = (s: Raw['steps'][number]) => [...new Set([...s.chats, ...(s.chats.length ? [] : [s.place])].map((c) => c.trim().slice(0, 100)).filter(Boolean))];
   const writes = (n = 0) => steps.filter((x) => x.kind === 'send_whatsapp').length + n;
   const connectorOf = (code: string) => connectors[Number(/^c(\d+)$/.exec(code)?.[1]) - 1] ?? connectors.find((c) => c.label === code);
@@ -401,6 +406,11 @@ export function settlePlan(raw: Raw, connectors: Usable[], groups: Groups = {}):
         if (!steps.some((x) => x.kind === 'my_groups')) add('my_groups', 'read', { url: MY_GROUPS_URL, site: FACEBOOK });
         break;
       case 'publish_facebook': {
+        // "My status" with no word of Facebook is the one of WhatsApp: it does not end up in another place.
+        if (onlyStatus(order, s.place) && !raw.steps.some((x) => x.kind === 'status_whatsapp')) {
+          postStatus('Subir tu estado', '', instructions || title);
+          break;
+        }
         const places = destinations(s, groups);
         if (!places.length) leaveOut(title, 'No sé en qué sitio de Facebook publicarlo.', 'Dime el nombre del grupo, pega su enlace o di que es en tu perfil.');
         for (const to of places) {
@@ -441,6 +451,10 @@ export function settlePlan(raw: Raw, connectors: Usable[], groups: Groups = {}):
         }
         break;
       }
+      case 'status_whatsapp':
+        if (wantsStatus(order)) postStatus(title, s.message, instructions);
+        else leaveOut(title, 'No me pediste subir ningún estado.', 'Si quieres que lo haga, dímelo así: «sube a mi estado que …».');
+        break;
       case 'tidy_whatsapp': {
         const tidy = TIDY.find((t) => t === s.action);
         if (!tidy || !namesOf(s).length || !/archiv|fij|ancl|silenci|sonid|marc|pin|le[ií]d|mute|read/i.test(order)) leaveOut(title, 'No me dijiste qué chat ni qué hacer con él.', 'Dímelo así: «archiva el chat de …».');
@@ -459,7 +473,15 @@ export function settlePlan(raw: Raw, connectors: Usable[], groups: Groups = {}):
     }
   }
   // They asked to look there and the model left it out.
-  if (asksForWhatsapp(order) && !steps.some((x) => x.kind.endsWith('_whatsapp'))) readWhatsapp();
+  if (wantsStatus(order)) {
+    // The model said that a status cannot be posted. It can, now and with text or photos: not a video, nor at another time.
+    const other = /v[ií]deo|audio|voz|enlace|link|\bhoras?\b|a las? \d|ma[nñ]ana|tarde|noche|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|program|cada|todos los|tomorrow|later|every|schedule/i;
+    if (!steps.length && !other.test(order)) {
+      unsupported.splice(0, unsupported.length, ...unsupported.filter((u) => !/\b(estados?|status)\b/i.test(u.what)));
+      postStatus('Subir tu estado', '', order.slice(0, 1500));
+    }
+    if (steps.length && ordersStatus(order) && !steps.some((x) => x.kind === 'status_whatsapp') && !unsupported.some((u) => /\b(estados?|status)\b/i.test(u.what))) leaveOut('Subir tu estado de WhatsApp', 'Aquí solo va lo demás que pediste.', 'Pídemelo aparte: «sube a mi estado que …».');
+  } else if (asksForWhatsapp(order) && !steps.some((x) => x.kind.endsWith('_whatsapp'))) readWhatsapp();
   // What it reads comes already summed up.
   if (steps.length === 2 && steps[0]!.kind === 'read_whatsapp' && steps[1]!.kind === 'think') steps.pop();
   // A post needs somebody to write it, and a group known only by its name has to be looked for first.

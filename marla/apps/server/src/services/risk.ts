@@ -35,6 +35,7 @@ export function scopeOf(a: Pick<Approval, 'action' | 'payload' | 'destination'>)
     case 'facebook_browser.publish':
       return { service: 'facebook_browser', action: a.action, target: a.destination };
     case 'whatsapp.send':
+    case 'whatsapp.status':
       return { service: 'web.whatsapp.com', action: a.action, target: a.destination };
     case 'browser.press':
       return { service: s('site'), action: `${a.action}:${plain(s('button'))}`, target: pathOf(s('page')) };
@@ -57,6 +58,7 @@ export function riskOf(action: string, payload: Record<string, unknown>): Risk {
     case 'facebook_page.reply':
     case 'facebook_browser.publish':
     case 'whatsapp.send':
+    case 'whatsapp.status':
     case 'github.comment':
       return 'execute';
     case 'custom_rest.request':

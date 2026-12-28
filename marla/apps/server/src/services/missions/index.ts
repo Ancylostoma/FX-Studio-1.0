@@ -17,6 +17,7 @@ import { wakeMission } from './wake.ts';
 /* What a person can do with a mission: ask for it, accept its plan, help, pause it, stop it, repeat it. */
 
 const MAX_ACTIVE = 10;
+const WRITES_WHATSAPP = ['send_whatsapp', 'status_whatsapp'];
 
 export interface NewMission {
   goal: string;
@@ -124,7 +125,7 @@ export async function retryMission(userId: string, id: string) {
   if (!from) throw conflict('No hay ningún paso que repetir.');
   // Every reading that failed, and what was concluded without them. A post that came out is never touched.
   const published = m.steps.some((s) => OUTSIDE.includes(s.kind));
-  const again = m.steps.filter((s) => s.position === from.position || (s.position > from.position && ((s.status === 'skipped' && s.error) || (from.kind === 'send_whatsapp' && s.kind === from.kind && s.status === 'failed') || (from.kind === 'browse' && !published && (s.status === 'failed' || ['think', 'save'].includes(s.kind))))));
+  const again = m.steps.filter((s) => s.position === from.position || (s.position > from.position && ((s.status === 'skipped' && s.error) || (WRITES_WHATSAPP.includes(from.kind) && WRITES_WHATSAPP.includes(s.kind) && s.status === 'failed') || (from.kind === 'browse' && !published && (s.status === 'failed' || ['think', 'save'].includes(s.kind))))));
   await prisma.$transaction([
     prisma.missionStep.updateMany({ where: { id: { in: again.map((s) => s.id) } }, data: { status: 'created', state: {}, error: null, verified: null, startedAt: null, finishedAt: null, attempts: { increment: 1 } } }),
     prisma.mission.update({ where: { id }, data: { status: 'ready', error: null, result: null, finishedAt: null, attempts: { increment: 1 }, nextCheckAt: new Date() } }),

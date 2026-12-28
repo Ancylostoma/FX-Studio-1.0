@@ -154,7 +154,7 @@ async function perform(job) {
   }
 }
 /** WhatsApp has its own jobs, and they are of no use in any other site. */
-const IN_WHATSAPP = ['chats', 'message', 'tidy'];
+const IN_WHATSAPP = ['chats', 'message', 'status', 'tidy'];
 const allowed = async (site, kind) => (site === WHATSAPP_SITE) === IN_WHATSAPP.includes(kind) && (site === WHATSAPP_SITE || !handsOff(site, kind === 'open' ? 'read' : 'execute')) && (await chromeAllows(site));
 
 /** What was under way when Chrome closed or stopped the worker. Opening and writing are done again. A button is not,
@@ -278,6 +278,27 @@ Object.assign(DO, {
     await write({ running: { job: { id, missionId, site, kind: 'message' }, pressing: true } });
     try {
       return await inChats(tabId, 'send', { name, text, photos: files.length });
+    } catch (err) {
+      return { ok: false, problem: 'uncertain', detail: err.message };
+    }
+  },
+  /** One status, with the text, the photos or both. The same care as with a message. */
+  async status(job) {
+    const { id, missionId, site, payload } = job;
+    const { text, photos = [] } = payload;
+    const files = [];
+    for (const p of photos) files.push(await download(p));
+    const { tabId, why } = await enterWhatsapp({ ...job, payload: {} }, true);
+    if (why) return why;
+    const ready = await inChats(tabId, 'writeStatus', { text, photos: files });
+    if (!ready.ok) return ready;
+    if (await halted(missionId)) {
+      await inChats(tabId, 'leaveStatus').catch(() => undefined);
+      return HALTED;
+    }
+    await write({ running: { job: { id, missionId, site, kind: 'status' }, pressing: true } });
+    try {
+      return await inChats(tabId, 'sendStatus', { text, photos: files.length });
     } catch (err) {
       return { ok: false, problem: 'uncertain', detail: err.message };
     }

@@ -51,6 +51,8 @@ const schema = z.object({
   FACEBOOK_PAGES_PER_DAY: z.coerce.number().int().min(0).default(200),
   /** WhatsApp messages a day that Juanita may send from the person's browser, whatever they allow. WhatsApp blocks numbers that send in bulk. */
   WHATSAPP_MESSAGES_PER_DAY: z.coerce.number().int().min(0).default(30),
+  /** WhatsApp statuses a day, for each person. Each photo is one. */
+  WHATSAPP_STATUSES_PER_DAY: z.coerce.number().int().min(0).default(3),
   LOG_LEVEL: z.string().default('info'),
 
   // Email notifications (optional)

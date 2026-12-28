@@ -55,7 +55,7 @@ export function AllowMessenger({ act }: { act: ReturnType<typeof useControl> }) 
 /** The same for WhatsApp, where she may also write: what it can cost comes first. */
 export function AllowWhatsapp({ act, reads }: { act: ReturnType<typeof useControl>; reads?: boolean }) {
   const { t } = useI18n();
-  const allow = (write: boolean) => () => act.mutate({ path: 'whatsapp', method: 'PUT', body: { write, days: MESSAGES_DAYS } }, { onSuccess: wakeExtension });
+  const allow = (write: boolean) => () => act.mutate({ path: 'whatsapp', method: 'PUT', body: { write, statuses: write, days: MESSAGES_DAYS } }, { onSuccess: wakeExtension });
   return (
     <div className="flex flex-col gap-2 text-sm">
       {!reads && (

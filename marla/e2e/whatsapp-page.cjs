@@ -3,7 +3,11 @@
  * describe (the list with its rows out of order and only the ones in sight, the search with sections, the box that
  * keeps its own text and takes only what is pasted or typed, the ticks) so that the extension has something like it.
  *
- * `state`: { chats: [{ name, says, at, unread, messages: [[mine, text, hour]], locked, phone }], linked, limit, slow, offline, filter, cancel }
+ * The statuses are in another section: «Mi estado», its button with a menu, a window over everything with a box of its
+ * own, and «Enviando…» that becomes an hour.
+ *
+ * `state`: { chats: [{ name, says, at, unread, messages: [[mine, text, hour]], locked, phone }], linked, limit, slow, offline, filter, cancel,
+ *   english, status: 'broken' | 'silent' | 'stuck', posted: the hour of the last one }
  */
 exports.whatsapp = (state) => `<!doctype html><html lang="es"><meta charset="utf-8"><title>WhatsApp</title>
 <style>
@@ -15,6 +19,7 @@ exports.whatsapp = (state) => `<!doctype html><html lang="es"><meta charset="utf
   #main { flex: 1; display: flex; flex-direction: column; position: relative; background: #efeae2 } #main header { background: #fff; padding: 12px } .log { flex: 1; overflow-y: auto; padding: 12px }
   .bubble { background: #fff; border-radius: 8px; padding: 6px 9px; margin: 4px 0; width: fit-content; max-width: 70%; white-space: pre-wrap } .message-out { background: #d9fdd3; margin-left: auto }
   footer { background: #fff; padding: 10px; display: flex; gap: 8px } .box { flex: 1; min-height: 22px; outline: none; background: #f0f2f5; border-radius: 8px; padding: 6px 10px } .box p { margin: 0 }
+  nav { display: flex; flex-direction: column; gap: 8px; padding: 10px 6px; background: #f0f2f5; border-right: 1px solid #ddd } #status { width: 40%; background: #fff; padding: 14px; border-right: 1px solid #ddd } .whole { position: fixed !important; z-index: 3 } .whole.text { background: #7a4fbf; color: #fff } .whole.text .box { background: none; font-size: 24px; flex: none }
   .over { position: absolute; inset: 0; background: #e9edef; padding: 20px; display: flex; flex-direction: column; gap: 10px } .over img { height: 120px; width: fit-content }
   [role=dialog] { position: fixed; inset: 0; margin: auto; width: 360px; height: fit-content; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 6px 30px #0006 } .menu { position: fixed; background: #fff; box-shadow: 0 2px 12px #0005; padding: 6px; list-style: none; margin: 0 } .menu li { padding: 8px 14px }
 </style><div id="app"></div><script>
@@ -79,9 +84,61 @@ function chats() {
   const tabs = ['Todos', 'No leídos', 'Grupos'].map((n) => make('button', { role: 'tab', 'aria-selected': String(n === (state.filter ?? 'Todos')) }, n));
   for (const b of tabs) b.onmousedown = () => { state.filter = b.textContent; tabs.forEach((x) => x.setAttribute('aria-selected', String(x === b))); list(); };
   const main = make('div', { id: 'main' });
+  const over = make('div');
   const cancel = make('button', { 'aria-label': 'Cancelar búsqueda' }, 'x');
   cancel.onclick = () => search.set('');
-  app.append(make('div', { id: 'side' }, make('header', {}, make('button', { 'aria-label': 'Chats', 'aria-pressed': 'true' }, 'Chats'), ' ', make('button', { 'aria-label': 'Nuevo chat' }, '+')), search, ...(state.cancel ? [cancel] : []), make('div', { role: 'tablist' }, ...tabs), pane));
+  const side = make('div', { id: 'side' }, make('header', {}, make('h1', {}, 'WhatsApp'), make('button', { 'aria-label': 'Nuevo chat' }, '+')), search, ...(state.cancel ? [cancel] : []), make('div', { role: 'tablist' }, ...tabs), pane);
+  const L = state.english
+    ? { tab: 'Updates in Status', add: 'Add Status', mine: 'My status', none: 'Click to add status update', pictures: 'Photos & videos', words: 'Text', close: 'Close', send: 'Send', sending: 'Sending...', hour: 'Today at 12:00 pm', failed: "Couldn't send. Try again", type: 'Type a status', who: 'Status (Contacts)', sure: 'Discard' }
+    : { tab: 'Estados', add: 'Añadir estado', mine: 'Mi estado', none: 'Haz clic para añadir una actualización', pictures: 'Fotos y vídeos', words: 'Texto', close: 'Cerrar', send: 'Enviar', sending: 'Enviando…', hour: 'Hoy a las 12:00', failed: 'No se pudo enviar. Reintentar', type: 'Escribe un estado', who: 'Estado (Mis contactos)', sure: 'Descartar' };
+  const toChats = make('button', { 'aria-label': 'Chats', 'aria-pressed': 'true' }, 'C');
+  const toStatus = make('button', { 'aria-label': L.tab }, icon('status-refreshed'));
+  app.append(make('nav', {}, toChats, toStatus), side);
+  let last = state.posted ?? L.none;
+  const mine = make('span', {}, last);
+  const says = (t) => mine.replaceChildren((last = t));
+  const add = make('button', { 'aria-label': L.add }, '+');
+  const statuses = make('div', { id: 'status' }, make('header', {}, make('h1', {}, state.english ? 'Status' : 'Estados'), add), make('div', { role: 'button', class: 'mine' }, make('div', {}, make('span', {}, L.mine)), make('div', {}, mine)), make('p', {}, 'Recientes'), make('div', { role: 'button' }, make('div', {}, 'Marta Ruiz'), make('div', {}, 'Hoy a las 9:15')));
+  statuses.lastChild.onclick = () => did('looked at the status of Marta Ruiz');
+  toChats.onclick = () => { statuses.replaceWith(side); toChats.setAttribute('aria-pressed', 'true'); };
+  toStatus.onclick = () => { did('statuses'); side.replaceWith(statuses); toChats.setAttribute('aria-pressed', 'false'); };
+  addEventListener('keydown', (k) => k.key === 'Escape' && k.target === document.body && main.remove());
+  add.onclick = () => {
+    const input = make('input', { type: 'file', multiple: 'true', accept: 'image/*,video/mp4,video/3gpp', style: 'display:none' });
+    const pictures = make('li', { role: 'button' }, L.pictures, input);
+    const text = make('li', { role: 'button' }, L.words);
+    const menu = make('ul', { class: 'menu', role: 'application' }, pictures, text);
+    pictures.onclick = () => did('the window to choose files');
+    input.onchange = () => { menu.remove(); setTimeout(() => compose([...input.files]), 300); };
+    text.onclick = () => { menu.remove(); setTimeout(() => compose([]), 200); };
+    menu.style.cssText = 'left:120px;top:50px';
+    document.body.append(menu);
+  };
+  function compose(files) {
+    const go = make('div', { role: 'button', 'aria-label': L.send }, make('span', { 'data-icon': 'wds-ic-send-filled' }, '➤'));
+    const box = editor(files.length ? 'Añade un comentario' : L.type, (t) => files.length || (t.trim() ? over.append(go) : go.remove()));
+    const who = make('button', {}, L.who);
+    who.onclick = () => did('the privacy');
+    const out = make('button', { 'aria-label': L.close }, 'x');
+    over.className = 'over whole' + (files.length ? '' : ' text');
+    over.replaceChildren(out, ...files.map((f) => make('img', { src: URL.createObjectURL(f) })), box, who, ...(files.length || box.textNow().trim() ? [go] : []));
+    out.onclick = () => {
+      if (!box.textNow() && !files.length) return over.remove();
+      const ask = make('div', { role: 'dialog', style: 'z-index:4' }, '¿Descartar el estado?', make('button', {}, 'Cancelar'), make('button', {}, L.sure));
+      ask.lastChild.onclick = () => { ask.remove(); over.remove(); };
+      document.body.append(ask);
+    };
+    go.onclick = () => {
+      did('status ' + box.textNow() + files.map((p) => ' [' + p.type + ' ' + p.size + ']').join(''));
+      if (state.status === 'stuck') return;
+      over.remove();
+      if (state.limit) return dialog(state.limit, 'OK');
+      if (state.status === 'silent') return;
+      says(L.sending);
+      if (!state.offline) setTimeout(() => says(state.status === 'broken' ? L.failed : L.hour), 700);
+    };
+    document.body.append(over);
+  }
 
   const plain = (s) => s.normalize('NFD').replace(/\\p{M}/gu, '').toLowerCase();
   function list() {

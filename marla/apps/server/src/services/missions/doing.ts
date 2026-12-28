@@ -28,6 +28,8 @@ export function stepWords(step: Pick<MissionStep, 'kind' | 'title' | 'input'>, p
       return 'Mirando tu WhatsApp';
     case 'send_whatsapp':
       return `Escribiendo a ${input.chats?.[0] ?? 'un chat'}`;
+    case 'status_whatsapp':
+      return 'Subiendo tu estado';
     case 'tidy_whatsapp':
       return 'Ordenando tus chats';
     case 'think':
@@ -94,7 +96,7 @@ export async function doingNow(userId: string) {
     (m) =>
       ['created', 'planning', 'ready', 'running', 'verifying'].includes(m.status) &&
       m.waitReason !== 'retry' &&
-      (!m.steps.length || m.steps.some((s) => ['browse', 'my_groups', 'publish_facebook', 'read_whatsapp', 'send_whatsapp', 'tidy_whatsapp'].includes(s.kind))),
+      (!m.steps.length || m.steps.some((s) => ['browse', 'my_groups', 'publish_facebook', 'read_whatsapp', 'send_whatsapp', 'status_whatsapp', 'tidy_whatsapp'].includes(s.kind))),
   );
   const missions: Doing[] = open.map((m) => ({ id: m.id, title: m.title, words: wordsOf(m), waits: waits(m) }));
   const ended = over.filter((m) => !open.some((o) => o.id === m.id)).map((m) => ({ id: m.id, words: ENDED[m.status]! }));

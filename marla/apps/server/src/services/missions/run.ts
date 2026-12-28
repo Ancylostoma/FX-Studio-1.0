@@ -8,7 +8,7 @@ import { ProviderError } from '../../ai/types.ts';
 import { audit, recordActivity } from '../audit.ts';
 import { BudgetError } from '../budget.ts';
 import { publishEvent } from '../events.ts';
-import { askedFor, ordersMessage } from '../intent.ts';
+import { askedFor, ordersMessage, wantsStatus } from '../intent.ts';
 import { notify } from '../notifications.ts';
 import { suggestNext } from '../suggestions.ts';
 import { tellConversation } from '../telling.ts';
@@ -25,7 +25,7 @@ const LEASE_MS = 60_000;
 /** Waits between tries after a temporary failure. */
 const RETRY_MS = [30_000, 3 * 60_000];
 /** What is done outside, in one place each time: that one does not come out says nothing of the others. */
-export const OUTSIDE: string[] = ['publish_page', 'publish_facebook', 'send_whatsapp', 'tidy_whatsapp'];
+export const OUTSIDE: string[] = ['publish_page', 'publish_facebook', 'send_whatsapp', 'status_whatsapp', 'tidy_whatsapp'];
 const READINGS = ['browse', 'read_whatsapp'];
 const FINISHED_STEP = ['completed', 'skipped', 'failed', 'cancelled'];
 
@@ -136,7 +136,8 @@ async function turn(m: MissionWithSteps, lease: string): Promise<boolean> {
 const startsAlone = (m: Mission, p: Plan) =>
   Boolean(m.words) &&
   (!p.steps.some((s) => s.kind.startsWith('publish_')) || askedFor(m.words!) === 'publish') &&
-  (!p.steps.some((s) => s.kind === 'send_whatsapp') || ordersMessage(m.words!));
+  (!p.steps.some((s) => s.kind === 'send_whatsapp') || ordersMessage(m.words!)) &&
+  (!p.steps.some((s) => s.kind === 'status_whatsapp') || wantsStatus(m.words!));
 
 async function plan(m: MissionWithSteps, lease: string): Promise<boolean> {
   await change(m, lease, { status: 'planning', nextCheckAt: new Date(Date.now() + LEASE_MS) });
@@ -215,8 +216,8 @@ async function finish(m: MissionWithSteps, lease: string) {
   const items = outs.findLast((o) => o.out.items?.length)?.out.items ?? [];
   const next = [...new Set(outs.flatMap((o) => o.out.next ?? []))].slice(0, 3);
   const pending = [
-    // A message that may have gone out says so in its own words.
-    ...unsure.filter((s) => s.kind !== 'send_whatsapp').map((s) => `«${s.title}» está hecho, pero no pude comprobar el resultado.`),
+    // A message, or a status, that may have gone out says so in its own words.
+    ...unsure.filter((s) => !['send_whatsapp', 'status_whatsapp'].includes(s.kind)).map((s) => `«${s.title}» está hecho, pero no pude comprobar el resultado.`),
     ...m.steps.filter((s) => s.status === 'skipped' && !s.error).map((s) => `«${s.title}» lo saltaste.`),
   ];
   // "I could not…" is not a finished errand, although every page opened.

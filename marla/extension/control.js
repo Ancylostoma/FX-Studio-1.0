@@ -288,7 +288,7 @@ const messengerCard = (a) => el('section', { className: 'card', 'aria-label': 'L
 let whatsapp = {};
 const WHATSAPP_DAYS = 30;
 const allowWhatsapp = (write) => () => withChrome(WHATSAPP_SITE, async () => {
-  await call('control/whatsapp', { method: 'PUT', body: { write, days: WHATSAPP_DAYS } });
+  await call('control/whatsapp', { method: 'PUT', body: { write, statuses: write, days: WHATSAPP_DAYS, ...(whatsapp.writes && { perDay: whatsapp.perDay }) } });
   await refresh();
   void chrome.runtime.sendMessage({ type: 'work' });
 });
@@ -296,16 +296,16 @@ const inChrome = () => withChrome(WHATSAPP_SITE, async () => {
   await chrome.runtime.sendMessage({ type: 'work' });
   await refresh();
 });
-const whatsappTerms = () => el('div', {}, p('Necesito tu permiso para entrar en tu WhatsApp Web. Leo, busco, te resumo y, si me dejas, escribo lo que me ordenes a quien tú nombres.'),
+const whatsappTerms = () => el('div', {}, p('Necesito tu permiso para entrar en tu WhatsApp Web. Leo, busco, te resumo y, si me dejas, escribo lo que me ordenes a quien tú nombres y subo tu estado.'),
   p('WhatsApp prohíbe los programas que escriben solos y puede bloquear tu número. Por eso no mando nada en masa ni contesto por mi cuenta.', 'small warn'),
   p('Lo que otras personas te escriben en privado se envía a la IA que tienes elegida para resumirlo.', 'small warn'),
   p('Miro la lista sin abrir los chats. Al abrir uno, la otra persona puede ver que lo leíste.', 'small'));
 const whatsappButtons = () => (whatsapp.until && !whatsapp.here ? [button('Dar permiso en Chrome', inChrome, 'go')]
   : [!whatsapp.writes && button(`Leer y escribir lo que yo ordene (${WHATSAPP_DAYS} días)`, allowWhatsapp(true), 'go'), !whatsapp.until && button('Solo leer', allowWhatsapp(false))]);
 const whatsappCard = (w) => el('section', { className: 'card', 'aria-label': 'WhatsApp' }, el('h3', { text: 'WhatsApp' }),
-  w.until ? p(`${w.writes ? `Puedo leer, y escribir lo que me ordenes. Hoy ${w.usedToday} de ${w.perDay} mensajes.` : 'Puedo leer. Cada mensaje que escriba espera tu visto bueno.'} Hasta ${when(w.until)}. Entro solo cuando me lo pides.`, 'small') : whatsappTerms(),
+  w.until ? p(`${w.writes ? `Puedo leer, y escribir lo que me ordenes. Hoy ${w.usedToday} de ${w.perDay} mensajes${w.statuses ? ` y ${w.statusesToday} de ${w.maxStatuses} estados` : ''}.` : 'Puedo leer. Cada mensaje o estado espera tu visto bueno.'} Hasta ${when(w.until)}. Entro solo cuando me lo pides.`, 'small') : whatsappTerms(),
   w.until && !w.here && p('Falta el permiso de Chrome en este navegador.', 'small bad'),
-  row(...whatsappButtons(), w.until && button('Quitar permiso', async () => {
+  row(...whatsappButtons(), w.writes && w.here && !w.statuses && w.maxStatuses > 0 && button('Dejar que suba mis estados', allowWhatsapp(true), 'go'), w.until && button('Quitar permiso', async () => {
     await remove('whatsapp');
     await chrome.permissions.remove({ origins: originsOf(WHATSAPP_SITE) }).catch(() => undefined);
     await refresh();

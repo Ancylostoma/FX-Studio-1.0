@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import { MAX_PHOTOS } from '@marla/shared';
 import { config } from '../config.ts';
-import { prisma } from '../db.ts';
+import { asObject, prisma, type Prisma } from '../db.ts';
 import { audit, recordActivity } from './audit.ts';
-import { MAX_DAYS, ON_WHATSAPP, usedWith, wideRule, type Conditions } from './authorizations.ts';
-import { WHATSAPP_SEND } from './approvals.ts';
+import { MAX_DAYS, ON_STATUS, ON_WHATSAPP, usedWith, wideRule, type Conditions } from './authorizations.ts';
+import { WHATSAPP_SEND, WHATSAPP_STATUS } from './approvals.ts';
 import { groupsNamed, plain, wordsOf } from './groupNames.ts';
 import { publishEvent } from './events.ts';
 import { revokeSite, sitePermission, WHATSAPP } from './sites.ts';
@@ -18,22 +18,44 @@ import { revokeSite, sitePermission, WHATSAPP } from './sites.ts';
  * each day that no permission raises. */
 
 const DAY = 86400_000;
+/** What fits in one, as WhatsApp has it. */
+export const STATUS_LENGTH = 700;
 /** People or groups that one order can write to. More than this is sending in bulk. */
 export const MAX_RECIPIENTS = 5;
 
 export const whatsappInput = z.object({
   /** Also write what they order, and put chats in order, without asking each time. */
   write: z.boolean(),
+  /** … and post their statuses. Only what says so to the person sends it: an app from before does not. */
+  statuses: z.boolean().default(false),
   perDay: z.number().int().min(1).max(200).default(10),
   days: z.number().int().min(1).max(MAX_DAYS).default(30),
 });
 
+/** What an approval says when nobody knows whether it went out: it was not seen, or it was stopped while at it. */
+export const MAYBE_OUT = {
+  message: { unsure: 'No pude ver si el mensaje salió.', stopped: 'Se paró antes de saber si el mensaje había salido.' },
+  status: { unsure: 'No pude ver si el estado salió.', stopped: 'Se paró antes de saber si el estado había salido.' },
+};
+/** What went out in the last day, is on its way, or may have gone out. */
+const outToday = (userId: string, action: string, now: Date) => ({
+  userId,
+  action,
+  decidedAt: { gt: new Date(now.getTime() - DAY) },
+  OR: [{ status: { in: ['approved', 'executing', 'executed'] } }, { status: 'failed', error: { in: Object.values(MAYBE_OUT).flatMap((m) => Object.values(m)) } }],
+}) satisfies Prisma.ApprovalWhereInput;
+
 /** Messages that went out today, or are about to, with whatever yes. */
-export const sentToday = (userId: string, now = new Date()) =>
-  prisma.approval.count({ where: { userId, action: WHATSAPP_SEND, status: { in: ['approved', 'executing', 'executed'] }, decidedAt: { gt: new Date(now.getTime() - DAY) } } });
+export const sentToday = (userId: string, now = new Date()) => prisma.approval.count({ where: outToday(userId, WHATSAPP_SEND, now) });
+
+/** The same for their statuses. WhatsApp makes one of each photo, and so they are counted. */
+export async function statusesToday(userId: string, now = new Date()) {
+  const rows = await prisma.approval.findMany({ where: outToday(userId, WHATSAPP_STATUS, now), select: { payload: true } });
+  return rows.reduce((n, a) => n + Math.max(1, asObject<{ media?: unknown[] }>(a.payload).media?.length ?? 0), 0);
+}
 
 export async function whatsappState(userId: string) {
-  const [site, rule, used] = await Promise.all([sitePermission(userId, WHATSAPP), wideRule(userId, ON_WHATSAPP), usedWith(userId, ON_WHATSAPP)]);
+  const [site, rule, used, status, statuses] = await Promise.all([sitePermission(userId, WHATSAPP), wideRule(userId, ON_WHATSAPP), usedWith(userId, ON_WHATSAPP), wideRule(userId, ON_STATUS), statusesToday(userId)]);
   return {
     /** Until when she may enter, or null. */
     until: site?.expiresAt ?? null,
@@ -41,6 +63,10 @@ export async function whatsappState(userId: string) {
     perDay: rule?.perDay ?? Math.min(10, config.WHATSAPP_MESSAGES_PER_DAY),
     usedToday: used,
     maxPerDay: config.WHATSAPP_MESSAGES_PER_DAY,
+    /** Whether she may post their statuses without asking each time. Who allowed her to write before this existed did not allow it. */
+    statuses: Boolean(site && status),
+    statusesToday: statuses,
+    maxStatuses: config.WHATSAPP_STATUSES_PER_DAY,
   };
 }
 
@@ -50,14 +76,18 @@ export async function allowWhatsapp(userId: string, input: z.infer<typeof whatsa
   const expiresAt = new Date(Date.now() + input.days * DAY);
   const site = { level: writes ? 'execute' : 'read', account: null, expiresAt };
   await prisma.sitePermission.upsert({ where: { userId_site: { userId, site: WHATSAPP } }, create: { userId, site: WHATSAPP, ...site }, update: site });
-  const before = await wideRule(userId, ON_WHATSAPP);
   if (writes) {
-    const limits = { perDay, conditions: { maxPhotos: MAX_PHOTOS } satisfies Conditions, expiresAt, maxCount: (before?.usedCount ?? 0) + perDay * input.days };
-    if (before) await prisma.authorization.update({ where: { id: before.id }, data: limits });
-    else await prisma.authorization.create({ data: { userId, ...ON_WHATSAPP, account: '*', title: 'Escribir en WhatsApp', ...limits } });
+    for (const [on, title, most] of [[ON_WHATSAPP, 'Escribir en WhatsApp', perDay], [ON_STATUS, 'Subir estados de WhatsApp', config.WHATSAPP_STATUSES_PER_DAY]] as const) {
+      if (!most || (on === ON_STATUS && !input.statuses)) continue;
+      const before = await wideRule(userId, on);
+      const limits = { perDay: most, conditions: { maxPhotos: MAX_PHOTOS } satisfies Conditions, expiresAt, maxCount: (before?.usedCount ?? 0) + most * input.days };
+      if (before) await prisma.authorization.update({ where: { id: before.id }, data: limits });
+      else await prisma.authorization.create({ data: { userId, ...on, account: '*', title, ...limits } });
+    }
   } else await prisma.authorization.updateMany({ where: { userId, service: ON_WHATSAPP.service, revokedAt: null }, data: { revokedAt: new Date() } });
-  await audit({ userId, actor: 'user', action: 'whatsapp.allowed', result: 'success', details: { writes, perDay: writes ? perDay : 0, days: input.days }, ip });
-  await recordActivity({ userId, type: 'browser.permission', summary: `Me dejaste ${writes ? `leer tu WhatsApp y escribir lo que me ordenes (hasta ${perDay} mensajes al día)` : 'leer tu WhatsApp'} durante ${input.days} días` });
+  const statuses = writes && input.statuses && config.WHATSAPP_STATUSES_PER_DAY > 0;
+  await audit({ userId, actor: 'user', action: 'whatsapp.allowed', result: 'success', details: { writes, statuses, perDay: writes ? perDay : 0, days: input.days }, ip });
+  await recordActivity({ userId, type: 'browser.permission', summary: `Me dejaste ${writes ? `leer tu WhatsApp y escribir lo que me ordenes (hasta ${perDay} mensajes${statuses ? ` y ${config.WHATSAPP_STATUSES_PER_DAY} estados` : ''} al día)` : 'leer tu WhatsApp'} durante ${input.days} días` });
   await publishEvent(userId, { type: 'browser', change: 'permissions' });
   return whatsappState(userId);
 }
@@ -72,7 +102,7 @@ export async function forgetWhatsapp(userId: string, ip?: string) {
 export async function whatsappLine(userId: string): Promise<string> {
   const w = await whatsappState(userId);
   if (!w.until) return 'WhatsApp: sin permiso todavía; si lo ordena, el encargo lo pide con un botón.';
-  return w.writes ? `WhatsApp: permitido leer y escribir a quien ella nombre; hoy van ${w.usedToday} de ${w.perDay} mensajes.` : 'WhatsApp: permitido leer. Cada mensaje que escribas espera su visto bueno.';
+  return w.writes ? `WhatsApp: permitido leer y escribir a quien ella nombre; hoy van ${w.usedToday} de ${w.perDay} mensajes. ${w.statuses ? `También subir su estado si lo ordena; hoy van ${w.statusesToday} de ${w.maxStatuses}.` : 'Cada estado que subas espera su visto bueno.'}` : 'WhatsApp: permitido leer. Cada mensaje o estado espera su visto bueno.';
 }
 
 /* ------------------------------ Who they mean ------------------------------ */

@@ -13,12 +13,13 @@ import { scopeOf } from './risk.ts';
  * Deleting, paying, sharing or changing permissions can never be authorized in advance.
  *
  * «Facebook automático» (facebookAuto.ts) is one of these rules, for every place of the person in Facebook, and
- * writing in WhatsApp (whatsapp.ts) is another, for the chats that they name. These two are only looked at when the
- * person ordered that publication, or that message, with their own words. */
+ * writing in WhatsApp (whatsapp.ts) is another, for the chats that they name, and so are their statuses there. These
+ * are only looked at when the person ordered that publication, that message or that status with their own words. */
 
 export const ON_FACEBOOK = { service: 'facebook', action: 'facebook.publish', target: '*' } as const;
 export const ON_WHATSAPP = { service: 'web.whatsapp.com', action: 'whatsapp.send', target: '*' } as const;
-type Wide = typeof ON_FACEBOOK | typeof ON_WHATSAPP;
+export const ON_STATUS = { service: 'web.whatsapp.com', action: 'whatsapp.status', target: '*' } as const;
+type Wide = typeof ON_FACEBOOK | typeof ON_WHATSAPP | typeof ON_STATUS;
 
 export const MAX_DAYS = 90;
 export const MAX_COUNT = 200;
@@ -84,9 +85,9 @@ export async function authorizeLike(userId: string, approval: Approval, input: z
   return row;
 }
 
-const WIDE: Record<string, Wide> = { 'facebook_page.publish': ON_FACEBOOK, 'facebook_browser.publish': ON_FACEBOOK, 'whatsapp.send': ON_WHATSAPP };
+const WIDE: Record<string, Wide> = { 'facebook_page.publish': ON_FACEBOOK, 'facebook_browser.publish': ON_FACEBOOK, 'whatsapp.send': ON_WHATSAPP, 'whatsapp.status': ON_STATUS };
 
-/** One of the two wide rules of the person, if it is on. */
+/** One of the wide rules of the person, if it is on. */
 export const wideRule = (userId: string, wide: Wide, now = new Date()) =>
   prisma.authorization.findFirst({ where: { userId, ...wide, revokedAt: null, expiresAt: { gt: now } }, orderBy: { createdAt: 'desc' } });
 /** The person's «Facebook automático», if it is on. */

@@ -22,7 +22,7 @@ const approval: Approval = {
   id: 'a1', status: 'pending', action: 'browser.press', title: 'Pulsar «Enviar»', targetAccount: 'Ana', destination: 'https://tienda.com/contacto', consequences: 'Se envía el formulario.', payload: { button: 'Enviar', form: [{ ref: 'e1', name: 'Mensaje', value: 'Hola' }] },
   result: null, error: null, expiresAt: null, createdAt: now, decidedAt: null, executedAt: null, connectorId: null, runId: null, missionId: 'm1', version: 1, risk: 'execute', supported: false, verifiable: false, why: 'Para preguntar el precio', permissions: ['tienda.com'],
 };
-const wa = (over: Partial<WhatsappAccess> = {}): WhatsappAccess => ({ until: null, writes: false, perDay: 10, usedToday: 0, maxPerDay: 30, inChrome: true, ...over });
+const wa = (over: Partial<WhatsappAccess> = {}): WhatsappAccess => ({ until: null, writes: false, perDay: 10, usedToday: 0, maxPerDay: 30, statuses: false, statusesToday: 0, maxStatuses: 3, inChrome: true, ...over });
 const overview = (over: Partial<ControlOverview> = {}): ControlOverview => ({
   stopped: false, missions: [], approvals: [], devices: [], sites: [], authorizations: [], whatsapp: wa(), suggestions: [], mutedSuggestions: [], browser: [], schedules: [], budget: { spentUsd: 0.5, limitUsd: 9.5 }, ...over,
 });
@@ -101,7 +101,7 @@ describe('control center', () => {
     expect(within(card).queryByRole('button', { name: /^Permitir/ })).toBeNull(); // it is not one more website
     await userEvent.click(within(card).getByRole('button', { name: 'Solo leer' }));
     await userEvent.click(within(card).getByRole('button', { name: 'Leer y escribir lo que yo ordene (30 días)' }));
-    await waitFor(() => expect(sent()).toEqual([['PUT /api/control/whatsapp', { write: false, days: 30 }], ['PUT /api/control/whatsapp', { write: true, days: 30 }]]));
+    await waitFor(() => expect(sent()).toEqual([['PUT /api/control/whatsapp', { write: false, statuses: false, days: 30 }], ['PUT /api/control/whatsapp', { write: true, statuses: true, days: 30 }]]));
   });
 
   it('when only Chrome is missing, it says where that is given instead of asking for the same again', async () => {
@@ -123,7 +123,26 @@ describe('control center', () => {
     await userEvent.type(card.getByLabelText('Mensajes al día (hasta 30)'), '20');
     await userEvent.click(card.getByRole('button', { name: 'Guardar' }));
     await userEvent.click(card.getByRole('button', { name: 'Quitar permiso' }));
-    await waitFor(() => expect(sent()).toEqual([['PUT /api/control/whatsapp', { write: true, perDay: 20, days: 30 }], ['DELETE /api/control/whatsapp', {}]]));
+    await waitFor(() => expect(sent()).toEqual([['PUT /api/control/whatsapp', { write: true, statuses: false, perDay: 20, days: 30 }], ['DELETE /api/control/whatsapp', {}]]));
+  });
+
+  it('who allowed writing before there were statuses is told, and allows them with their own button', async () => {
+    const sent = show({ whatsapp: wa({ until: now, writes: true, perDay: 7 }) }, { 'PUT /api/control/whatsapp': wa() }, 'perms');
+    const title = await screen.findByText('WhatsApp');
+    const card = within(title.closest('details')!);
+    await userEvent.click(title);
+    card.getByText(/cada uno espera tu visto bueno/);
+    await userEvent.click(card.getByRole('button', { name: 'Dejar que suba mis estados' }));
+    await waitFor(() => expect(sent()).toEqual([['PUT /api/control/whatsapp', { write: true, statuses: true, perDay: 7, days: 30 }]]));
+  });
+
+  it('with the statuses allowed, it says how many of the day are used', async () => {
+    show({ whatsapp: wa({ until: now, writes: true, statuses: true, statusesToday: 2 }) }, {}, 'perms');
+    const title = await screen.findByText('WhatsApp');
+    await userEvent.click(title);
+    const card = within(title.closest('details')!);
+    card.getByText(/Hoy van 2 de 3/);
+    expect(card.queryByRole('button', { name: /estados/ })).toBeNull();
   });
 
   it('asks which chat, and a message cannot go to all of them', async () => {

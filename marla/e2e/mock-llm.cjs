@@ -57,9 +57,11 @@ function forMissions(body) {
       const [, from] = /escribió (\S+)/.exec(errand) ?? [];
       const [, muted] = /[Ss]ilencia a (.+?)(?:\n|$)/.exec(errand) ?? [];
       const order = tidied ?? muted;
+      const [status, says = ''] = /a mi estado(?: que (.+?))?(?:\n|$)/.exec(errand) ?? [];
       const steps = [
         ...(who ? who.split(/, | y a /).map((w) => step('send_whatsapp', `Escribir a ${w}`, { chats: [w], message: `${text[0].toUpperCase()}${text.slice(1)}` })) : []),
         ...(order ? [step('tidy_whatsapp', 'Ordenar el chat', { chats: [order], action: tidied ? 'archive' : 'mute' })] : []),
+        ...(status ? [step('status_whatsapp', 'Subir tu estado', { instructions: '', message: says && `${says[0].toUpperCase()}${says.slice(1)}` })] : []),
       ];
       return plan('Tu WhatsApp', steps.length ? steps : [step('read_whatsapp', 'Mirar tu WhatsApp', { chats: from ? [from] : [], topics: words ? [words] : [] })]);
     }

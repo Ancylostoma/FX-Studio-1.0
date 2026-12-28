@@ -163,6 +163,10 @@ export interface WhatsappAccess {
   perDay: number;
   usedToday: number;
   maxPerDay: number;
+  /** Whether she may post their statuses without asking each time. */
+  statuses: boolean;
+  statusesToday: number;
+  maxStatuses: number;
   /** Whether Chrome lets the extension in. */
   inChrome: boolean;
 }

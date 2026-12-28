@@ -18,6 +18,8 @@ Está **apagado** hasta que lo enciendes en *Encargos → Permisos → WhatsApp*
 | «Busca en mi WhatsApp quién habló de la factura» | Usa el buscador de WhatsApp en todos los chats |
 | «Dile a Luis por WhatsApp que llego tarde» | Lo escribe y lo envía, con las fotos que adjuntes |
 | «Escríbele al +53 5 123 4567 que me interesa» | Lo mismo con un número que no tienes guardado. Hace falta el código del país |
+| «Sube a mi estado que vendo esta lavadora a 250 USD» | Lo sube a tu estado, con texto, con las fotos que adjuntes o con las dos cosas |
+| «Hazme un estado para vender la nevera» | Lo escribe y te lo enseña. No sale hasta que lo apruebas |
 | «Mira qué quiere Marta y contéstale que sí» | Lee, redacta y envía |
 | «Archiva el chat de Luis en WhatsApp» | También fijar, silenciar y marcar como leído o no leído |
 
@@ -26,8 +28,10 @@ Si el nombre vale para varios chats, o está escrito de otra forma, pregunta cu�
 ## Qué no hace
 
 - **Mandar en masa.** Cinco chats por orden como mucho, 10 mensajes al día (se cambia en *Permisos*) y nunca más de 30 (`WHATSAPP_MESSAGES_PER_DAY`).
+- **Llenar tu estado.** 3 al día como mucho (`WHATSAPP_STATUSES_PER_DAY`), uno por orden. Cada foto cuenta como un estado, porque WhatsApp los separa así. Texto de 700 letras como mucho. Sin vídeos.
+- **Tocar la privacidad de tus estados.** Los ven quienes ya tengas puestos en WhatsApp. Revísalo tú antes de subir algo.
 - **Contestar por su cuenta.** Solo entra cuando se lo ordenas. Si un encargo se repite solo, cada mensaje espera tu visto bueno.
-- **Llamar, borrar, bloquear, crear o dejar grupos, estados, notas de voz, documentos, ajustes ni mensajes a una hora fija.** Eso lo haces tú.
+- **Llamar, borrar, bloquear, entrar en grupos nuevos, crearlos o dejarlos, ver o contestar los estados de otros, borrar un estado, notas de voz, documentos, ajustes ni mensajes a una hora fija.** Eso lo haces tú.
 - **Esconderse.** No imita a una persona para engañar a WhatsApp. Si WhatsApp pone un límite, se para y te lo dice.
 
 ## Cuándo pregunta aunque tenga permiso
@@ -36,9 +40,12 @@ Con «Leer y escribir», tu orden es el permiso. Aun así espera tu visto bueno 
 
 - la persona a la que va no la nombraste tú;
 - el texto que redactó lleva un precio, teléfono, enlace o promesa que no diste;
-- hoy ya le mandaste ese mismo texto;
+- hoy ya le mandaste, o ya subiste, eso mismo;
 - se pasó el tope del día;
-- el envío anterior se cortó y no se sabe si salió.
+- el envío anterior se cortó y no se sabe si salió;
+- pediste que te escribiera un estado, pero no que lo subiera.
+
+Si diste el permiso de escribir antes de la versión 1.9.0, los estados no entran en él: cada uno espera tu visto bueno hasta que pulses «Dejar que suba mis estados» en *Permisos*.
 
 ## Lo que comprueba antes de enviar
 
@@ -49,6 +56,8 @@ Con «Leer y escribir», tu orden es el permiso. Aun así espera tu visto bueno 
 
 Pulsa «Enviar» una sola vez y busca el mensaje en el chat. Si sale con el aviso rojo, lo dice. Si se queda con el reloj, dice que todavía no ha salido. Si se corta justo ahí, dice que no lo sabe y no lo repite. Un mensaje que esperó más de 12 horas con Chrome cerrado no sale.
 
+Con un estado hace lo mismo: escribe solo en la ventana que se abre al añadirlo, nunca en un chat, comprueba el texto, pulsa «Enviar» una vez y mira «Mi estado». Si pasa de «Enviando…» a una hora, está subido. Si no ve ningún cambio, dice que no lo sabe.
+
 ## Privacidad
 
 - Lo que otras personas te escriben **se envía a la IA que tienes elegida** (por ejemplo, Claude) para resumirlo. Si nombras a alguien, solo va ese chat.
@@ -58,4 +67,4 @@ Pulsa «Enviar» una sola vez y busca el mensaje en el chat. Si sale con el avis
 
 ## Qué se ha probado
 
-Hace falta la extensión 1.8.0. `apps/server/test/services/whatsapp.test.ts` prueba el servidor y `e2e/whatsapp.cjs` la extensión en Chromium, contra un **WhatsApp Web de imitación** (`e2e/whatsapp-page.cjs`). **Con web.whatsapp.com de verdad está sin comprobar**: no se puede abrir desde el entorno de desarrollo, y WhatsApp cambia su página sin avisar. Si algo no está donde se espera, Juanita se para y dice qué no encontró.
+Hace falta la extensión 1.8.0, y la 1.9.0 para los estados. `apps/server/test/services/whatsapp.test.ts` prueba el servidor y `e2e/whatsapp.cjs` la extensión en Chromium, contra un **WhatsApp Web de imitación** (`e2e/whatsapp-page.cjs`). **Con web.whatsapp.com de verdad está sin comprobar**: no se puede abrir desde el entorno de desarrollo, y WhatsApp cambia su página sin avisar. Si algo no está donde se espera, Juanita se para y dice qué no encontró.

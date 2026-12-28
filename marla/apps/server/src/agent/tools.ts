@@ -16,7 +16,7 @@ import { recordActivity } from '../services/audit.ts';
 import { autoLine } from '../services/facebookAuto.ts';
 import { adInput, notGiven, startAd, writeAd } from '../services/ads.ts';
 import { createMission } from '../services/missions/index.ts';
-import { mentionsWhatsapp, ordersMessage } from '../services/intent.ts';
+import { mentionsWhatsapp, ordersMessage, wantsStatus } from '../services/intent.ts';
 import { asksForMessages, MESSENGER, sitePermission, WHATSAPP } from '../services/sites.ts';
 import { SPECIALISTS } from './prompts.ts';
 import { TASK_PRIORITIES, TASK_STATUSES } from '@marla/shared';
@@ -324,14 +324,14 @@ export async function buildTools(user: User, opts: { only?: string[] } = {}): Pr
     def: {
       name: 'start_mission',
       description:
-        'Cumple una orden de varios pasos en segundo plano: abre páginas en el navegador y trabaja en ellas, entra en Facebook a revisar uno o varios grupos, mira si hay comentarios, avisos o mensajes de Messenger nuevos, trabaja en el WhatsApp de la persona (ver quién escribió, leer y resumir un chat, buscar en todos, mandar un mensaje o contestar a quien ella nombre, archivar, fijar o silenciar un chat), busca grupos, compara, reúne datos de varios sitios, y publica después de leer, con las fotos adjuntas. Úsala siempre que haga falta el navegador o más de lo que puedes hacer en esta conversación. Empieza sola: la persona no tiene que aceptar nada, salvo que falte un permiso.',
+        'Cumple una orden de varios pasos en segundo plano: abre páginas en el navegador y trabaja en ellas, entra en Facebook a revisar uno o varios grupos, mira si hay comentarios, avisos o mensajes de Messenger nuevos, trabaja en el WhatsApp de la persona (ver quién escribió, leer y resumir un chat, buscar en todos, mandar un mensaje o contestar a quien ella nombre, subir su estado, archivar, fijar o silenciar un chat), busca grupos, compara, reúne datos de varios sitios, y publica después de leer, con las fotos adjuntas. Úsala siempre que haga falta el navegador o más de lo que puedes hacer en esta conversación. Empieza sola: la persona no tiene que aceptar nada, salvo que falte un permiso.',
       inputSchema: obj({ goal: { type: 'string', description: 'Lo que la persona quiere, completo y con sus propias palabras: direcciones, lugar, temas, fechas' } }, ['goal']),
     },
     async execute(ctx, input) {
       const { goal } = parse(z.object({ goal: z.string().trim().min(5).max(4000) }), input);
       const messages = asksForMessages(`${goal}\n${ctx.order ?? ''}`);
       const allowed = messages && (await sitePermission(ctx.user.id, MESSENGER));
-      const chats = mentionsWhatsapp(`${goal}\n${ctx.order ?? ''}`) || ordersMessage(ctx.order ?? '');
+      const chats = mentionsWhatsapp(`${goal}\n${ctx.order ?? ''}`) || ordersMessage(ctx.order ?? '') || wantsStatus(ctx.order ?? '');
       const enters = chats && (await sitePermission(ctx.user.id, WHATSAPP));
       const m = await createMission(ctx.user.id, { goal, origin: 'chat', words: ctx.order || undefined, photos: ctx.photos, conversationId: ctx.conversationId, key: `run:${ctx.runId}:${goal.slice(0, 40)}` });
       const starts = ctx.order ? 'Empieza solo en un momento' : 'Como no salió de una orden suya, espera a que la persona acepte el plan en Encargos';

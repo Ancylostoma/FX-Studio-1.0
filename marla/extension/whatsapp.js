@@ -1,6 +1,6 @@
 /**
- * Works in the person's WhatsApp Web: reads the list of chats, opens the one that they named, writes one message and
- * puts one chat in order. The worker puts it in the page only for an order of theirs, with the permission that they
+ * Works in the person's WhatsApp Web: reads the list of chats, opens the one that they named, writes one message, posts
+ * one status and puts one chat in order. The worker puts it in the page only for an order of theirs, with the permission that they
  * give for this and for nothing else.
  *
  * WhatsApp has no names for its parts that last, so it goes by what a person would go by: the list, the title of the
@@ -8,6 +8,7 @@
  * writes in a chat whose title is not the one that was asked for, and it never presses «Enviar» twice.
  *
  * It does not read keys nor what WhatsApp keeps in the browser, and it does not call, delete, block or leave groups.
+ * Who sees the statuses is what the person chose: it does not touch that.
  */
 globalThis.juanitaWhatsapp = (() => {
 /** The tests make it shorter. */
@@ -72,10 +73,11 @@ const dialog = () => all('[role="dialog"], [data-animate-modal-popup="true"]').a
 const LIMITED = /(cuenta|n[uú]mero|account|number)\b.{0,80}(restringid|restricted|bloquead|banned|suspend|no (tiene|tienen) permiso|not allowed)|no puedes (iniciar|enviar).{0,40}(por ahora|en este momento|temporal)/is;
 const LOGIN = /dispositivos vinculados|linked devices|vincular con (el |tu )?n[uú]mero|log in with (your )?phone|escanea|scan (the|to)|c[oó]digo qr|qr code/i;
 
+const limited = (says) => (LIMITED.test(says) ? { ok: false, page: page({ barrier: 'blocked', detail: `WhatsApp ha puesto un límite a tu cuenta: «${says.slice(0, 200)}»` }) } : null);
 /** What only the person can solve. */
 function wall() {
   const says = norm(dialog()?.innerText ?? (pane() ? '' : document.body.innerText));
-  if (LIMITED.test(says)) return { ok: false, page: page({ barrier: 'blocked', detail: `WhatsApp ha puesto un límite a tu cuenta: «${says.slice(0, 200)}»` }) };
+  if (limited(says)) return limited(says);
   if (!pane() && !main() && (all('canvas').length || LOGIN.test(says))) return { ok: false, page: page({ barrier: 'login', detail: 'WhatsApp Web no está vinculado con tu teléfono.' }) };
   return null;
 }
@@ -307,7 +309,7 @@ function paste(box, data) {
 async function put(box, text) {
   selectAll(box);
   if (box.value !== undefined) {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, text);
+    Object.getOwnPropertyDescriptor((box instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement).prototype, 'value').set.call(box, text);
     box.dispatchEvent(new Event('input', { bubbles: true }));
     return;
   }
@@ -408,6 +410,116 @@ async function send({ name, text, photos = 0 }) {
 }
 const broke = (row) => Boolean(row.querySelector('[data-icon="error"], [data-icon*="alert-notification"], [aria-label*="no se envi" i], [aria-label*="no se ha enviado" i], [aria-label*="not sent" i]'));
 
+/* ------------------------------ Their status ------------------------------ */
+
+const STATUS_TAB = /^(estados?|status|novedades|updates)\b|\b(en|in) (los )?(estados?|status)$/i;
+const STATUS_ICON = '[data-icon="status-refreshed"], [data-icon="status-filled-refreshed"], [data-icon="status-outline"], [data-icon="status-filled"]';
+const ADD = /^(a[ñn]adir|agregar|nuevo|crear|add|new|create) (un |a )?(estado|status)\b|clic para (a[ñn]adir|agregar).*estado|click to add status/i;
+const PICTURES = /^(fotos?|im[aá]genes|photos?|images?) (y|e|and|&) v[ií]deos?$/i;
+const WORDS = /^(texto|text|estado de texto|text status)$/i;
+const MINE = /^(mi estado|my status)$/i;
+const SENDING = /enviando|subiendo|sending|uploading/i;
+const FAILED = /no se (pudo|ha podido)|no enviado|couldn.t|failed|not sent|reintentar|try again|retry/i;
+const HOUR = /\b\d{1,2}:\d{2}\b|\bahora\b|just now|\b(hace|ago)\b/i;
+
+/** Buttons that are not of the chats nor of what someone wrote. */
+const around = (how) => buttons().find((b) => !pane()?.contains(b) && !main()?.contains(b) && (how.test(labelOf(b)) || how.test(norm(words(b)))));
+/** What was in the page before starting. Only in what appears after it is anything written or pressed. */
+let known = new Set();
+const ANY = '[contenteditable="true"], textarea, button, [role="button"]';
+const fresh = (selector) => all(selector).filter((e) => !known.has(e) && !e.closest('#side') && !(titleNow() && main().contains(e)));
+const statusBox = () => fresh('[contenteditable="true"], textarea')[0];
+const statusSend = () => {
+  const at = fresh(SEND)[0];
+  return at && (at.closest('button, [role="button"]') ?? at);
+};
+/** What WhatsApp says below «Mi estado»: that it is going, the hour of the last one, or nothing yet. */
+function myStatus() {
+  const name = all('span, div, p, h2, h3').find((e) => !e.firstElementChild && MINE.test(norm(words(e))) && !main()?.contains(e));
+  let at = name?.closest('button, [role="button"], [role="listitem"], [role="row"], li') ?? name;
+  for (let i = 0; at && i < 4; i++, at = at.parentElement) {
+    const lines = linesOf(at);
+    const next = lines[lines.findIndex((l) => MINE.test(l)) + 1];
+    if (next && lines.some((l) => MINE.test(l))) return next;
+  }
+  return '';
+}
+/** Leaves nothing half done, and the person where the chats are. */
+async function leaveStatus() {
+  if (statusBox() || statusSend()) {
+    const out = buttons().find((b) => !known.has(b) && /^(cerrar|close|descartar|discard|atr[aá]s|volver|back)$/i.test(labelOf(b)));
+    if (out) press(out);
+    else escape(document.activeElement);
+    const sure = await until(() => (statusBox() || statusSend() ? called(/^(descartar|discard)$/i, dialog() ?? document.createElement('div')) : 'gone'), 1500);
+    if (sure && sure !== 'gone') press(sure), await wait(300);
+  }
+  const chats = around(/^chats\b/i);
+  if (chats) press(chats);
+}
+const stop = async (r) => (await leaveStatus(), r);
+
+/** Leaves the status ready to go out: the text, the photos or both. Nothing is sent here. */
+async function writeStatus({ text, photos = [] }) {
+  const there = () => around(ADD);
+  if (!there()) {
+    const tab = around(STATUS_TAB) ?? all(STATUS_ICON).find((i) => !pane()?.contains(i) && !main()?.contains(i))?.closest('button, [role="button"], [role="tab"]');
+    if (!tab) return no('No encuentro «Estados» en tu WhatsApp Web.');
+    press(tab);
+    if (!(await until(there, 12_000))) return stop(no(`WhatsApp no me enseñó dónde añadir un estado. ${norm(dialog()?.innerText ?? '').slice(0, 150)}`.trim()));
+  }
+  await wait(400);
+  known = new Set(all(ANY));
+  const files = new Set(document.querySelectorAll('input[type="file"]'));
+  press(there());
+  const item = await until(() => around(photos.length ? PICTURES : WORDS), 5000);
+  if (!item) return stop(no('WhatsApp no me enseñó el menú para añadir un estado.'));
+  if (photos.length) {
+    // Its box for files comes with the menu, or when it is pressed. The one of a chat was there before.
+    const input = () => [...document.querySelectorAll('input[type="file"]')].find((i) => !files.has(i) && /image/.test(i.accept));
+    if (!input()) press(item);
+    const at = await until(input, 3000);
+    if (at) {
+      at.files = filesOf(photos).files;
+      at.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    if (!at || !(await until(statusSend, 8000))) return stop(no('WhatsApp no aceptó las fotos para el estado.'));
+    if (!text) return { ok: true };
+  } else press(item);
+  const box = await until(statusBox, 5000);
+  if (!box) return stop(no('No encontré dónde escribir el texto del estado.'));
+  await put(box, text);
+  if (squash(inside(box)) !== squash(text)) return stop(no('El texto no quedó bien escrito en el estado, así que no lo subí.'));
+  return (await until(statusSend, 3000)) ? { ok: true } : stop(no('No encuentro el botón «Enviar» del estado.'));
+}
+
+/** Presses «Enviar», once, and looks at what WhatsApp says of «Mi estado». */
+async function sendStatus({ text, photos = 0 }) {
+  if (globalThis.juanitaStopped) return stop(no('Lo paraste.', 'refused'));
+  const button = statusSend();
+  if (!button || (text && squash(inside(statusBox() ?? button)) !== squash(text))) return stop(no('El estado que iba a subir ya no está en la pantalla.', 'changed'));
+  const before = myStatus();
+  press(button);
+
+  let going = false;
+  const out = await until(() => {
+    const says = dialog();
+    const limit = says && !says.querySelector('[contenteditable="true"], textarea') && limited(norm(says.innerText));
+    if (limit) return limit;
+    const now = myStatus();
+    if (SENDING.test(now)) return void (going = true);
+    if (FAILED.test(now) && now !== before) return 'broke';
+    // «Hace 5 minutos» becomes «hace 6 minutos» by itself: that is not a new one.
+    const changed = now !== before && !(/\b(hace|ago)\b/i.test(now) && HOUR.test(before));
+    return !statusSend() && HOUR.test(now) && (going || changed) ? 'sent' : null;
+  }, photos ? 60_000 : 25_000);
+  if (out === 'sent') return stop({ ok: true, value: 'sent' });
+  if (out === 'broke') return stop(no('WhatsApp dice que no pudo subirlo. Está en «Mi estado» con un aviso.'));
+  if (out) return stop(out);
+  if (going) return stop({ ok: true, value: 'pending' });
+  if (statusSend()) return stop(no(`WhatsApp no lo aceptó. ${norm(dialog()?.innerText ?? '').slice(0, 150)}`.trim()));
+  return stop(no('No vi cambiar «Mi estado».', 'uncertain'));
+}
+
 /* ------------------------------ Putting in order ------------------------------ */
 
 const DOES = { archive: /^(archivar|archive)\b/i, pin: /^(fijar|pin)\b/i, unpin: /^(desfijar|dejar de fijar|desanclar|unpin)\b/i, mute: /^(silenciar|mute)\b/i, unmute: /^(cancelar silencio|desactivar silencio|quitar silencio|dejar de silenciar|activar (el )?(sonido|notificaciones)|unmute)/i, read: /^(marcar como le[ií]do|mark as read)\b/i, unread: /^(marcar como no le[ií]do|mark as unread)\b/i };
@@ -449,5 +561,5 @@ async function tidy(name, action) {
   return { ok: true, value: 'done' };
 }
 
-return { ready, list, find, open, openedByNumber, read, write, send, tidy };
+return { ready, list, find, open, openedByNumber, read, write, send, writeStatus, sendStatus, leaveStatus, tidy };
 })();

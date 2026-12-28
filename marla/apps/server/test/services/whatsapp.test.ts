@@ -4,9 +4,11 @@ import { setProviderOverride } from '../../src/ai/index.ts';
 import type { AiProvider } from '../../src/ai/types.ts';
 import { prisma } from '../../src/db.ts';
 import { recoverJobs, type JobResult } from '../../src/services/browserJobs.ts';
-import { asksForWhatsapp, meansWhatsapp, mentionsWhatsapp, opensUnread, ordersMessage } from '../../src/services/intent.ts';
+import { asksForWhatsapp, meansWhatsapp, mentionsWhatsapp, opensUnread, onlyStatus, ordersMessage, ordersStatus, wantsStatus } from '../../src/services/intent.ts';
 import { answerWhich } from '../../src/services/missions/choose.ts';
-import { repeatNow } from '../../src/services/missions/index.ts';
+import { createMission, repeatNow } from '../../src/services/missions/index.ts';
+import { saveMedia } from '../../src/services/media.ts';
+import { photo } from '../fixtures.ts';
 import { advanceMission } from '../../src/services/missions/run.ts';
 import { setMissionWaker } from '../../src/services/missions/wake.ts';
 import { asksForMessages, noAutomation } from '../../src/services/sites.ts';
@@ -40,10 +42,10 @@ beforeEach(async () => {
 afterEach(() => setProviderOverride(null));
 
 const HERE = ['https://web.whatsapp.com/*'];
-const PARTS = { plan: 'Eres la planificadora', read: 'La persona te mandó mirar su propio WhatsApp', write: 'Escribes un mensaje de WhatsApp en nombre' };
+const PARTS = { plan: 'Eres la planificadora', read: 'La persona te mandó mirar su propio WhatsApp', write: 'Escribes un mensaje de WhatsApp en nombre', status: 'Escribes el estado de WhatsApp' };
 type Part = keyof typeof PARTS;
 function model(script: Partial<Record<Part, object[]>>) {
-  const prompts: Record<Part, string[]> = { plan: [], read: [], write: [] };
+  const prompts: Record<Part, string[]> = { plan: [], read: [], write: [], status: [] };
   setProviderOverride(
     (): AiProvider => ({
       kind: 'scripted',
@@ -63,6 +65,7 @@ function model(script: Partial<Record<Part, object[]>>) {
 const planOf = (...steps: object[]) => ({ title: 'WhatsApp', understanding: 'Entendido.', steps, unsupported: [] as object[] });
 const look = (over: object = {}) => ({ kind: 'read_whatsapp', title: 'Mirar WhatsApp', ...over });
 const send = (to: string, message = 'Llego tarde.', over: object = {}) => ({ kind: 'send_whatsapp', title: `Escribir a ${to}`, chats: [to], message, ...over });
+const status = (message = 'Hoy no trabajo.', over: object = {}) => ({ kind: 'status_whatsapp', title: 'Subir tu estado', message, ...over });
 const chat = (name: string, says = 'Hola · 10:30', over: object = {}) => ({ name, says, unread: false, message: false, ...over });
 const LIST = [chat('Marta Ruiz', '¿Sigue la lavadora? · 10:30', { unread: true }), chat('Luis Gómez'), chat('Ana Trabajo'), chat('Ana Vecina'), chat('Familia 🏠')];
 const done = { ok: true, value: 'sent' };
@@ -85,23 +88,24 @@ async function person(opts: { allow?: false | object; version?: string; origins?
   };
   let last: string | undefined;
   const work = async (extra = {}) => {
-    const r = await ext('/work', { version: opts.version ?? '1.8.0', origins: opts.origins ?? HERE, publishes: true, last, ...extra });
+    const r = await ext('/work', { version: opts.version ?? '1.9.0', origins: opts.origins ?? HERE, publishes: true, last, ...extra });
     if (r.job) last = r.job.id;
     return r.job as null | { id: string; kind: string; site: string; words: string; payload: Record<string, any> };
   };
   const report = (id: string, result: Partial<JobResult>) => ext(`/jobs/${id}/result`, { ok: true, ...result });
   await work();
-  if (opts.allow !== false) await call('PUT', '/control/whatsapp', { write: true, perDay: 10, days: 30, ...opts.allow });
-  const order = async (goal: string) => (await call('POST', '/control/missions', { goal })).body.id as string;
+  if (opts.allow !== false) await call('PUT', '/control/whatsapp', { write: true, statuses: true, perDay: 10, days: 30, ...opts.allow });
+  const order = async (goal: string, photos: string[] = []) => (await createMission(u.user.id, { goal, origin: 'web', words: goal, photos }).then(async (m) => (await settle(), m))).id;
   const get = async (id: string) => (await call('GET', `/control/missions/${id}`)).body;
   /** The browser does what it is asked for, one thing after another, until there is nothing else. */
-  const browser = async (answers: { list?: object[]; find?: Record<string, object[]>; text?: Record<string, string>; message?: Partial<JobResult>; tidy?: Partial<JobResult> } = {}) => {
+  const browser = async (answers: { list?: object[]; find?: Record<string, object[]>; text?: Record<string, string>; message?: Partial<JobResult>; status?: Partial<JobResult>; tidy?: Partial<JobResult> } = {}) => {
     const did: string[] = [];
     for (let j = await work(); j; j = await work()) {
       const { find, open, phone, text, action } = j.payload;
       const who = open ?? (phone && `+${phone}`);
-      did.push([j.kind, find && `¿${find}?`, who, text, action].filter(Boolean).join(' '));
+      did.push([j.kind, find && `¿${find}?`, who, text, action, j.payload.photos?.length && `[${j.payload.photos.length}]`].filter(Boolean).join(' '));
       if (j.kind === 'message') await report(j.id, answers.message ?? done);
+      else if (j.kind === 'status') await report(j.id, answers.status ?? done);
       else if (j.kind === 'tidy') await report(j.id, answers.tidy ?? { value: 'done' });
       else if (who) await report(j.id, { page: { url: 'https://web.whatsapp.com/', title: 'WhatsApp', elements: [], text: answers.text?.[who] ?? `[10:30] ${who}: Hola` } });
       else await report(j.id, { chats: (find ? (answers.find?.[find] ?? LIST.filter((c) => c.name.includes(find))) : (answers.list ?? LIST)) as JobResult['chats'] });
@@ -124,6 +128,15 @@ describe('what the person says', () => {
     all(meansWhatsapp, ['dile a mi mamá que ya comí', 'manda un mensaje al grupo Familia'], ['contéstale a María en Messenger', 'mira mis tareas']);
     all(opensUnread, ['Léeme los whatsapp sin leer', 'contesta los pendientes'], ['mira si tengo mensajes sin leer', '¿hay whatsapps nuevos?']);
     expect(asksForMessages('léeme los mensajes de whatsapp')).toBe(false); // Messenger is another place
+  });
+  it('knows an order to post a status from one to have it written, and from the state of anything else', () => {
+    const posts = ['Sube a mi estado que tengo lavadoras a 250.50 USD, tel 55512345', 'súbelo a mis estados', 'pon en mi estado: hoy no trabajo', 'Publica un estado con esta foto', 'Pon esta foto en el estado de WhatsApp', 'en mi estado pon que hoy hay ofertas', 'ponlo de estado', 'publicque en mi estado la oferta', 'Publica en el grupo Ventas y sube lo mismo a mi estado', 'Escríbeme un estado para la nevera y súbelo', 'Sin preguntarme sube a mi estado la oferta', 'post this on my status'];
+    const writes = ['hazme un estado de la lavadora', 'Escríbeme un estado para vender la nevera, no lo subas', 'redacta un estado de whatsapp con la oferta'];
+    const neither = ['Publica en el grupo Ventas la lavadora en buen estado', 'mira mis estados', '¿en qué estado está mi pedido?', 'no lo subas a mi estado', 'publica en el grupo, pero no en mi estado', 'publica en mi estado de Facebook', 'sube mi estado de cuenta', 'borra mi estado', 'la foto que subí a mi estado, ¿quién la vio?', 'cambia el estado del pedido', 'dile a Luis que mire mi estado'];
+    all(ordersStatus, posts, [...writes, ...neither]);
+    all(wantsStatus, [...posts, ...writes], neither);
+    // With a place of Facebook named, it is for both.
+    all((t) => onlyStatus(t, 'Ventas Holguín'), ['Sube a mi estado que tengo lavadoras', 'publica en mi estado la oferta'], ['Publica en el grupo Ventas y sube lo mismo a mi estado', 'Publícalo en Ventas Holguín, y en mi estado', 'Publica en mi perfil y en mi estado', 'Publica en Ventas Holguín']);
   });
   it('finds the chat by a part of its name, and does not take a slip for sure', () => {
     const names = LIST.map((c) => c.name);
@@ -443,5 +456,154 @@ describe('putting in order', () => {
     await p.call('PUT', '/control/whatsapp', { write: true, days: 30 });
     expect(await p.browser()).toEqual(['chats', 'tidy Luis Gómez archive']);
     expect(await p.get(id)).toMatchObject({ status: 'completed', result: 'Archivé el chat de Luis Gómez.' });
+  });
+});
+
+describe('their status', () => {
+  const ORDER = 'Sube a mi estado que hoy no trabajo';
+  const picture = async (userId: string, color?: string) => (await saveMedia(userId, 'lavadora.jpg', await photo(color))).id;
+
+  it('goes up with one order, once, and without entering any chat', async () => {
+    const p = await person();
+    model({ plan: [planOf(status())] });
+    const id = await p.order(ORDER);
+    const j = await p.work();
+    expect(j).toMatchObject({ kind: 'status', site: 'web.whatsapp.com', words: 'Subiendo tu estado', payload: { text: 'Hoy no trabajo.', photos: [] } });
+    await p.report(j!.id, done);
+    expect(await p.work()).toBeNull();
+    expect(await p.get(id)).toMatchObject({ status: 'completed', result: 'Tu estado está subido. Se ve durante 24 horas: «Hoy no trabajo.»' });
+    expect(await prisma.approval.findMany()).toMatchObject([{ status: 'executed', action: 'whatsapp.status', destination: 'Tu estado de WhatsApp', supported: false }]);
+    expect((await p.call('GET', '/control')).body).toMatchObject({ authorizations: [], whatsapp: { statuses: true, statusesToday: 1, maxStatuses: 3, usedToday: 0 } });
+  });
+  it('with a photo and nothing else, the text is not made up; two different photos are not the same status', async () => {
+    const p = await person();
+    model({ plan: [planOf(status('')), planOf(status(''))] });
+    const [one, two] = [await picture(p.user.id), await picture(p.user.id, '#3c3')];
+    await p.order('Sube esta foto a mi estado', [one]);
+    expect(await p.browser()).toEqual(['status [1]']);
+    await p.order('Sube esta foto a mi estado', [two]);
+    expect(await p.browser()).toEqual(['status [1]']);
+    expect(await p.pending()).toEqual([]);
+  });
+  it('three a day, and each photo is one', async () => {
+    const p = await person();
+    model({ plan: [planOf(status()), planOf(status('Ofertas.')), planOf(status('Otra.'))] });
+    await p.order(ORDER);
+    await p.browser();
+    const id = await p.order('Sube a mi estado estas fotos con el texto Ofertas', [await picture(p.user.id), await picture(p.user.id, '#33c'), await picture(p.user.id, '#3c3')]);
+    expect(await p.get(id)).toMatchObject({ status: 'failed', error: expect.stringMatching(/tope es de 3 al día.*hoy van 1.*aquí hay 3/) });
+    await p.order('Sube a mi estado otra', [await picture(p.user.id), await picture(p.user.id, '#33c')]);
+    expect(await p.browser()).toEqual(['status Otra. [2]']);
+    expect((await p.call('GET', '/control')).body.whatsapp.statusesToday).toBe(3);
+  });
+  it('who allowed her to write before there were statuses did not allow these: it waits for a yes', async () => {
+    const p = await person();
+    await prisma.authorization.deleteMany({ where: { action: 'whatsapp.status' } });
+    model({ plan: [planOf(status()), planOf(status('Mañana sí.'))] });
+    await p.order(ORDER);
+    expect(await p.browser()).toEqual([]);
+    const [a] = await p.pending();
+    expect(a).toMatchObject({ title: 'Subir un estado a tu WhatsApp', consequences: expect.stringMatching(/24 horas/) });
+    await p.call('POST', `/control/approvals/${a!.id}/approve`, {});
+    expect(await p.browser()).toEqual(['status Hoy no trabajo.']);
+    expect((await p.call('GET', '/control')).body.whatsapp).toMatchObject({ writes: true, statuses: false });
+    // Changing how many messages a day does not allow them either.
+    expect((await p.call('PUT', '/control/whatsapp', { write: true, perDay: 5, days: 30 })).body).toMatchObject({ perDay: 5, statuses: false });
+    await p.call('PUT', '/control/whatsapp', { write: true, statuses: true, days: 30 });
+    await p.order('Pon en mi estado que mañana sí');
+    expect(await p.browser()).toEqual(['status Mañana sí.']);
+  });
+  it('asked only to write it, it is shown and not posted', async () => {
+    const p = await person();
+    model({ plan: [planOf(status('', { instructions: 'Vender la nevera' }))], status: [{ text: 'Vendo nevera. Escríbeme.', missing: '' }] });
+    const id = await p.order('Hazme un estado para vender la nevera');
+    expect(await p.browser()).toEqual([]);
+    expect((await p.get(id)).waitReason).toBe('approval');
+    const [a] = await p.pending();
+    expect(a).toMatchObject({ payload: { message: 'Vendo nevera. Escríbeme.' }, why: expect.stringMatching(/Me pediste escribirlo, no subirlo/) });
+    await p.call('POST', `/control/approvals/${a!.id}/reject`, {});
+    expect(await p.browser()).toEqual([]);
+    expect(await p.get(id)).toMatchObject({ result: 'No subí tu estado porque lo rechazaste.' });
+  });
+  it('waits when it has a price that they did not give, when it is the same as before, and when it repeats by itself', async () => {
+    const p = await person();
+    model({ plan: [planOf(status('Lavadoras a 300 USD')), planOf(status()), planOf(status()), planOf(status('Buenos días.'))] });
+    await p.order('Sube a mi estado que tengo lavadoras');
+    expect(await p.pending()).toMatchObject([{ why: expect.stringMatching(/300/) }]);
+    await prisma.approval.deleteMany();
+    await p.order(ORDER);
+    expect(await p.browser()).toEqual(['status Hoy no trabajo.']);
+    await p.order(ORDER);
+    expect(await p.pending()).toMatchObject([{ why: expect.stringMatching(/Hoy ya subiste esto mismo/) }]);
+    await prisma.approval.deleteMany();
+    const id = await p.order('Sube a mi estado buenos días');
+    expect(await p.browser()).toEqual(['status Buenos días.']);
+    await prisma.approval.deleteMany();
+    const s = await prisma.schedule.create({ data: { userId: p.user.id, name: 'x', kind: 'mission', intervalMinutes: 60, config: { missionId: id }, timezone: 'UTC' } });
+    await repeatNow(p.user.id, s.id, id, 'run1');
+    await settle();
+    expect(await p.browser()).toEqual([]);
+    expect(await p.pending()).toMatchObject([{ why: expect.stringMatching(/se repite solo/) }]);
+  });
+  it('says so when it does not fit, and does not cut it', async () => {
+    const p = await person();
+    model({ plan: [planOf(status('a'.repeat(701)))] });
+    expect((await p.get(await p.order(ORDER))).error).toMatch(/701 letras.*caben 700/);
+    // Nor when it is the person who makes it longer.
+    await prisma.authorization.deleteMany({ where: { action: 'whatsapp.status' } });
+    model({ plan: [planOf(status())] });
+    const id = await p.order(ORDER);
+    const [a] = await p.pending();
+    expect((await p.call('PATCH', `/control/approvals/${a!.id}`, { version: 1, fields: { message: 'a'.repeat(800) } })).status).toBe(200);
+    await p.call('POST', `/control/approvals/${a!.id}/approve`, {});
+    expect(await p.browser()).toEqual([]);
+    expect((await p.get(id)).error).toMatch(/800 letras/);
+  });
+  it('does not become a post on Facebook, nor is a status put up that nobody ordered', async () => {
+    const p = await person();
+    model({ plan: [planOf({ kind: 'think', title: 'Escribir' }, { kind: 'publish_facebook', title: 'Publicar', connector: 'perfil' }), planOf(look(), status()), { ...planOf(), unsupported: [{ what: 'Subir un estado', why: 'No se puede', instead: 'Súbelo tú' }] }, { ...planOf(), unsupported: [{ what: 'Subir el estado a las 9', why: 'Solo ahora', instead: 'Pídemelo a esa hora' }] }, planOf(status(), status('Otro'))], status: [{ text: 'x', missing: '' }, { text: 'y', missing: '' }], read: [{ text: 'Nada.' }] });
+    const kinds = async (goal: string) => {
+      const m = await p.get((await createMission(p.user.id, { goal, origin: 'web' })).id);
+      await settle();
+      return [m.id, (await p.get(m.id)).steps.map((s: { kind: string }) => s.kind)];
+    };
+    expect((await kinds('Publica en mi estado que hoy no trabajo'))[1]).toEqual(['think', 'status_whatsapp']);
+    const [id, only] = await kinds('Mira mi WhatsApp y dime cómo está el estado del pedido de Marta');
+    expect(only).toEqual(['read_whatsapp']);
+    expect((await p.get(id)).unsupported[0].why).toMatch(/No me pediste subir/);
+    const [forced, one] = await kinds('Sube a mi estado de WhatsApp que tengo ofertas');
+    expect([one, (await p.get(forced)).unsupported]).toEqual([['status_whatsapp'], []]);
+    const [later, none] = await kinds('Sube a mi estado a las 9 que tengo ofertas');
+    expect([none, (await p.get(later)).unsupported[0].what]).toEqual([[], 'Subir el estado a las 9']);
+    const [twice, first] = await kinds('Sube dos cosas a mi estado: que hoy no trabajo, y otro');
+    expect(first).toEqual(['status_whatsapp']);
+    expect((await p.get(twice)).unsupported[0].instead).toMatch(/encargo aparte/);
+  });
+  it('one that may have gone out is not repeated, and what WhatsApp answered is told', async () => {
+    const p = await person();
+    model({ plan: [planOf(status()), planOf(status('Mañana sí.'), send('Luis Gómez'))] });
+    const id = await p.order(ORDER);
+    await p.report((await p.work())!.id, { ok: false, problem: 'uncertain', detail: 'x' });
+    expect(await p.work()).toBeNull();
+    // It may be up there, so it is one of the three.
+    expect((await p.call('GET', '/control')).body.whatsapp.statusesToday).toBe(1);
+    const m = await p.get(id);
+    expect(m).toMatchObject({ status: 'partially_completed', result: expect.stringMatching(/No pude ver si tu estado llegó a salir.*«Mi estado»/) });
+    expect(m.error).toBeNull();
+    await p.call('POST', `/control/missions/${id}/retry`, {});
+    expect(await p.browser()).toEqual([]);
+    expect(await p.pending()).toMatchObject([{ why: expect.stringMatching(/dos veces/) }]);
+    const other = await p.order('Sube a mi estado que mañana sí y dile a Luis Gómez que llego tarde');
+    await p.report((await p.work())!.id, { ok: false, page: { url: 'https://web.whatsapp.com/', title: 'WhatsApp', text: '', elements: [], barrier: 'blocked', detail: 'WhatsApp ha puesto un límite a tu cuenta: «x»' } });
+    expect(await p.browser()).toEqual([]);
+    expect((await p.get(other)).error).toMatch(/ha puesto un límite[\s\S]*No lo intenté/);
+    // They solved it with WhatsApp: what was left behind goes with it.
+    await p.call('POST', `/control/missions/${other}/retry`, {});
+    expect(await p.browser()).toEqual(expect.arrayContaining([expect.stringMatching(/^status Mañana sí/), expect.stringMatching(/^message .*Luis/)]));
+  });
+  it('needs the extension that knows how, although the one before can still write', async () => {
+    const p = await person({ version: '1.8.0' });
+    model({ plan: [planOf(status())] });
+    expect(await p.get(await p.order(ORDER))).toMatchObject({ waitReason: 'browser', waitDetail: expect.stringMatching(/subir estados de WhatsApp.*1\.9\.0/) });
   });
 });

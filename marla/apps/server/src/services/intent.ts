@@ -49,6 +49,27 @@ const DO_NOT = /\b(?:no|sin|nunca|don t|not|without)\b(?: \w+){0,2} (?:(?:re)?en
 /** Whether they ordered to write to somebody. */
 export const ordersMessage = (order: string) => SEND.test(bare(order).replace(OTHERS, ' ').replace(DO_NOT, ' '));
 
+/** Their own status, which their contacts see for a day. Not "en buen estado", "el estado de mi pedido" nor "mi estado de cuenta". */
+const ELSE_STATUS = String.raw`(?! (?:de |en )?(?:mi |el )?(?:cuenta|salud|animo|civil|facebook|face|instagram|telegram|excelente|impecable|perfecto|muy|fisico)\b)`;
+const MY_STATUS = String.raw`(?:\b(?:mis?|una?|unos|otro|nuevo|al|como|de|para|my) (?:estados?|status)\b${ELSE_STATUS}|\b(?:a|en|por) (?:los )?estados\b${ELSE_STATUS}|\b(?:el|los) estados?\b(?! del?\b)${ELSE_STATUS}|\b(?:estados?|historias?) (?:de|del|en)(?: mi| el)? ${WHATSAPP}|${WHATSAPP} status\b)`;
+const POST = String.raw`\b(?:sub(?:e|ir|as)|publi(?:ca|car|que|ques|quen)|pon(?:er|gas?)?|cuelg(?:a|ues)|colgar|mont(?:a|ar|es)|compart(?:e|ir|as)|post(?:ea|ear|ees)?|upload|share|put)(?:me)?(?:l[oa]s?)?\b`;
+const SEND_THERE = String.raw`(?:${POST}|\b(?:actualiza|actualizar|cambia|cambiar|manda|mandar|envia|enviar|update)(?:me)?(?:l[oa]s?)?\b)`;
+const SAME_SENTENCE = String.raw`(?:[^.]|\.(?=\d))`;
+const TO_STATUS = new RegExp(String.raw`${SEND_THERE}${SAME_SENTENCE}{0,300}?${MY_STATUS}|${MY_STATUS}${SAME_SENTENCE}{0,60}?${POST}`);
+/** Asked to have one written: nothing says yet that it goes out. */
+const WRITE_ONE = new RegExp(String.raw`\b(?:haz|hacer|hagas|crea|crear|escrib[eai]\w*|redact\w+|prepar\w+|dise[nñ]\w+|make|write)(?:me)?\b${SAME_SENTENCE}{0,60}?${MY_STATUS}`);
+/** "no lo subas a mi estado", "publícalo en el grupo, no en mi estado", "… y no lo subas". "Sin preguntarme" is not one of these. */
+const NO = String.raw`\b(?:no|sin|nunca|don t|not|without)\b(?! (?:me |yo |tu |que |lo )*(?:pregunt|pid|ped|esper|consult|aprob|confirm|avis))(?: \w+){0,2} ${SEND_THERE}`;
+const NOT_STATUS = [new RegExp(String.raw`${NO}${SAME_SENTENCE}{0,60}?${MY_STATUS}|\b(?:no|ni|menos) (?:a|en|al)\b(?: \w+)? estados?\b`, 'g'), new RegExp(NO, 'g')];
+/** Whether they ordered to post something in their status: «sube a mi estado…», «en mi estado pon…». */
+export const ordersStatus = (order: string) => TO_STATUS.test(NOT_STATUS.reduce((t, not) => t.replace(not, ' '), bare(order)));
+/** … or at least to have it ready: «hazme un estado de la lavadora». That one waits for their yes. */
+export const wantsStatus = (order: string) => ordersStatus(order) || WRITE_ONE.test(bare(order));
+const wordsIn = (s: string) => bare(s).split(/[^\p{L}\p{N}]+/u);
+/** Their status and no other place: nothing of Facebook is named, nor `place`. It must not end up published there. */
+export const onlyStatus = (order: string, place = '') =>
+  wantsStatus(order) && !/\b(face\w*|fb|perfil|muro|biografia|grupos?|paginas?|profile|wall|groups?|pages?)\b/.test(bare(order)) && !wordsIn(place).some((w) => w.length > 3 && wordsIn(order).includes(w));
+
 const LOOK = String.raw`\b(?:revis|le[ea]|mir|ver\b|abr[ei]|entra|cheq|busc|resum|hay\b|tengo|quien|que\b|dime|dijo|check|read|open|any)\w*`;
 const LOOKS = new RegExp(String.raw`${LOOK}(?:(?!escrib[ae]|contact|interesad|public)[^.]){0,70}?${WHATSAPP}|${WHATSAPP}(?:(?!escrib[ae]|contact|interesad|public)[^.]){0,40}?${LOOK}`);
 /** Asked to look there: «¿tengo WhatsApps nuevos?», «revisa mi wasap». */
@@ -56,7 +77,7 @@ export const asksForWhatsapp = (order: string) => LOOKS.test(bare(order).replace
 
 const ELSEWHERE = /\b(?:mess?enger|facebook|face|correo|e ?mail|gmail|sms|telegram|instagram|comentari\w*)\b/;
 /** To write to somebody without saying where means WhatsApp, which is the only place where Juanita writes to people. */
-export const meansWhatsapp = (order: string) => mentionsWhatsapp(order) || (ordersMessage(order) && !ELSEWHERE.test(bare(order)));
+export const meansWhatsapp = (order: string) => mentionsWhatsapp(order) || wantsStatus(order) || (ordersMessage(order) && !ELSEWHERE.test(bare(order)));
 
 /** They ordered to read what is unread, although the others will see it. Looking whether there is something new is not that. */
 export const opensUnread = (order: string) =>

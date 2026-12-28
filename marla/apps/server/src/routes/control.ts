@@ -8,7 +8,7 @@ import { requireAuth, requireExtension } from '../http/auth.ts';
 import { parseWith } from '../http/validate.ts';
 import { approveAndExecute, editApproval, rejectApproval } from '../services/approvals.ts';
 import { audit } from '../services/audit.ts';
-import { authorizationInput, authorizeLike, ON_FACEBOOK, ON_WHATSAPP, revokeAuthorization } from '../services/authorizations.ts';
+import { authorizationInput, authorizeLike, ON_FACEBOOK, ON_STATUS, ON_WHATSAPP, revokeAuthorization } from '../services/authorizations.ts';
 import { emergencyStop, resumeAutomation } from '../services/automation.ts';
 import { monthTotals, getBudget } from '../services/budget.ts';
 import { groupUrl } from '../services/communities.ts';
@@ -63,7 +63,7 @@ export function controlRoutes(prefix: string, guard: typeof requireAuth | typeof
         prisma.approval.findMany({ where: { userId, status: 'pending', OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }, orderBy: { createdAt: 'asc' } }),
         devicesOf(userId),
         prisma.sitePermission.findMany({ where: { userId, site: { notIn: [MESSENGER, WHATSAPP] } }, orderBy: { site: 'asc' } }), // these two have their own card
-        prisma.authorization.findMany({ where: { userId, service: { not: ON_FACEBOOK.service }, NOT: { ...ON_WHATSAPP }, revokedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'desc' } }),
+        prisma.authorization.findMany({ where: { userId, service: { not: ON_FACEBOOK.service }, AND: [{ NOT: { ...ON_WHATSAPP } }, { NOT: { ...ON_STATUS } }], revokedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'desc' } }),
         listSuggestions(userId),
         prisma.browserJob.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: 15, select: { id: true, kind: true, site: true, status: true, error: true, createdAt: true, missionId: true } }),
         prisma.schedule.findMany({ where: { userId, enabled: true, paused: false }, orderBy: { nextRunAt: 'asc' }, take: 6, select: { id: true, name: true, nextRunAt: true, lastStatus: true } }),

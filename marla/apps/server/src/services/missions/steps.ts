@@ -18,7 +18,7 @@ import { orderOf, type GatherSource, type StepInput } from './plan.ts';
 import { publishFacebook } from './publish.ts';
 import { lookedAt, ON_REVIEW, reviewed } from './review.ts';
 import type { Item, StepContext, StepOutput, StepResult } from './types.ts';
-import { readWhatsapp, sendWhatsapp, tidyWhatsapp } from './whatsapp.ts';
+import { readWhatsapp, sendWhatsapp, statusWhatsapp, tidyWhatsapp } from './whatsapp.ts';
 
 /* How each kind of step is done and how it is checked afterwards. */
 
@@ -231,5 +231,6 @@ export const RUN: Record<StepKind, (ctx: StepContext) => Promise<StepResult>> = 
   publish_facebook: publishFacebook,
   read_whatsapp: readWhatsapp,
   send_whatsapp: sendWhatsapp,
+  status_whatsapp: statusWhatsapp,
   tidy_whatsapp: tidyWhatsapp,
 };

@@ -52,6 +52,8 @@ export const READER_VERSION = '1.6.0';
 export const CHATS_VERSION = '1.7.0';
 /** … and the first one that works in WhatsApp Web. */
 export const WHATSAPP_VERSION = '1.8.0';
+/** … and that posts their statuses. */
+export const STATUS_VERSION = '1.9.0';
 
 export function versionAtLeast(have: string | null, need: string): boolean {
   if (!have) return false;

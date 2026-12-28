@@ -27,7 +27,7 @@ server() {
     MARLA_ENCRYPTION_KEY="$(node -e "console.log(Buffer.alloc(32,9).toString('base64'))")" \
     PUBLIC_API_URL="http://localhost:$PORT" PUBLIC_WEB_URL="http://localhost:$PORT" \
     ANTHROPIC_BASE_URL="http://localhost:$MOCK_LLM_PORT" \
-    SERVE_WEB_DIST=../web/dist AGENT_EXECUTION=inline BROWSER_ALLOW_LOCALHOST=true LOG_LEVEL=warn ALLOW_REGISTRATION=false \
+    SERVE_WEB_DIST=../web/dist AGENT_EXECUTION=inline BROWSER_ALLOW_LOCALHOST=true WHATSAPP_STATUSES_PER_DAY=20 LOG_LEVEL=warn ALLOW_REGISTRATION=false \
     node "dist/$1.js"
 }
 (server index) & API_PID=$!
