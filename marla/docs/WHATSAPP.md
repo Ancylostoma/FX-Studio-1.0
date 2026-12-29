@@ -38,13 +38,14 @@ Puede hacerlo mientras revisa Facebook. WhatsApp Web solo funciona en una pesta�
 
 ## Cuándo pregunta aunque tenga permiso
 
-Con «Leer y escribir», tu orden es el permiso. Aun así espera tu visto bueno si:
+Con «Leer y escribir», tu orden es el permiso, aunque la escribas con prisa: «esribele a Luis», «madale un mensaje a Ana» y «redacta un mensaje a Marta» también salen solos. Cada vez que pregunta, la tarjeta dice por qué y cómo evitarlo. Aun así espera tu visto bueno si:
 
 - la persona a la que va no la nombraste tú;
 - el texto que redactó lleva un precio, teléfono, enlace o promesa que no diste;
 - hoy ya le mandaste, o ya subiste, eso mismo;
 - se pasó el tope del día;
 - el envío anterior se cortó y no se sabe si salió;
+- pediste el texto, pero no que lo mandara: «prepárame un mensaje para Ana», «redáctame…», «escríbelo y no lo mandes»;
 - pediste que te escribiera un estado, pero no que lo subiera;
 - hablaste de tu estado, pero no está claro que mandaras subirlo. Te lo enseña en vez de descartarlo.
 

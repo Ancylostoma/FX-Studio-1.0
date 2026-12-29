@@ -7,7 +7,7 @@ import { askJson } from '../../ai/complete.ts';
 import { aboutHer } from '../about.ts';
 import { GOOD_SPANISH, shape, str } from '../ads.ts';
 import { finishApproval, proposeAction, WHATSAPP_SEND, WHATSAPP_STATUS } from '../approvals.ts';
-import { ON_STATUS, ON_WHATSAPP, wideRule } from '../authorizations.ts';
+import { ON_STATUS, ON_WHATSAPP, usedWith, wideRule } from '../authorizations.ts';
 import { cancelJobs, createJob, type Chat, type JobResult, type NewJob } from '../browserJobs.ts';
 import { STATUS_VERSION, versionAtLeast, WHATSAPP_VERSION } from '../destinations.ts';
 import { devicesOf, isOnline } from '../devices.ts';
@@ -272,6 +272,16 @@ async function decided(id: string, rejected: (a: Approval) => string): Promise<S
 /** WhatsApp put a limit in the step before: it is the same for the ones that come after. */
 const wallBefore = (m: StepContext['mission']) => m.steps.find((x) => ['send_whatsapp', 'status_whatsapp'].includes(x.kind) && x.status === 'failed' && BLOCKED.test(x.error ?? ''))?.error;
 type Proposal = Pick<Parameters<typeof proposeAction>[0], 'action' | 'title' | 'targetAccount' | 'destination' | 'consequences' | 'permissions' | 'ordered'> & { to?: object; text: string; photos: Awaited<ReturnType<typeof ownMedia>>; doubt: string; wide: typeof ON_WHATSAPP | typeof ON_STATUS };
+/** Why the person is asked although they ordered it, and what they can do so that the next one goes out by itself. */
+async function whyAsk(userId: string, { doubt, wide, ordered }: Pick<Proposal, 'doubt' | 'wide' | 'ordered'>): Promise<string> {
+  const rule = await wideRule(userId, wide);
+  const status = wide.action === ON_STATUS.action;
+  if (!rule) return `${doubt ? `${doubt} ` : ''}${status ? 'Todavía no me dejaste subir estados sin preguntarte' : 'Solo me dejaste leer tu WhatsApp'}. Se cambia en Encargos → Permisos → WhatsApp → «${status ? 'Dejar que suba mis estados' : 'Leer y escribir lo que yo ordene'}».`;
+  if (doubt) return `${doubt} Míralo antes de que salga.`;
+  if (!ordered) return 'No me quedó claro si querías mandarlo o solo tenerlo escrito. Si dices «mándale a … que …», sale sin preguntarte.';
+  if ((await usedWith(userId, wide)) >= rule.perDay) return `Hoy ya salieron ${rule.perDay} sin preguntarte, que es el tope que tienes puesto en Encargos → Permisos → WhatsApp.`;
+  return '';
+}
 /** Asks for the yes: from the person's permission if it covers it and there is no doubt, and if not from them. */
 async function propose(ctx: StepContext, s: State, { to, text, photos, doubt, wide, ...what }: Proposal): Promise<StepResult> {
   const { mission: m, step } = ctx;
@@ -281,7 +291,7 @@ async function propose(ctx: StepContext, s: State, { to, text, photos, doubt, wi
     missionId: m.id,
     stepId: step.id,
     payload: { ...to, message: text, media: photos.map((p) => ({ id: p.id, sha256: p.sha256, name: p.name })) },
-    why: doubt && (await wideRule(m.userId, wide)) ? `${doubt} Míralo antes de que salga.` : `Es parte de «${m.title}».`,
+    why: (await whyAsk(m.userId, { doubt, wide, ordered: what.ordered })) || `Es parte de «${m.title}».`,
     supported: false,
     hold: Boolean(doubt),
   });
@@ -303,7 +313,8 @@ async function alreadyOut(userId: string, action: string, destination: string, t
   return same.some((a) => of(asObject<{ media?: { sha256: string }[] }>(a.payload).media) === of(photos));
 }
 const notGiven = async (m: StepContext['mission'], text: string) => {
-  const odd = notFromPerson(text, await givenByPerson(m.userId, m));
+  // "Te envío un abrazo" is not a delivery that somebody promises. What she does is known, although they did not write it.
+  const odd = notFromPerson(text.replace(/\b(te|les?|os) env[ií]o\b/gi, '$1 mando'), (await givenByPerson(m.userId, m)) + aboutHer(orderOf(m)));
   return odd.length ? `Lleva ${odd.map((o) => `«${o}»`).join(', ')} y eso no me lo diste tú.` : '';
 };
 

@@ -145,6 +145,11 @@ describe('what the person says', () => {
     all(ordersStatus, posts, [...unclear, ...neither]);
     all(speaksOfStatus, [...posts, ...unclear], neither);
   });
+  it('knows an order to write also when it is written in a hurry or said in another way, and to have it written is not to send it', () => {
+    const send = ['Esrible a Brother todas las funciones uqe eres capaz de hacer en modo bromista, cubano, sencillo y con tu firma al final pro favor', 'esribele a brother que voy', 'escribile a brother', 'escrivele a brother que voy', 'escrbele a brother', 'Escrible a Brother hola', 'madale un mensaje a brother', 'mnadale un wasap a brother', 'evniale a brother hola', 'enbiale a brother hola', 'redacta un mensaje a brother diciendo que voy', 'redactale un mensaje a brother', 'Redacta un mensaje para Omar', 'hazle un mensaje a brother', 'dle a brother que voy', 'constestale a brother', 'repsondele a brother', 'un mensaje a brother que diga hola', 'comunicale a brother que voy', 'informale a brother que voy', 'pregutnale a brother como esta', 'esribe a brother que voy', 'evnia un mensaje a brother', 'redata un mensaje a brother', 'tirale un mensaje a brother', 'pidele a Luis que me llame', 'escribe a Luis que el no manda nada', 'respóndele a Marta que no mande nada', 'dile a Luis «no lo mandes todavía»', 'mandale el borrador a Luis', 'secribele a brother', 'dile a Ana que hoy no trabajo', 'manda un mensaje a brother y otro a luis', 'quiero que redactes un mensaje a brother'];
+    const not = ['preparame un mensaje para brother', 'redactame un mensaje para brother', 'escribe un mensaje para brother pero no lo mandes', 'redacta un mensaje a brother y enseñamelo', 'redacta un mensaje para brother sin enviarlo', 'escribele a brother pero no se lo mandes todavia', 'redacta un borrador para brother', 'redacta un mensaje para los grupos de revolico', 'redacta un mensaje para vender mi lavadora', 'redacta un anuncio de la lavadora', 'qué me escribió Ana', 'el mando de la tele', 'el envío es gratis', 'mira quién escribio', 'yo escribo mejor', 'describe la foto', 'enviarlo sin mandarlo', 'el contestador', 'pon un titulo', 'no le esribas a nadie', 'no le madnes nada', 'revisa mis whatsapp sin contestar a nadie', 'enviado', 'me mandaron un mensaje', 'explicame esto', 'cuentame que dijo Ana'];
+    all(ordersMessage, send, not);
+  });
   it('finds the chat by a part of its name, and does not take a slip for sure', () => {
     const names = LIST.map((c) => c.name);
     expect(chatFor('marta', names)).toEqual({ fit: ['Marta Ruiz'], sure: true });
@@ -312,6 +317,23 @@ describe('writing', () => {
     expect(await prisma.approval.findMany()).toMatchObject([{ status: 'executed', action: 'whatsapp.send', destination: 'Luis Gómez' }]);
     expect((await p.call('GET', '/control')).body.whatsapp.usedToday).toBe(1);
   });
+  it('with a slip in the order, or said as «redacta un mensaje a…», it goes out just the same', async () => {
+    const p = await person();
+    model({ plan: [planOf(send('Luis Gómez')), planOf(send('Marta Ruiz', 'Te envío un abrazo.'))] });
+    await p.order('Esrible a Luis Gómez que llego tarde');
+    expect(await p.browser()).toEqual(['chats', 'message Luis Gómez Llego tarde.']);
+    await p.order('redacta un mensaje a Marta Ruiz mandandole un abrazo');
+    expect(await p.browser()).toEqual(['chats', 'message Marta Ruiz Te envío un abrazo.']);
+    expect(await p.pending()).toEqual([]);
+  });
+  it('asked only to have it written, it asks once and says how to have it sent without asking', async () => {
+    const p = await person();
+    model({ plan: [planOf(send('Luis Gómez'))] });
+    const id = await p.order('Prepárame un mensaje para Luis Gómez diciendo que llego tarde');
+    expect(await p.browser()).toEqual(['chats']);
+    expect((await p.get(id)).waitReason).toBe('approval');
+    expect(await p.pending()).toMatchObject([{ why: expect.stringMatching(/No me quedó claro.*mándale a/) }]);
+  });
   it('allowed only to read, each message waits for the person, who can correct it', async () => {
     const p = await person({ allow: { write: false } });
     model({ plan: [planOf(send('Luis Gómez'))] });
@@ -319,7 +341,7 @@ describe('writing', () => {
     expect(await p.browser()).toEqual(['chats']);
     expect((await p.get(id)).waitReason).toBe('approval');
     const [a] = await p.pending();
-    expect(a).toMatchObject({ title: 'Mandar un WhatsApp a Luis Gómez', payload: { to: 'Luis Gómez', message: 'Llego tarde.' } });
+    expect(a).toMatchObject({ title: 'Mandar un WhatsApp a Luis Gómez', why: expect.stringMatching(/Solo me dejaste leer.*Permisos → WhatsApp/), payload: { to: 'Luis Gómez', message: 'Llego tarde.' } });
     await p.call('PATCH', `/control/approvals/${a!.id}`, { version: a!.version, fields: { message: 'Llego a las 8.' } });
     await p.call('POST', `/control/approvals/${a!.id}/approve`, {});
     expect(await p.browser()).toEqual(['message Luis Gómez Llego a las 8.']);
@@ -397,7 +419,7 @@ describe('writing', () => {
     await p.browser();
     await p.order('Dile a Marta Ruiz que llego tarde');
     expect(await p.browser()).toEqual(['chats']);
-    expect(await p.pending()).toHaveLength(1);
+    expect(await p.pending()).toMatchObject([{ why: expect.stringMatching(/ya salieron 1 .*tope/) }]);
   });
   it('one that repeats by itself never writes alone', async () => {
     const p = await person();

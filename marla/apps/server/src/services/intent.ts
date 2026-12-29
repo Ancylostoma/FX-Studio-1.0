@@ -46,8 +46,48 @@ const OTHERS = /\b(?:escrib|contact|envi|mand|llam|dej|habl|contest|respond|avis
 const SEND = /\b(?:(?:re)?envi|mand|contest|avis|pregunt|felicit|salud)(?:a|ar|e|es)(?:le|les|sel[oa]s?|l[oa]s?)?\b|\b(?:escrib|respond)(?:e|er|ir|a|as)(?:le|les|sel[oa]s?|l[oa]s?)?\b|\b(?:di|decir|recuerda|recordar|pasa|pasar|comparte|compartir)(?:les?|sel[oa]s?)\b|\b(?:send|reply|tell|write|forward|text) (?!me\b)\w+/;
 /** "míralos sin contestar", "no le escribas". */
 const DO_NOT = /\b(?:no|sin|nunca|don t|not|without)\b(?: \w+){0,2} (?:(?:re)?envi|mand|escrib|contest|respond|avis|send|repl|writ)\w*/g;
-/** Whether they ordered to write to somebody. */
-export const ordersMessage = (order: string) => SEND.test(bare(order).replace(OTHERS, ' ').replace(DO_NOT, ' '));
+/** The same said in other ways: "redáctale", "cuéntale", "hazle un mensaje", "redacta un mensaje a Luis", "un mensaje a Luis que diga…". */
+const SEND_TOO = new RegExp(
+  [
+    String.raw`\b(?:redact|inform|comunic|notific|cuent|explic|confirm|aclar|invit|pid|ofrec|agradec)(?:a|ar|e|es|ir|er)les?\b`,
+    String.raw`\b(?:ha(?:z|ga|cer)|pon(?:er|ga)?|deja|dejar|echa|echar|tira|tirar)les? (?:\w+ )?(?:mensaj\w*|recado|${WHATSAPP})`,
+    String.raw`\bredact(?:a|ar|es)\b(?: \w+){0,3} (?:mensajes?|${WHATSAPP})(?: \w+){0,3}? (?:a|al|para) (?!(?:(?:el|la|los|las|mis?|un|una) )?(?:grupos?|anuncios?|publicaci\w*|post|paginas?|perfil|muro|clientes?|revolico|vender|anunciar|ofrecer|publicar|promocionar|buscar)\b)\w+`,
+    String.raw`^\W*(?:un |otro )?(?:mensaje|${WHATSAPP}) (?:a|al|para) \w+(?: \w+){0,3}? (?:que diga|diciendo)\b`,
+  ].join('|'),
+);
+/** "escríbelo pero no lo mandes", "sin enviarlo", "enséñamelo antes", "redacta un borrador": having it written is not sending it. */
+const NOT_OUT = /\b(?:no|nunca) (?:se |me )?l[oa]s? (?:(?:re)?envies|mandes|escribas)\b|\b(?:no|nunca) (?:(?:re)?envies|mandes) (?:nada|todavia|aun|hasta)\b|\b(?:sin|antes de) (?:(?:re)?enviar|mandar)(?:sel[oa]s?|l[oa]s?)\b|\b(?:ensena|muestra)mel[oa]s?\b|\bdejame ver\w*\b|\b(?:redact|escrib|prepar|haz|hac)\w*(?: \w+){0,3} borrador\b|\b(?:en|como|de) borrador\b/;
+
+/** What people mean to write when they order it. */
+const RIGHT = 'escribe escribir escribas escribele escribeles escribirle escribeselo envia enviar envies enviale enviales enviarle envialo envialos enviaselo enviarselo manda mandar mandes mandale mandales mandarle mandalo mandaselo mandarselo contesta contestar contestale contestarle responde responder respondele responderle redacta redactar redactale avisale avisarle preguntale preguntarle felicitale saludale recuerdale informale comunicale cuentale explicale confirmale pasale dile diles decirle mensaje'.split(' ');
+/** Any form of those verbs, well written: "enviarlo", "mandas". It stays as it is. */
+const WELL = /^(?:(?:re)?envi|mand|contest|respond|escrib|redact|avis|pregunt|recuerd|cuent|pas)(?:a|as|an|ar|e|es|en|er|ir|o|io|ia|ando|endo|iendo|ado|ido)(?:me|te|se|nos)?(?:l[aeo]s?)?$/;
+/** Slips that are more than one letter away. */
+const SLIPS: Record<string, string> = { escrible: 'escribele', esrible: 'escribele', escribile: 'escribele', mandle: 'mandale', dle: 'dile', dlie: 'dile', dille: 'dile', diele: 'dile', mnsaje: 'mensaje', msj: 'mensaje', msg: 'mensaje' };
+/** One letter missing, left over, changed, or two in the wrong order. */
+function oneSlip(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  const [x, y] = [a.slice(i), b.slice(i)];
+  return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1) || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));
+}
+/** "esribele", "madale", "evnia" are what they seem. The end of the word has to be right, or "escribió", "mando" and "envío", which
+ * are not orders, would become one. */
+const hurried = (s: string) =>
+  s.replace(/[a-z]{3,}/g, (w) => {
+    if (SLIPS[w]) return SLIPS[w]!;
+    if (w.length < 5 || RIGHT.includes(w) || WELL.test(w)) return w;
+    return RIGHT.find((r) => r.length > 4 && w.slice(-2) === r.slice(-2) && (w[0] === r[0] || (w[0] === r[1] && w[1] === r[0])) && oneSlip(w, r)) ?? w;
+  });
+const quotes = /[«"“][^»"”]*[»"”]/g;
+
+/** Whether they ordered to write to somebody, and not only to have it written. */
+export function ordersMessage(order: string): boolean {
+  if (NOT_OUT.test(hurried(bare(order.replace(quotes, ' '))))) return false;
+  const said = hurried(bare(order)).replace(OTHERS, ' ').replace(DO_NOT, ' ');
+  return SEND.test(said) || SEND_TOO.test(said);
+}
 
 /** Their own status, which their contacts see for a day. Not "en buen estado", "el estado de mi pedido" nor "mi estado de cuenta". */
 const ELSE_STATUS = String.raw`(?! (?:de |en )?(?:mi |el )?(?:cuenta|salud|animo|civil|facebook|face|instagram|telegram|excelente|impecable|perfecto|muy|fisico|unidos)\b)`;
