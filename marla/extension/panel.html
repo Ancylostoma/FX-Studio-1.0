@@ -40,6 +40,10 @@
         <span>Todo está parado. No hago nada hasta que lo reanudes.</span>
         <button id="go-on">Reanudar</button>
       </div>
+      <div id="covered" class="banner" role="status" hidden>
+        <span>Mi ventana está tapada y así la página no se dibuja. Déjala asomar un poco y sigo; si no, en dos minutos leo lo que haya.</span>
+        <button id="room">Hazte sitio</button>
+      </div>
       <div id="tabs" role="tablist" aria-label="Partes del panel">
         <button role="tab" id="tab-chat" aria-controls="chat">Hablar</button>
         <button role="tab" id="tab-missions" aria-controls="missions">Encargos<span class="count" hidden></span></button>
@@ -54,7 +58,7 @@
             <button data-start="Prepara una publicación: ">Preparar publicación</button>
             <button data-ask="Revisa lo que hay en pantalla: qué es importante, qué preguntas puedo contestar y si algo parece una estafa.">Revisar lo que veo</button>
             <button data-mine data-ask="Mejora el texto que estoy escribiendo, sin cambiar lo que digo.">Mejorar lo que escribo</button>
-            <p class="small">Dame una orden y la cumplo: «revisa mis grupos de Revolico por si hay comentarios nuevos», «publica en Ventas Holguín…» con tus fotos. Abro yo las páginas, y arriba en la pestaña verás lo que estoy haciendo. También puedes marcar un texto con el ratón y pedirme algo sobre él.</p>
+            <p class="small">Dame una orden y la cumplo: «revisa mis grupos de Revolico por si hay comentarios nuevos», «publica en Ventas Holguín…» con tus fotos. Trabajo en mi propia ventana, así que sigue con lo tuyo. Puedes darme otra orden mientras tanto, o marcar un texto con el ratón y pedirme algo sobre él.</p>
           </div>
         </div>
         <form id="form">
@@ -105,6 +109,7 @@
         <h2>Este navegador</h2>
         <div class="card">
           <label class="check"><input type="checkbox" id="pause" /> Pausar este navegador (los encargos esperan)</label>
+          <label class="check"><input type="checkbox" id="make-room" /> Si mi ventana queda tapada, estrechar un poco la tuya mientras trabajo</label>
           <p id="spent" class="small"></p>
           <div class="row"><button id="center">Abrir el centro de control</button><button id="disconnect">Desconectar</button></div>
         </div>

@@ -56,7 +56,10 @@ Chrome apaga el service worker a los 30 segundos y no se intenta evitar. Una ala
 
 | Qué pasa | Qué hace Juanita |
 |---|---|
-| Se cierra el panel o se cambia de pestaña | Nada: el trabajo va en su propia pestaña, abierta detrás |
+| Se cierra el panel, se cambia de pestaña o se usa otra ventana | Nada: trabaja en su propia ventana y no te quita la tuya ni el teclado |
+| Se da otra orden mientras hace la primera | Las dos avanzan si son de webs distintas; si son de la misma, por turnos |
+| Se cierra su ventana a mitad de una lectura | La abre otra vez y sigue, una vez en cada página |
+| Su ventana queda tapada o minimizada | Lo dice y espera dos minutos; después lee lo que haya y avisa de que puede faltar algo |
 | Chrome apaga el worker | Lo que hacía está apuntado. Abrir y escribir se repiten; un botón, no |
 | Se apagó mientras esperaba trabajo | El servidor le vuelve a dar lo que no llegó a recibir |
 | Se cierra Chrome o se apaga el PC | Los pasos con navegador esperan (`waiting_browser`), hay un aviso y siguen solos al volver |
@@ -66,6 +69,10 @@ Chrome apaga el service worker a los 30 segundos y no se intenta evitar. Una ala
 | No hay presupuesto | El encargo espera; nunca se sube el tope |
 
 ### Qué ves mientras trabaja
+
+Trabaja en **su propia ventana** de Chrome, que se abre detrás de la tuya, y no usa tus pestañas. La excepción es WhatsApp, que solo funciona en una pestaña a la vez: si la tienes abierta y no la estás mirando, la lleva a su ventana mientras trabaja, sin recargarla, y la devuelve a su sitio. Si la estás mirando, trabaja ahí, delante de ti.
+
+Chrome [deja de dibujar una ventana que está tapada del todo](https://chromium.googlesource.com/chromium/src/+/main/docs/windows_native_window_occlusion_tracking.md); si asoma una parte, la dibuja entera. Por eso la suya se pone en el borde derecho de la pantalla, y si la de Chrome que estás usando la tapa, la estrecha 110 píxeles mientras trabaja y la deja como estaba al acabar. Se puede apagar en *Permisos → Este navegador*. No finge estar a la vista cuando no lo está.
 
 Chrome pone la etiqueta «Juanita» al lado de la pestaña donde trabaja: es un grupo de pestañas con su nombre, y desaparece al terminar. En Facebook usa siempre la misma pestaña; en las webs donde rellena formularios, una para cada encargo.
 
@@ -109,11 +116,13 @@ Tareas vencidas, preguntas sin responder, conectores caídos, anuncios sin publi
 |---|---|---|
 | `apps/server/test/services/{missions,permissions,scheduler}.test.ts`, `test/api/extension.test.ts` | Servidor y PostgreSQL reales; modelo y navegador fingidos | Motor real, webs simuladas |
 | `e2e/agent.cjs` | Servidor, worker, extensión y Chromium reales; tienda local y modelo simulado | La pulsación en «Permitir» de Chrome está simulada: una prueba no puede hacerla |
-| `e2e/facebook.cjs`, `e2e/composer.cjs`, `e2e/auto.cjs`, `e2e/messages.cjs`, `e2e/whatsapp.cjs`, `e2e/extension.cjs` | Extensión real sobre imitaciones de Facebook, Messenger, WhatsApp Web y Revolico | Webs simuladas |
+| `e2e/facebook.cjs`, `e2e/composer.cjs`, `e2e/auto.cjs`, `e2e/messages.cjs`, `e2e/whatsapp.cjs`, `e2e/together.cjs`, `e2e/extension.cjs` | Extensión real sobre imitaciones de Facebook, Messenger, WhatsApp Web y Revolico | Webs simuladas |
 
 `e2e/agent.cjs` cubre: conexión, orden que empieza sola, permiso por web, lectura en otra pestaña, formulario, edición antes de aprobar, una sola pulsación aunque muera el worker, pausa, STOP, cierre y vuelta de Chrome con una aprobación pendiente, y desconexión.
 
-**Sin comprobar:** facebook.com, Messenger, web.whatsapp.com y revolico.com reales, cómo de bien elige Claude los pasos en webs reales, la suspensión de un PC de verdad (se prueba cortando la conexión y cerrando Chrome) y un servidor alquilado.
+`e2e/together.cjs` cubre: un mensaje de WhatsApp que sale mientras se leen los grupos, que tus pestañas y el teclado sigan contigo, cerrar su ventana a mitad, su ventana tapada (con una marca en la página, porque una prueba no puede tapar una ventana), estrechar y devolver la tuya, y «Parar» en una orden sin tocar la otra.
+
+**Sin comprobar:** cuándo deja Windows de dibujar una ventana tapada, facebook.com, Messenger, web.whatsapp.com y revolico.com reales, cómo de bien elige Claude los pasos en webs reales, la suspensión de un PC de verdad (se prueba cortando la conexión y cerrando Chrome) y un servidor alquilado.
 
 ## Lo que se pidió y no se hizo así
 

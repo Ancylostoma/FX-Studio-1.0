@@ -215,14 +215,16 @@ async function finish(m: MissionWithSteps, lease: string) {
   const result = posts.length ? [posts.flatMap((s) => (s.status === 'completed' ? [(s.output as unknown as StepOutput).text] : [])).join('\n'), wrote && `El texto:\n${wrote}`, chats].filter(Boolean).join('\n\n') : main?.out.text;
   const items = outs.findLast((o) => o.out.items?.length)?.out.items ?? [];
   const next = [...new Set(outs.flatMap((o) => o.out.next ?? []))].slice(0, 3);
+  const covered = outs.some((o) => o.out.partial);
   const pending = [
     // A message, or a status, that may have gone out says so in its own words.
     ...unsure.filter((s) => !['send_whatsapp', 'status_whatsapp'].includes(s.kind)).map((s) => `«${s.title}» está hecho, pero no pude comprobar el resultado.`),
     ...m.steps.filter((s) => s.status === 'skipped' && !s.error).map((s) => `«${s.title}» lo saltaste.`),
+    covered && 'Mi ventana estuvo tapada mientras leía, y así Facebook no lo enseña todo: puede faltar algo. Déjala asomar un poco y pídemelo otra vez.',
   ];
   // "I could not…" is not a finished errand, although every page opened.
   const short = /^\W*no (pude|he podido|consegu[ií]|logr[eé]) (?!encontrar|ver|hallar|localizar)/i.test(result ?? '');
-  const all = !short && !failed.length && !unsure.length && m.steps.every((s) => s.status === 'completed');
+  const all = !short && !failed.length && !unsure.length && !covered && m.steps.every((s) => s.status === 'completed');
   // Looking for the group is not part of what was asked: if only that came out, nothing did.
   const real = ok.some((s) => !['my_groups', 'choose_group'].includes(s.kind));
   const nothing = failed.length > 0 && (!real || (posts.length > 0 && !chats && posts.every((s) => s.status === 'failed')));

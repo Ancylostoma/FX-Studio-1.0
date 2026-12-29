@@ -5,15 +5,20 @@
  *
  * It wakes up every 30 seconds to say that the browser is there and to ask for work. While a mission is
  * using the browser it asks again right after each step, for ten minutes at most.
+ *
+ * It does several things at once, but only one in each site: a message of WhatsApp goes out while Facebook is being
+ * read, and two orders for Facebook take turns.
  */
 import { address, call, chatsInFacebook, chromeAllows, Disconnected, FACEBOOK_SITE, handsOff, HOME, pair, privateInFacebook, read, siteOf, tellStop, VERSION, WHATSAPP_SITE, write } from './api.js';
 import { FACEBOOK, helper } from './front.js';
-import { ALONE, inFront, release, settled, showPage, tabOf, tabs } from './tabs.js';
+import { ALONE, askedForRoom, callAttention, giveRoomBack, inSight, onTop, release, seen, settled, showHerWindow, showPage, tabOf, tabs, yieldChats } from './tabs.js';
 
 const REVOLICO = 'https://www.revolico.com/';
 const WHATSAPP = 'https://web.whatsapp.com';
 const LOOP_MS = 10 * 60_000;
 const LOAD_MS = 25_000;
+/** How long it waits for somebody to uncover its window before it reads what there is, and says so. */
+const PATIENT_MS = 2 * 60_000;
 const store = chrome.storage.local;
 
 /* ------------------------------ When it wakes up ------------------------------ */
@@ -29,10 +34,13 @@ chrome.alarms.onAlarm.addListener(() => void work());
 chrome.permissions.onAdded.addListener(() => void work());
 chrome.permissions.onRemoved.addListener(() => void work());
 store.onChanged.addListener((c) => {
+  if (c.stopped?.newValue) for (const { missionId } of lanes.values()) void quiet(missionId);
   if (!('paused' in c)) return;
   waiting?.abort();
   void work();
 });
+chrome.tabs.onUpdated.addListener((id, { url }) => url && siteOf(url) === WHATSAPP_SITE && void yieldChats(id));
+chrome.windows.onFocusChanged.addListener((id) => id !== chrome.windows.WINDOW_ID_NONE && void giveRoomBack());
 void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 void chrome.alarms.get('work').then((a) => a ?? chrome.alarms.create('work', { periodInMinutes: 0.5 }));
 
@@ -49,10 +57,11 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       'composer:stage': () => stage(msg, sender.tab.id),
       'composer:done': () => composed(msg, sender.tab.id),
     }),
-    ...(sender.id === chrome.runtime.id && sender.tab && { 'sign:stop': () => stopHere(sender.tab.id) }),
+    ...(sender.id === chrome.runtime.id && sender.tab && { 'sign:stop': () => stopHere(sender.tab.id), 'sign:seen': async () => void nudge() }),
     ...(fromPanel && {
       work: async () => void work(),
       show: () => showPage(msg.missionId, msg.url),
+      room: () => askedForRoom().then(nudge),
     }),
   };
   const job = Object.hasOwn(jobs, msg?.type) && jobs[msg.type];
@@ -76,6 +85,25 @@ const server = async () => (await read('server')).server ?? HOME;
  * with the worker. */
 let again = false;
 let waiting = null;
+/** What it is doing now: site → which one it is, and when it ends. It goes away with the worker; what has to outlive it
+ * is in `running` and in `publishing`. */
+const lanes = new Map();
+/** Something changed here that Juanita does not know: it asks again now. */
+function nudge() {
+  waiting?.abort();
+  void work();
+}
+function take(site, { id, missionId }, doing) {
+  const done = doing()
+    .catch(trouble)
+    .finally(() => {
+      lanes.delete(site);
+      nudge();
+    });
+  lanes.set(site, { id, missionId: missionId ?? ALONE, done });
+  return done;
+}
+const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 /** What Juanita said last about what is under way. She answers at once if it is not that any more. */
 let state;
 async function work() {
@@ -95,30 +123,89 @@ async function loop() {
     if (!(await read('refresh')).refresh) return void badge({});
     await tellStop();
     await recover();
-    await recoverPublication();
+    if (!lanes.has(FACEBOOK_SITE)) await recoverPublication();
     await deliver();
-    const { paused = false, stopped = false, last, publishing, lastPublication } = await read('paused', 'stopped', 'last', 'publishing', 'lastPublication');
+    // In one read: a job goes from `running` to the outbox in one write, so it is always in one of the two.
+    const { paused = false, stopped = false, publishing, lastPublication, running, outbox: ended = [] } = await read('paused', 'stopped', 'publishing', 'lastPublication', 'running', 'outbox');
+    const holding = [...Object.values(bySite(running)).map(({ job }) => job.id), ...ended.filter((r) => !r.publication).map((r) => r.id)];
+    const busy = [...new Set([...lanes.keys(), ...(await covered())])];
     const { origins = [] } = await chrome.permissions.getAll();
     const asked = Date.now();
     const site = await currentSite();
     waiting = new AbortController();
-    const r = await call('work', { signal: waiting.signal, body: { version: VERSION, paused, origins, site, last, lastPublication, publishes: !publishing, wait: more && !stopped ? 20 : 0, state } }).catch((err) => {
+    const body = { version: VERSION, paused, origins, site, holding, busy, lastPublication, publishes: !publishing && !lanes.has(FACEBOOK_SITE), wait: (more || lanes.size) && !stopped ? 20 : 0, state };
+    const r = await call('work', { signal: waiting.signal, body }).catch((err) => {
       if (!waiting.signal.aborted) throw err;
     });
-    if (!r) return; // the person paused this browser meanwhile: it starts over
+    waiting = null;
+    if (!r) {
+      more = true; // something ended, or the person paused this browser: it asks again
+      continue;
+    }
     // If STOP was pressed while Juanita was answering, what the person pressed is newer than the answer.
     if (((await read('stopChangedAt')).stopChangedAt ?? 0) < asked) await write({ stopped: r.stopped });
     state = r.state;
     await write({ seenAt: Date.now(), trouble: null });
     await notifyAsks(r.asks);
     await badge({ asks: r.asks.length, paused, stopped: r.stopped });
+    if (!r.stopped) await drop(r.missions);
     await signs(r);
-    await release(r);
-    if (r.publication) await publish(r.publication);
-    if (r.job) await run(r.job);
+    await release({ missions: [...r.missions, ...[...lanes.values()].map((l) => l.missionId)] });
+    await giveRoomBack(!lanes.size && !r.job && !r.publication && !(r.doing ?? []).some((d) => !d.waits));
+    await covered(); // what was covered and is over is forgotten
+    // What it is going to do is written down before it asks for anything else.
+    if (r.publication) {
+      await write({ publishing: { id: r.publication.id, mode: r.publication.mode, pressing: false, tabId: null }, lastPublication: r.publication.id });
+      take(FACEBOOK_SITE, r.publication, () => publish(r.publication));
+    }
+    if (r.job) {
+      await hold(r.job.site, { job: r.job, pressing: false });
+      if (!cancelling.has(r.job.missionId)) await halt(r.job.missionId, false); // it failed before, and they want it again
+      const done = take(r.job.site, r.job, () => run(r.job));
+      await Promise.race([done, pause(1200)]); // most things are quick, and then one question is enough
+    }
+    // Stopped or in pause it is answered at once, always the same.
+    if ((r.stopped || paused) && lanes.size) await Promise.race([...lanes.values()].map((l) => l.done));
     more = r.more;
-  } while (more && Date.now() < until);
+  } while ((more || lanes.size) && Date.now() < until);
 }
+
+/* Her window may be covered by another one, and then the page does not draw itself. It waits a little for the person to
+ * let it show; if they do not, it reads what there is and says so. */
+const coveredKey = (site) => `covered:${site}`;
+/** The sites that nobody can see yet, and it is still worth waiting for. */
+async function covered() {
+  const out = [];
+  for (const site of [FACEBOOK_SITE, WHATSAPP_SITE]) {
+    const { [coveredKey(site)]: c } = await chrome.storage.session.get(coveredKey(site));
+    if (!c) continue;
+    if (!Object.values(await tabs()).includes(c.tabId) || (await seen(c.tabId))) await uncovered(site);
+    else if (Date.now() - c.since < PATIENT_MS) out.push(site);
+  }
+  return out;
+}
+async function uncovered(site) {
+  if (!(await chrome.storage.session.get(coveredKey(site)))[coveredKey(site)]) return;
+  await chrome.storage.session.remove(coveredKey(site));
+  await chrome.notifications.clear('covered');
+}
+/** Leaves the page where it is drawn. `blind`: it is not, and there is nothing else to wait for. */
+async function light(tabId, site) {
+  if (await inSight(tabId)) {
+    await uncovered(site);
+    return { blind: false };
+  }
+  const { [coveredKey(site)]: c } = await chrome.storage.session.get(coveredKey(site));
+  const since = c?.since ?? Date.now();
+  await chrome.storage.session.set({ [coveredKey(site)]: { since, tabId } });
+  const blind = Date.now() - since >= PATIENT_MS || (await chrome.idle.queryState(60)) === 'locked';
+  if (!c && !blind) {
+    await callAttention(tabId);
+    await chrome.notifications.create('covered', { type: 'basic', iconUrl: 'icon.png', title: 'Mi ventana está tapada', message: 'Así la página no se dibuja y no puedo leerla. Déjala asomar un poco, o pulsa aquí para verla. Si no, en dos minutos sigo con lo que haya.' });
+  }
+  return { blind, why: !blind && COVERED };
+}
+const COVERED = { ok: false, problem: 'covered', detail: 'Mi ventana está tapada' };
 
 /** Without connection there is nothing to do: the next alarm tries again, and the panel says so. */
 async function trouble(err) {
@@ -137,10 +224,10 @@ async function currentSite() {
 /* ------------------------------ Doing it ------------------------------ */
 
 async function run(job) {
-  // Juanita hands again what did not arrive here, so she has to know which was the last one that did.
-  await write({ running: { job, pressing: false }, last: job.id });
-  const result = await perform(job);
-  await report({ id: job.id, result }, { running: null });
+  let result = await perform(job);
+  // They closed her window, or took it to another page. Nothing was pressed: it opens it again, once.
+  if (result.problem === 'stale' && !['fill', 'press'].includes(job.kind) && !(await halted(job.missionId))) result = await perform(job);
+  await finish(job, result);
   await deliver();
 }
 
@@ -157,18 +244,28 @@ async function perform(job) {
 const IN_WHATSAPP = ['chats', 'message', 'status', 'tidy'];
 const allowed = async (site, kind) => (site === WHATSAPP_SITE) === IN_WHATSAPP.includes(kind) && (site === WHATSAPP_SITE || !handsOff(site, kind === 'open' ? 'read' : 'execute')) && (await chromeAllows(site));
 
+/** Before 1.10 there was only one. */
+const bySite = (running) => (running?.job ? { [running.job.site]: running } : (running ?? {}));
 /** What was under way when Chrome closed or stopped the worker. Opening and writing are done again. A button is not,
  * nor a message: nobody knows whether it was pressed. */
 async function recover() {
-  const { running } = await read('running');
-  if (!running) return;
-  if (!running.pressing) return run(running.job);
-  await report({ id: running.job.id, result: { ok: false, problem: 'uncertain', detail: 'El navegador se cerró justo al pulsar' } }, { running: null });
+  for (const { job, pressing } of Object.values(bySite((await read('running')).running))) {
+    if (lanes.has(job.site)) continue;
+    if (pressing) await finish(job, { ok: false, problem: 'uncertain', detail: 'El navegador se cerró justo al pulsar' });
+    else take(job.site, job, () => run(job));
+  }
 }
 
-/** Leaves a report ready to send. What it was about ends in the same write: it is never lost nor made twice. */
-const outbox = (change, also = {}) => navigator.locks.request('outbox', async () => write({ ...also, outbox: change((await read('outbox')).outbox ?? []) }));
-const report = (r, also) => outbox((all) => [...all, r], also);
+/** What is under way and the reports that are waiting change one at a time, and what one is about ends in the same write
+ * that leaves its report ready: it is never lost nor made twice. */
+const change = (how) => navigator.locks.request('outbox', async () => write(await how(await read('running', 'outbox'))));
+const hold = (site, now) => change(({ running }) => ({ running: { ...bySite(running), [site]: now } }));
+const report = (r, also) => change(({ outbox = [] }) => ({ ...also, outbox: [...outbox, r] }));
+const finish = (job, result) =>
+  change(({ running, outbox = [] }) => {
+    const { [job.site]: _, ...others } = bySite(running);
+    return { running: others, outbox: [...outbox, { id: job.id, result }] };
+  });
 
 /** Sends the reports that are waiting. If there is no connection, they stay for the next time. */
 const deliver = () =>
@@ -180,7 +277,7 @@ const deliver = () =>
         // Juanita answered and does not want it (cancelled, or another browser has it): it is not sent again.
         if (!(err.status >= 400 && err.status < 500) || err.status === 429) throw err;
       }
-      await outbox((all) => all.filter((o) => o.id !== r.id));
+      await change(({ outbox = [] }) => ({ outbox: outbox.filter((o) => o.id !== r.id) }));
     }
   });
 
@@ -204,7 +301,7 @@ const DO = {
     const tabId = await tabOf(missionId, site, true);
     await sign(tabId, working(words));
     // From here on, if the worker dies nobody knows whether the button was pressed.
-    await write({ running: { job: { id, missionId, site, payload, ...job }, pressing: true } });
+    await hold(site, { job: { id, missionId, site, payload, ...job }, pressing: true });
     if ((await read('stopped')).stopped) return { ok: false, problem: 'refused', detail: 'Parada de emergencia' };
     let answer;
     try {
@@ -230,18 +327,20 @@ const inChats = async (tabId, name, ...args) => {
   return r.result;
 };
 
-/** Leaves WhatsApp ready in front, with the chat open if one was asked for: in front, because that is how it draws it all.
+/** Leaves WhatsApp ready where it can be seen, because that is how it draws it all, with the chat open if one was asked for.
  * Returns the tab and the title of the chat, or why it could not be. */
 async function enterWhatsapp({ missionId, words, payload: { open, phone } }, careful) {
   if (phone && !/^\d{8,15}$/.test(phone)) return { why: { ok: false, problem: 'refused', detail: 'Ese número no es válido' } };
   const tabId = await tabOf(missionId, WHATSAPP_SITE);
+  await onTop(tabId);
   await sign(tabId, working(words));
   const tab = await chrome.tabs.get(tabId);
   const there = tab.url && siteOf(tab.url) === WHATSAPP_SITE;
   // Without a number it is not loaded again: what the person has there stays as it is.
   const go = phone ? () => chrome.tabs.update(tabId, { url: `${WHATSAPP}/send?phone=${phone}` }) : !there ? () => chrome.tabs.update(tabId, { url: `${WHATSAPP}/` }) : tab.discarded ? () => chrome.tabs.reload(tabId) : null;
   if (go && (await afterLoading(tabId, go)) === 'closed') return { why: { ok: false, problem: 'stale', detail: 'Se cerró la pestaña de WhatsApp' } };
-  await inFront(tabId);
+  const { why } = await light(tabId, WHATSAPP_SITE);
+  if (why) return { why };
   await sign(tabId);
   await chrome.scripting.executeScript({ target: { tabId }, func: () => void (globalThis.juanitaStopped = false) });
   await chrome.scripting.executeScript({ target: { tabId }, files: ['whatsapp.js'] });
@@ -251,7 +350,24 @@ async function enterWhatsapp({ missionId, words, payload: { open, phone } }, car
   return r.ok ? { tabId, name: open ?? r.title } : { why: r };
 }
 /** They pressed STOP, or «Parar» in the sign, while it was at it. */
-const halted = async (missionId) => (await read('stopped')).stopped || (await chrome.storage.session.get('halted')).halted === missionId;
+const halted = async (missionId) => (await read('stopped')).stopped || ((await chrome.storage.session.get('halted')).halted ?? []).includes(missionId);
+/** This order is over: nothing else of it is done here. */
+async function halt(missionId, over = true) {
+  await navigator.locks.request('halted', async () => {
+    const { halted = [] } = await chrome.storage.session.get('halted');
+    await chrome.storage.session.set({ halted: [...halted.filter((m) => m !== missionId), ...(over ? [missionId] : [])].slice(-50) });
+  });
+  if (over) await quiet(missionId);
+}
+/** What is reading in the page of a mission stops now. */
+async function quiet(missionId) {
+  const tabId = (await tabs())[missionId];
+  if (tabId !== undefined) await chrome.scripting.executeScript({ target: { tabId }, func: () => void (globalThis.juanitaStopped = true) }).catch(() => undefined);
+}
+/** An order that was cancelled from another place, like the phone, or all of them: what it is doing for it ends too. */
+async function drop(missions) {
+  for (const { missionId } of lanes.values()) if (missionId !== ALONE && !missions.includes(missionId)) await halt(missionId);
+}
 const HALTED = { ok: false, problem: 'refused', detail: 'Lo paraste' };
 
 Object.assign(DO, {
@@ -275,7 +391,7 @@ Object.assign(DO, {
     if (!ready.ok) return ready;
     if (await halted(missionId)) return HALTED;
     // From here on, if the worker dies nobody knows whether it went out.
-    await write({ running: { job: { id, missionId, site, kind: 'message' }, pressing: true } });
+    await hold(site, { job: { id, missionId, site, kind: 'message' }, pressing: true });
     try {
       return await inChats(tabId, 'send', { name, text, photos: files.length });
     } catch (err) {
@@ -296,7 +412,7 @@ Object.assign(DO, {
       await inChats(tabId, 'leaveStatus').catch(() => undefined);
       return HALTED;
     }
-    await write({ running: { job: { id, missionId, site, kind: 'status' }, pressing: true } });
+    await hold(site, { job: { id, missionId, site, kind: 'status' }, pressing: true });
     try {
       return await inChats(tabId, 'sendStatus', { text, photos: files.length });
     } catch (err) {
@@ -311,32 +427,38 @@ Object.assign(DO, {
   },
 });
 
-/** Facebook, only to read. In front, because in a hidden tab Facebook does not draw it all. */
+/** Facebook, only to read, in her own window. */
 async function readFacebook(missionId, { url, scroll = 0, seconds = 30, messages }, words) {
   const { pathname, search } = new URL(url);
   if (messages ? !chatsInFacebook(pathname) : privateInFacebook(pathname)) return { ok: false, problem: 'refused', detail: 'Esa parte de Facebook es privada y no la abro' };
   const tabId = await tabOf(missionId, FACEBOOK_SITE);
+  await onTop(tabId);
   await sign(tabId, working(words));
   const why = await afterLoading(tabId, () => chrome.tabs.update(tabId, { url: new URL(pathname + search, FACEBOOK).href }));
   if (why === 'closed') return { ok: false, problem: 'stale', detail: 'Se cerró la pestaña' };
-  await inFront(tabId);
+  const lit = await light(tabId, FACEBOOK_SITE);
+  if (lit.why) return lit.why;
   const tab = await chrome.tabs.get(tabId);
   const now = tab.url ? siteOf(tab.url) : null;
   if (now !== FACEBOOK_SITE) return { ok: true, page: { url, title: '', text: '', elements: [], barrier: now ? 'elsewhere' : 'error', detail: now ?? 'no se pudo abrir' } };
   await sign(tabId);
   await helper(tabId);
-  const slow = new Promise((_, no) => setTimeout(() => no(new Error('Facebook no responde')), (seconds + 15) * 1000));
-  const r = await Promise.race([messages ? chats(tabId, pathname, scroll, seconds) : chrome.tabs.sendMessage(tabId, { type: 'look', screens: scroll, seconds }), slow]);
+  const slow = new Promise((_, no) => setTimeout(() => no(new Error('Facebook no responde')), (seconds + 40) * 1000));
+  const reading = messages ? chats(tabId, pathname, scroll, seconds, lit.blind) : chrome.tabs.sendMessage(tabId, { type: 'look', screens: scroll, seconds, blind: lit.blind });
+  // The page went away while it was being read: they closed it, or took it to another place.
+  const gone = () => Promise.reject(Object.assign(new Error('Se cerró la pestaña'), { problem: 'stale' }));
+  const r = await Promise.race([reading.catch(gone), slow]);
+  if (r?.covered) return COVERED;
   if (!r?.page) throw new Error(r?.error ?? 'Facebook no responde');
-  return { ok: true, page: r.page };
+  return { ok: true, page: { ...r.page, ...(lit.blind && { partial: true }) } };
 }
 
 /** What reads the chats is put in the page only now, and it is not in any other. */
-async function chats(tabId, path, screens, seconds) {
+async function chats(tabId, path, screens, seconds, blind) {
   const target = { tabId };
   await chrome.scripting.executeScript({ target, files: ['messages.js'] });
-  const [r] = await chrome.scripting.executeScript({ target, args: [path, screens, seconds], func: (...a) => globalThis.juanitaMessages(...a) });
-  return { page: r?.result };
+  const [r] = await chrome.scripting.executeScript({ target, args: [path, screens, seconds, blind], func: (...a) => globalThis.juanitaMessages(...a) });
+  return r?.result?.covered ? r.result : { page: r?.result };
 }
 
 /* ------------------------------ Posts on Facebook ------------------------------ */
@@ -347,12 +469,11 @@ async function chats(tabId, path, screens, seconds) {
  * down, and also the moment right before the button is pressed.
  */
 async function publish(p) {
-  await write({ publishing: { id: p.id, mode: p.mode, pressing: false, tabId: null }, lastPublication: p.id });
   const cannot = (code, detail) => report({ id: p.id, publication: true, result: { outcome: 'not_done', code, detail } }, { publishing: null }).then(deliver);
   try {
     if ((await read('stopped')).stopped) return await cannot('stopped', 'Lo paraste antes de empezar.');
     if (!(await chrome.permissions.contains({ origins: [`${FACEBOOK}/*`] }))) return await cannot('no_permission', 'Chrome no me deja entrar en Facebook. Abre el panel de Juanita con Facebook delante y pulsa «Dar permiso para Facebook».');
-    const tabId = await openPlace(p.destination.url, p.missionId ?? ALONE);
+    const tabId = await openPlace(p.destination.url, p.missionId ?? ALONE, p.mode);
     await write({ publishing: { id: p.id, mode: p.mode, pressing: false, tabId } });
     await sign(tabId, working(`Abriendo ${p.destination.name ?? 'Facebook'}`));
     const place = await helper(tabId);
@@ -370,18 +491,22 @@ async function publish(p) {
   }
 }
 
-/** In front, so that the person sees it being written: the page that they already have open, or the tab where
- * Juanita works on Facebook. */
-async function openPlace(url, missionId) {
+/** The page that the person already has open for it, or her own window. In front only when they have to press something
+ * there, or when nobody could see it being written. */
+async function openPlace(url, missionId, mode) {
   const to = new URL(new URL(url).pathname, FACEBOOK).href;
   const same = (t) => t.url && t.url.split(/[?#]/)[0].replace(/\/$/, '') === to.replace(/\/$/, '');
   // A page that is already open is not loaded again: it may have a post that the person left half written.
   const [open] = missionId === ALONE ? (await chrome.tabs.query({ url: `${FACEBOOK}/*` })).filter(same) : [];
   const tabId = await tabOf(missionId, FACEBOOK_SITE, false, open?.id);
-  if (!same(await chrome.tabs.get(tabId))) await afterLoading(tabId, () => chrome.tabs.update(tabId, { url: to }));
-  const tab = await chrome.tabs.update(tabId, { active: true }).catch(() => null);
-  if (tab) await chrome.windows.update(tab.windowId, { focused: true }).catch(() => undefined);
-  if (!tab || !(await settled(tabId))) throw Object.assign(new Error('Se cerró la pestaña de Facebook. No se publicó nada.'), { problem: 'closed' });
+  const closed = () => Promise.reject(Object.assign(new Error('Se cerró la pestaña de Facebook. No se publicó nada.'), { problem: 'closed' }));
+  if (!open) await onTop(tabId).catch(closed);
+  if (!same(await chrome.tabs.get(tabId).catch(closed))) await afterLoading(tabId, () => chrome.tabs.update(tabId, { url: to }));
+  if (!(await settled(tabId))) return closed();
+  if (open || mode === 'prepare' || !(await inSight(tabId))) {
+    const tab = await chrome.tabs.update(tabId, { active: true }).catch(closed);
+    await chrome.windows.update(tab.windowId, { focused: true }).catch(() => undefined);
+  }
   return tabId;
 }
 
@@ -448,7 +573,7 @@ async function sign(tabId, next) {
     const all = await said();
     const what = next ?? all[tabId];
     if (!what) return;
-    if (next) await chrome.storage.session.set({ signs: { ...all, [tabId]: next } });
+    if (next) await navigator.locks.request('signs', async () => chrome.storage.session.set({ signs: { ...(await said()), [tabId]: next } }));
     const where = { target: { tabId }, injectImmediately: true };
     await chrome.scripting.executeScript({ ...where, files: ['sign.js'] });
     await chrome.scripting.executeScript({ ...where, args: [what], func: (w) => globalThis.juanitaSign(w) });
@@ -470,16 +595,19 @@ async function signs({ doing = [], ended = [] }) {
   }
 }
 
+/** The ones that Juanita is being told about now. */
+const cancelling = new Set();
 /** «Parar» in the sign: this one stops here, and the others go on. */
 async function stopHere(tabId) {
   const { publishing } = await read('publishing');
   if (publishing?.tabId === tabId) await write({ publishing: { ...publishing, halt: true } });
   const mission = Object.entries(await tabs()).find(([m, id]) => id === tabId && m !== ALONE)?.[0];
   if (mission) {
-    await chrome.storage.session.set({ halted: mission });
-    await call(`control/missions/${mission}/cancel`, { body: {} }).catch((err) => {
+    cancelling.add(mission);
+    await halt(mission);
+    await call(`control/missions/${mission}/cancel`, { body: {} }).finally(() => cancelling.delete(mission)).catch((err) => {
       if (err.status === 409) return; // it had already ended
-      void chrome.storage.session.remove('halted'); // Juanita does not know, so it goes on, and the sign says it
+      void halt(mission, false); // Juanita does not know, so it goes on, and the sign says it
       throw err;
     });
   }
@@ -556,6 +684,10 @@ async function notifyAsks(asks) {
 }
 chrome.notifications.onClicked.addListener(async (id) => {
   await chrome.notifications.clear(id);
+  if (id === 'covered') {
+    await showHerWindow();
+    return nudge();
+  }
   await chrome.tabs.create({ url: `${await server()}/#/control/${id.split(':')[1] ?? ''}` });
 });
 

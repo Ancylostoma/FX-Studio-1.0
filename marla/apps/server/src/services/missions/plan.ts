@@ -3,6 +3,7 @@ import type { Mission } from '../../generated/prisma/client.ts';
 import { MISSION_OVER, SITE_LEVELS, STEP_KINDS, TIDY, type SiteLevel, type StepKind, type Tidy } from '@marla/shared';
 import { prisma } from '../../db.ts';
 import { askJson } from '../../ai/complete.ts';
+import { aboutHer } from '../about.ts';
 import { permissionsOf } from '../../connectors/base.ts';
 import { list, shape, str } from '../ads.ts';
 import { groupHome, groupUrl } from '../communities.ts';
@@ -241,7 +242,7 @@ export const orderOf = (m: Pick<Mission, 'goal' | 'words'>) => (m.words && m.wor
 export async function makePlan(m: Pick<Mission, 'id' | 'userId' | 'goal' | 'words' | 'photos'>): Promise<Plan> {
   const { usable, mine, members, fresh, text } = await surroundings(m.userId);
   const photos = m.photos.length ? `\nFotos adjuntas para publicar: ${m.photos.length}` : '';
-  const raw = await askJson(m.userId, answer, ANSWER, SYSTEM, `${text}${photos}\n\nEncargo:\n${orderOf(m)}`, 'plan de un encargo', m.id);
+  const raw = await askJson(m.userId, answer, ANSWER, SYSTEM, `${text}${photos}\n\nEncargo:\n${orderOf(m)}${aboutHer(orderOf(m))}`, 'plan de un encargo', m.id);
   // "Los grupos de Revolico" are Facebook groups with that name. A small model takes them for the website.
   if (GROUPS_NAMED_REVOLICO.test(orderOf(m))) for (const s of raw.steps) if (['browse', 'by_hand'].includes(s.kind) && /^(https?:\/\/)?(www\.)?revolico\.com\/?$/i.test(s.url)) Object.assign(s, { kind: 'browse', url: '', place: 'Revolico', level: 'read' });
   return settlePlan(raw, usable.map((c) => ({ id: c.id, type: c.type, label: c.label, action: permissionsOf(c).action })), { mine, members, fresh, words: m.words ?? '', order: orderOf(m) });

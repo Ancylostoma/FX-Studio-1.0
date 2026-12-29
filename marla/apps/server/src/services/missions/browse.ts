@@ -64,6 +64,8 @@ interface State {
   /** In a group: what is left to open, and what has been read. */
   route?: Stop[];
   read?: Reading[];
+  /** Some page was read with her window covered. */
+  partial?: boolean;
   /** Waiting for the person to sign in or to do it by hand. */
   manual?: { url: string; instructions: string; capture: boolean; resume: boolean } | null;
 }
@@ -205,7 +207,7 @@ export async function runBrowse(ctx: StepContext): Promise<StepResult> {
     const mine = s.groups.filter((g) => g.member !== false && g.url && groupUrl(g.url));
     if (!mine.length) return { is: 'failed', error: 'Facebook no me enseñó la lista de tus grupos. Apunta el tuyo con su enlace en Facebook → Mis grupos y ya podré publicar en él.' };
     const added = await noteMember(m.userId, mine);
-    return { is: 'done', verified: true, output: { text: `Estás en ${mine.length} ${mine.length === 1 ? 'grupo' : 'grupos'} de Facebook${added ? `; apunté ${added} ${added === 1 ? 'nuevo' : 'nuevos'}` : ', y ya los tenía apuntados'}.`, items: mine.slice(0, 60).map(({ title, url }) => ({ title, url })), visited: s.visited } };
+    return { is: 'done', verified: true, output: { text: `Estás en ${mine.length} ${mine.length === 1 ? 'grupo' : 'grupos'} de Facebook${added ? `; apunté ${added} ${added === 1 ? 'nuevo' : 'nuevos'}` : ', y ya los tenía apuntados'}.`, items: mine.slice(0, 60).map(({ title, url }) => ({ title, url })), visited: s.visited, partial: s.partial } };
   }
 
   s.turn++;
@@ -270,7 +272,7 @@ export async function runBrowse(ctx: StepContext): Promise<StepResult> {
       const listed = s.groups.filter((g) => !d.items.length || d.items.some((i) => plain(i.title) === plain(g.title) || (i.url && groupUrl(i.url) === g.url)));
       const items: Item[] = facebook && listed.length && /\/groups\/(search|discover)|\/search\/groups/.test(s.url) ? listed.slice(0, 40).map(({ title, url, note }) => ({ title, url, note })) : d.items.slice(0, 40).map((i) => ({ title: i.title.slice(0, 200), note: i.note.slice(0, 400) || undefined, url: known.has(i.url) ? i.url : undefined }));
       if (facebook) await noteReview(m.userId, input.url!);
-      return { is: 'done', verified: confirmed(s, s.page, level, d.proof), output: { text: group ? `${d.text.slice(0, 5000)}\n(Miré: ${looked(s.read!)}.)` : d.text.slice(0, 8000), items, visited: s.visited, marks: joinMarks(s.marks, before ? [...before.marks] : []) } };
+      return { is: 'done', verified: confirmed(s, s.page, level, d.proof), output: { text: group ? `${d.text.slice(0, 5000)}\n(Miré: ${looked(s.read!)}.)` : d.text.slice(0, 8000), items, visited: s.visited, marks: joinMarks(s.marks, before ? [...before.marks] : []), partial: s.partial } };
     }
   }
 }
@@ -359,6 +361,7 @@ async function takeResult(s: State, job: BrowserJob, site: string): Promise<Step
   const page = r.page ?? null;
   s.page = page;
   if (!page) return null;
+  if (page.partial) s.partial = true;
   s.url = page.url;
   s.visited = [...s.visited.filter((v) => v.url !== page.url), { url: page.url, title: page.title, at: new Date().toISOString() }].slice(-30);
   if (page.groups?.length) s.groups = [...s.groups, ...page.groups.filter((g) => !s.groups.some((x) => x.url === g.url)).map((g) => ({ title: g.title, url: g.url, note: g.note ?? undefined, member: g.member ?? undefined }))].slice(0, 500);

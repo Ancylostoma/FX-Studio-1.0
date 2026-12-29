@@ -77,8 +77,9 @@ export function tray(photos = [], changed = () => {}) {
     add,
     ready: () => done(),
     busy: () => items.some((i) => !i.photo && !i.error),
-    clear() {
-      items.length = 0;
+    /** The ones that went somewhere. Another one may have been attached meanwhile, for the next order. */
+    drop(gone) {
+      items.splice(0, items.length, ...items.filter((i) => !gone.includes(i.photo)));
       draw();
     },
   };

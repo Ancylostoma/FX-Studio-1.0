@@ -18,6 +18,8 @@ export interface StepOutput {
   unchecked?: string[];
   /** One mark for each line that was read, to know what is new the next time (news.ts). */
   marks?: string[];
+  /** It was read with her window covered, so something may be missing. */
+  partial?: boolean;
   /** The person did it and told us. */
   byPerson?: boolean;
 }

@@ -16,12 +16,23 @@ const PATIENCE = 1;
 const CHATS_MAX = 60;
 const MESSAGES_MAX = 80;
 
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms * PATIENCE));
+/** WhatsApp does not draw everything while nobody can see it. That time does not count, up to a limit; then it goes on
+ * with what there is, and what it is not sure of it does not do. */
+const AWAY_MS = 20_000;
+let away = 0;
+const now = () => Date.now() - away;
+const pause = (ms) => new Promise((ok) => setTimeout(ok, ms * PATIENCE));
+async function wait(ms) {
+  await pause(ms);
+  const from = Date.now();
+  while (document.visibilityState !== 'visible' && away + Date.now() - from < AWAY_MS * PATIENCE && !globalThis.juanitaStopped) await pause(300);
+  away += Date.now() - from;
+}
 async function until(what, ms) {
-  const end = Date.now() + ms * PATIENCE;
+  const end = now() + ms * PATIENCE;
   for (;;) {
     const r = what();
-    if (r || Date.now() > end || globalThis.juanitaStopped) return r;
+    if (r || now() > end || globalThis.juanitaStopped) return r;
     await wait(150);
   }
 }

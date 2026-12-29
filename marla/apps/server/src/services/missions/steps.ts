@@ -3,6 +3,7 @@ import type { MissionStep } from '../../generated/prisma/client.ts';
 import type { StepKind } from '@marla/shared';
 import { asObject, prisma } from '../../db.ts';
 import { askJson } from '../../ai/complete.ts';
+import { aboutHer } from '../about.ts';
 import { permissionsOf } from '../../connectors/base.ts';
 import { graphClient } from '../../connectors/facebook.ts';
 import { runConnectorCheck } from '../../connectors/registry.ts';
@@ -117,7 +118,7 @@ async function think(ctx: StepContext): Promise<StepResult> {
   const publishes = ctx.mission.steps.find((s) => s.position > ctx.step.position && s.status !== 'skipped' && s.kind !== 'save')?.kind.startsWith('publish_');
   const groups = reviewed(ctx.mission.steps, ctx.step.position);
   const review = !publishes && groups.read.length + groups.not.length > 0;
-  const r = await askJson(ctx.mission.userId, thought, THOUGHT, publishes ? THINK + TO_PUBLISH : review ? THINK + ON_REVIEW : THINK, `Encargo completo:\n${order}\n\nTu parte:\n${inputOf(ctx.step).instructions}\n\n<datos>\n${clean(data.join('\n\n')).slice(0, MAX_DATA + 10_000) || '(ninguno, aparte del encargo)'}\n</datos>`, 'análisis de un encargo', ctx.mission.id, undefined, review);
+  const r = await askJson(ctx.mission.userId, thought, THOUGHT, publishes ? THINK + TO_PUBLISH : review ? THINK + ON_REVIEW : THINK, `Encargo completo:\n${order}\n\nTu parte:\n${inputOf(ctx.step).instructions}${aboutHer(order)}\n\n<datos>\n${clean(data.join('\n\n')).slice(0, MAX_DATA + 10_000) || '(ninguno, aparte del encargo)'}\n</datos>`, 'análisis de un encargo', ctx.mission.id, undefined, review);
   if (publishes && (r.missing || !r.text)) return { is: 'failed', error: `No publiqué nada. ${r.missing || 'No salió ningún texto.'}` };
   // An address that is not in the data was made up.
   const items = r.items.slice(0, 40).map((i): Item => ({ title: i.title.slice(0, 200), note: i.note.slice(0, 400) || undefined, url: i.url && given.includes(i.url) ? i.url : undefined }));

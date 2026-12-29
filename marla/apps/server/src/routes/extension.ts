@@ -21,8 +21,12 @@ const work = z.object({
   origins: z.array(z.string().max(200)).max(200),
   /** The site that the person has in front, only where the extension has permission. */
   site: z.string().max(200).nullish(),
-  /** The last job that reached it: any other one it was given got lost on the way. */
+  /** The jobs that reached it and that it has not reported yet: any other one it was given got lost on the way. */
+  holding: z.array(z.string().max(60)).max(50).optional(),
+  /** The same, in the versions before 1.10, that did one thing at a time. */
   last: z.string().max(60).optional(),
+  /** Sites where it is working now, or that it cannot see: nothing else for them. */
+  busy: z.array(z.string().max(200)).max(20).default([]),
   /** The same for publications, and whether it can take one now. */
   lastPublication: z.string().max(60).optional(),
   publishes: z.boolean().default(false),
@@ -58,7 +62,7 @@ export async function extensionRoutes(app: FastifyInstance) {
 
   /* ------------------------------ Working ------------------------------ */
   /** The browser says that it is there and takes the next thing to do, if there is any. */
-  app.post('/api/extension/work', { preHandler: requireExtension, config: { rateLimit: { max: 120, timeWindow: '1 minute' } } }, async (req, reply) => {
+  app.post('/api/extension/work', { preHandler: requireExtension, config: { rateLimit: { max: 240, timeWindow: '1 minute' } } }, async (req, reply) => {
     const b = parseWith(work, req.body);
     const before = req.device!;
     const userId = req.user!.id;
@@ -74,11 +78,11 @@ export async function extensionRoutes(app: FastifyInstance) {
     let gone = false;
     reply.raw.on('close', () => (gone = !reply.raw.writableFinished));
     const idle = stopped || b.paused;
-    await giveBack(device, b.last);
+    await giveBack(device, b.holding ?? (b.last ? [b.last] : []));
     const publication = idle || !b.publishes ? null : await claimForBrowser(device, b.lastPublication);
     /** What happened between the last answer and this question: another step, an end, a post to take. */
     const changed = async () => (b.state !== undefined && (await doingNow(userId)).state !== b.state) || (b.publishes && (await publicationReady(device)));
-    const job = idle || publication ? null : b.wait ? await waitForJob(device, b.wait, () => gone, changed) : await claimJob(device);
+    const job = idle || publication ? null : b.wait ? await waitForJob(device, b.wait, () => gone, changed, b.busy) : await claimJob(device, b.busy);
     const [now, asks] = await Promise.all([doingNow(userId), attention(userId)]);
     // "more": there is a mission under way that needs the browser, so it is worth asking again soon.
     return {

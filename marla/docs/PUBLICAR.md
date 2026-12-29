@@ -53,11 +53,11 @@ Hace falta la extensión 1.6.0, el ordenador encendido, Chrome abierto y la sesi
 - **«Los grupos de Revolico»**, para leer, son siempre todos los que llevan esa palabra.
 - Si no encuentra ninguno, vuelve a leer tu lista de grupos. Si sigue sin haberlo, te dice cuáles tienes.
 
-### Una sola pestaña, con su nombre al lado
+### Su propia ventana, con su nombre en la pestaña
 
-Todas las órdenes de Facebook se hacen en la misma pestaña. Usa la suya si ya la tiene; si no, la de Facebook que tengas abierta, siempre que no esté fijada, no suene, no sea un chat y no tenga nada a medio escribir. Solo abre otra cuando no hay ninguna libre o cuando la orden es de otra web.
+Todas las órdenes de Facebook se hacen en la misma pestaña, en una ventana de Juanita que se abre detrás de la tuya. Tu pestaña de Facebook no la toca. La única excepción es publicar justo en la página que tienes delante: ahí lo escribe a la vista. Puedes seguir con lo tuyo, y también darle otra orden: un mensaje de WhatsApp sale mientras lee los grupos. Si su ventana queda tapada, mira [qué hace](BROWSER_AGENT.md#qué-ves-mientras-trabaja).
 
-Mientras trabaja en ella, la pestaña está dentro de un [grupo de pestañas](https://developer.chrome.com/docs/extensions/reference/api/tabGroups) de Chrome que se llama **«Juanita»**. La etiqueta desaparece al terminar. Si ya habías metido esa pestaña en un grupo tuyo, no lo toca. La pestaña se pone delante, porque Facebook no se dibuja entero en una oculta.
+Mientras trabaja en ella, la pestaña está dentro de un [grupo de pestañas](https://developer.chrome.com/docs/extensions/reference/api/tabGroups) de Chrome que se llama **«Juanita»**. La etiqueta desaparece al terminar. Al publicar, su ventana solo pasa delante si está tapada o si el botón lo tienes que pulsar tú.
 
 ### «Juanita está trabajando»: el aviso de la pestaña
 

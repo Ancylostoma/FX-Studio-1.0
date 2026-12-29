@@ -25,6 +25,8 @@ Está **apagado** hasta que lo enciendes en *Encargos → Permisos → WhatsApp*
 
 Si el nombre vale para varios chats, o está escrito de otra forma, pregunta cuál es antes de escribir.
 
+Puede hacerlo mientras revisa Facebook. WhatsApp Web solo funciona en una pestaña a la vez, así que usa la tuya: si no la estás mirando, la lleva un momento a su ventana y la devuelve. Si la estás mirando, trabaja delante de ti; espera a que acabe antes de escribir ahí. Si no tienes WhatsApp abierto, lo abre ella, y cierra el suyo cuando abres el tuyo.
+
 ## Qué no hace
 
 - **Mandar en masa.** Cinco chats por orden como mucho, 10 mensajes al día (se cambia en *Permisos*) y nunca más de 30 (`WHATSAPP_MESSAGES_PER_DAY`).
@@ -68,4 +70,4 @@ Con un estado hace lo mismo: escribe solo en la ventana que se abre al añadirlo
 
 ## Qué se ha probado
 
-Hace falta la extensión 1.8.0, y la 1.9.0 para los estados. `apps/server/test/services/whatsapp.test.ts` prueba el servidor y `e2e/whatsapp.cjs` la extensión en Chromium, contra un **WhatsApp Web de imitación** (`e2e/whatsapp-page.cjs`). **Con web.whatsapp.com de verdad está sin comprobar**: no se puede abrir desde el entorno de desarrollo, y WhatsApp cambia su página sin avisar. Si algo no está donde se espera, Juanita se para y dice qué no encontró.
+Hace falta la extensión 1.8.0, la 1.9.0 para los estados y la 1.10.0 para que lo haga a la vez que otras cosas. `apps/server/test/services/whatsapp.test.ts` prueba el servidor y `e2e/whatsapp.cjs` la extensión en Chromium, contra un **WhatsApp Web de imitación** (`e2e/whatsapp-page.cjs`). Con web.whatsapp.com de verdad, quien la usa ha confirmado un mensaje y un estado de texto. **El resto está sin comprobar ahí**, también el estado con foto: no se puede abrir desde el entorno de desarrollo, y WhatsApp cambia su página sin avisar. Si algo no está donde se espera, Juanita se para y dice qué no encontró.

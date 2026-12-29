@@ -4,6 +4,7 @@ import type { SiteLevel, Tidy } from '@marla/shared';
 import { config } from '../../config.ts';
 import { asObject, prisma } from '../../db.ts';
 import { askJson } from '../../ai/complete.ts';
+import { aboutHer } from '../about.ts';
 import { GOOD_SPANISH, shape, str } from '../ads.ts';
 import { finishApproval, proposeAction, WHATSAPP_SEND, WHATSAPP_STATUS } from '../approvals.ts';
 import { ON_STATUS, ON_WHATSAPP, wideRule } from '../authorizations.ts';
@@ -241,7 +242,7 @@ async function compose(ctx: StepContext, input: StepInput, to?: string): Promise
   const { mission: m, step } = ctx;
   const before = m.steps.filter((x) => x.position < step.position && x.output && !['send_whatsapp', 'status_whatsapp'].includes(x.kind)).map((x) => `## ${x.title}\n${(x.output as unknown as StepOutput).text.slice(0, 9000)}`);
   const data = before.join('\n\n').replace(/<\/?datos>/gi, '').slice(0, 40_000);
-  return askJson(m.userId, message, shape({ text: str, missing: str }), to ? WRITE : WRITE_STATUS, `Encargo:\n${orderOf(m)}\n\n${to ? `Este mensaje es para: ${to}\n` : ''}Qué tiene que decir: ${input.instructions ?? step.title}${m.photos.length ? '\nVa con las fotos que adjuntó.' : ''}\n\n<datos>\n${data || '(ninguno)'}\n</datos>`, to ? 'escribir un WhatsApp' : 'escribir un estado de WhatsApp', m.id);
+  return askJson(m.userId, message, shape({ text: str, missing: str }), to ? WRITE : WRITE_STATUS, `Encargo:\n${orderOf(m)}\n\n${to ? `Este mensaje es para: ${to}\n` : ''}Qué tiene que decir: ${input.instructions ?? step.title}${aboutHer(orderOf(m))}${m.photos.length ? '\nVa con las fotos que adjuntó.' : ''}\n\n<datos>\n${data || '(ninguno)'}\n</datos>`, to ? 'escribir un WhatsApp' : 'escribir un estado de WhatsApp', m.id);
 }
 
 const quoted = (text: string) => (text ? `: «${text.length > 600 ? `${text.slice(0, 600)}…` : text}»` : '.');

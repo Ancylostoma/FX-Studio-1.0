@@ -252,7 +252,7 @@ run('Automatic Facebook test', async (dir, after) => {
   await panel.screenshot({ path: path.join(OUT, '30-panel-publishes.png') });
 
   step('«El grupo de Pokémon», and there are two: she asks which one, and one click is enough');
-  // Her tab is gone, and in the one of the person there is nothing half written any more: she works there.
+  // Her tab is gone, and in the one of the person there is nothing half written any more: it is still not for her.
   await seen.close();
   await half.fill('');
   await tell('Entra en Facebook y publica en el grupo de pokemon mi secadora nueva a 300 USD, teléfono 55512345');
@@ -267,8 +267,9 @@ run('Automatic Facebook test', async (dir, after) => {
   await cards.getByRole('button', { name: 'Pokémon Latinoamérica' }).click();
   await cards.getByText('Terminado', { exact: true }).waitFor({ timeout: 60_000 });
   assert.deepEqual([published.at(-1).at, flat(published.at(-1).text)], ['/groups/pokelatam', 'Secadora nueva a 300 USD. Escríbeme: 55512345']);
-  assert.deepEqual(facebook(), [theirs]);
-  assert.ok(theirs.url().includes('/groups/pokelatam'));
+  assert.equal(facebook().length, 2);
+  assert.ok(theirs.url().endsWith('/groups/ajeno/'));
+  assert.ok(facebook().at(-1).url().includes('/groups/pokelatam'));
   await panel.getByRole('tab', { name: 'Permisos' }).click();
 
   step('Signed out: it says so, and touches nothing');
@@ -276,7 +277,7 @@ run('Automatic Facebook test', async (dir, after) => {
   await order(`${ORDER} otra vez`);
   await app.goto(`${BASE}/#/control`);
   await app.getByText(/facebook\.com pide entrar con tu cuenta/).first().waitFor({ timeout: 45_000 });
-  const [form] = facebook();
+  const form = facebook().at(-1);
   assert.equal(await form.locator('input[name=pass]').inputValue(), '');
   locked = false;
   await app.getByRole('button', { name: 'Cancelar' }).first().click();

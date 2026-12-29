@@ -6,7 +6,7 @@
  * see «Visto». Juanita only asks for one when the person named who it is with.
  */
 (() => {
-const { clean, pageAt, settled, stopped, wait } = globalThis.juanitaFacebook;
+const { clean, covered, now, pageAt, settled, stopped, wait, watch } = globalThis.juanitaFacebook;
 const CHATS_MAX = 60;
 /** The tests make it shorter. */
 const PATIENCE = 1;
@@ -55,9 +55,10 @@ function conversation() {
 }
 
 /** `path` is what was asked for: Facebook may take the tab to the last chat, and that is not asking for it. */
-globalThis.juanitaMessages = async (path, screens, seconds) => {
-  const until = Date.now() + (seconds || 30) * 1000 * PATIENCE;
-  const goes = () => Date.now() < until && !globalThis.juanitaStopped && !stopped();
+globalThis.juanitaMessages = async (path, screens, seconds, blind) => {
+  watch(blind === true);
+  const until = now() + (seconds || 30) * 1000 * PATIENCE;
+  const goes = () => now() < until && !globalThis.juanitaStopped && !stopped() && !covered();
   const asked = CHAT.test(path);
   // Whatever the tab is called, with a name in it or not, does not go to the record of what was done.
   const page = (over) => pageAt({ pathname: path, search: '' })({ title: 'Messenger', ...over });
@@ -66,6 +67,7 @@ globalThis.juanitaMessages = async (path, screens, seconds) => {
   if (asked) {
     while (conversation().length < 20 && !asksForPin() && goes()) await wait(400 * PATIENCE);
     if (stopped()) return page(stopped());
+    if (covered()) return { covered: true };
     const text = conversation();
     if (asksForPin() && text.length < 20) return page({ barrier: 'login', detail: 'Messenger pide tu PIN para enseñar este chat.' });
     // The list is still next to it: the person may have named somebody else too.
@@ -90,6 +92,7 @@ globalThis.juanitaMessages = async (path, screens, seconds) => {
   }
   list?.scrollTo({ top: 0 });
   if (stopped()) return page(stopped());
+  if (covered()) return { covered: true };
   const pin = asksForPin();
   if (!found.size) return page(pin ? { barrier: 'login', detail: 'Messenger pide tu PIN para enseñar tus chats.' } : { barrier: 'error', detail: 'no vi la lista de tus chats' });
 

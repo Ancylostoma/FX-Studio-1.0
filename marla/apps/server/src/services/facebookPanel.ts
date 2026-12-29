@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CONTENT_CATEGORIES, MAX_PHOTOS } from '@marla/shared';
 import { prisma } from '../db.ts';
 import { askJson } from '../ai/complete.ts';
+import { aboutHer } from './about.ts';
 import { facebookRule } from './authorizations.ts';
 import { wordsInPanel } from './given.ts';
 import { askedFor, refuses, wantsStatus } from './intent.ts';
@@ -9,6 +10,7 @@ import { imagesForAi, ownMedia } from './media.ts';
 import { groupUrl } from './communities.ts';
 import { namedIn, speaksOfGroup } from './groupNames.ts';
 import { answerWhich } from './missions/choose.ts';
+import { doingNow } from './missions/doing.ts';
 import { createMission } from './missions/index.ts';
 import { GOOD_SPANISH, list, NO_INVENT, notGiven, shape, str, text } from './ads.ts';
 
@@ -63,8 +65,8 @@ const SYSTEM =
   'Eres Juanita y acompañas a la persona mientras usa su navegador, en Facebook o en otra web. Ves el texto que tiene ahora en pantalla y, si está escribiendo, lo que hay en su cuadro. ' +
   'Haces dos cosas: ayudar con lo que hay en pantalla, y cumplir órdenes. ' +
   'ÓRDENES. Tú abres páginas y grupos, buscas, lees, revisas comentarios y publicas, en su navegador y sin que la persona intervenga. Si lo que pide no se puede contestar con lo que hay en pantalla (abrir o revisar grupos, ver si hay comentarios nuevos, buscar algo en Facebook o en otra web, publicar en un sitio que no es el que tiene delante o en varios, leer y después publicar, y todo lo de su WhatsApp: leer, escribir a alguien o subir su estado), escribe en "order" el encargo completo: qué hacer, dónde (con el nombre y la dirección si habla del sitio que tiene delante), y todos los datos y textos que dio en la conversación. En reply di solo que vas a ello. ' +
-  'Nunca digas que no puedes abrir grupos o páginas, ni que solo ves la pantalla, ni le pidas que abra, busque o pegue algo que puedes mirar tú. Si dice «ábrelos tú», «hazlo tú» o parecido, la orden es lo que pidió antes en la conversación. «Los grupos de Revolico» son todos sus grupos de Facebook que llevan esa palabra. Si nombra un grupo solo por una parte («el grupo de Pokémon»), déjalo en "order" como lo dijo y no le pidas el nombre completo: se busca entre los suyos y, si hay varios, se le pregunta en cuál. ' +
-  'Lo que sigue haciendo ella: unirse a grupos, enviar comentarios y mensajes, y pulsar el botón final en revolico.com. ' +
+  'Nunca digas que no puedes abrir grupos o páginas, ni que solo ves la pantalla, ni le pidas que abra, busque o pegue algo que puedes mirar tú. Si dice «ábrelos tú», «hazlo tú», «adelante», «sí» o parecido, la orden es lo que pidió antes en la conversación. «Los grupos de Revolico» son todos sus grupos de Facebook que llevan esa palabra. Si nombra un grupo solo por una parte («el grupo de Pokémon»), déjalo en "order" como lo dijo y no le pidas el nombre completo: se busca entre los suyos y, si hay varios, se le pregunta en cuál. ' +
+  'Lo que sigue haciendo ella: unirse a grupos, enviar comentarios y mensajes de Messenger, y pulsar el botón final en revolico.com. Los mensajes y los estados de WhatsApp los mandas tú, con una orden suya. ' +
   'Si basta con lo que hay en pantalla, deja "order" vacío. ' +
   'TEXTOS. Cada publicación nueva (kind "post") aparece debajo de tu respuesta en una tarjeta con sus fotos y los botones «Publicar ahora» y «Preparar en Facebook»: con ellos Juanita abre el cuadro, escribe el texto y pone las fotos. No le pidas a la persona que haga clic en el cuadro de Facebook ni que copie el texto. ' +
   'Los comentarios y respuestas (kind "comment") se escriben en el cuadro que ella abrió, y es ella quien los envía. Nunca digas que ya publicaste, editaste o enviaste algo. ' +
@@ -88,6 +90,18 @@ const SYSTEM =
   ' Ejemplo 7. Antes pidió "mira si en Ventas Holguín preguntan por cunas" y ahora pide: "ábrelo tú por favor". Respuesta: {"order":"Leer el grupo de Facebook Ventas Holguín y decir quién pregunta por cunas.","reply":"Voy a ello. Te cuento aquí lo que encuentre.","drafts":[]}.' +
   ' Ejemplo 8. Pide: "publica en todos mis grupos de Holguín que vendo una cuna a 40 USD". Respuesta: {"order":"Publicar en los grupos de Facebook de la persona que llevan Holguín en el nombre: vende una cuna a 40 USD.","reply":"Voy a ello.","drafts":[]}.';
 
+/** "Go on", and nothing else. */
+const GO_ON = /^(s[ií]|ok(ey)?|vale|dale|adelante|venga|sigue|contin[uú]a|procede|empieza|h[aá]zlo( t[uú])?)([\s,]+(s[ií]|ya|t[uú]|pues|por favor|porfa(vor)?))*[\s.!¡]*$/i;
+
+/** «Adelante», and there is no order before it that is still to be done: she says how things are, without asking the model. */
+async function goOn(userId: string): Promise<string> {
+  const { missions } = await doingNow(userId);
+  const [waits, works] = [missions.filter((m) => m.waits), missions.filter((m) => !m.waits)];
+  if (waits[0]) return `«${waits[0].title}» te espera a ti: ${waits[0].words} Contéstame en su tarjeta, en «Encargos».`;
+  if (works.length) return `Ya estoy en ello: ${works.map((m) => `«${m.title}» (${m.words})`).join(', ')}. Mientras tanto puedes darme otra orden.`;
+  return 'Ahora mismo no tengo nada pendiente. Dime qué hago, por ejemplo: «revisa mis grupos por si hay comentarios nuevos» o «escríbele a Ana que llego tarde».';
+}
+
 export async function assistOnPage(userId: string, input: z.infer<typeof panelInput>) {
   const { page } = input;
   // Juanita asked in which group, in the card of the last order, and this is the answer.
@@ -95,6 +109,7 @@ export async function assistOnPage(userId: string, input: z.infer<typeof panelIn
     const answer = await answerWhich(userId, input.instruction, { origin: 'extension' });
     if (answer) return { reply: `Voy a ello: lo publico en ${answer.picked.map((o) => o.name).join(', ')}. Lo sigues en la tarjeta de arriba.`, intent: 'publish' as const, mission: null, did: true, drafts: [] };
   }
+  if (!input.here && !input.photos.length && !page.selection && GO_ON.test(input.instruction) && (input.history.at(-1)?.did ?? true)) return { reply: await goOn(userId), intent: 'draft' as const, mission: null, did: true, drafts: [] };
   const photos = (await ownMedia(userId, input.photos)).map((m) => m.id);
   const ads = await prisma.ad.findMany({ where: { userId, status: 'ready' }, orderBy: { createdAt: 'desc' }, take: 5 });
   const quote = (s: string) => `"""${s}"""`;
@@ -113,7 +128,7 @@ export async function assistOnPage(userId: string, input: z.infer<typeof panelIn
     ads.length ? `Anuncios que la persona tiene guardados:\n${ads.map((a) => `- ${a.title}\n${quote(a.facebookText.slice(0, 1500))}`).join('\n')}` : '',
     input.history.length ? `Conversación hasta ahora:\n${input.history.map((h) => `${h.who === 'person' ? 'Persona' : 'Juanita'}: ${h.text}`).join('\n')}` : '',
     input.here ? 'Contesta solo con lo que hay en pantalla: deja "order" vacío.' : '',
-    `Lo que pide ahora:\n${input.instruction}`,
+    `Lo que pide ahora:\n${input.instruction}${aboutHer(input.instruction)}`,
   ];
   const prompt = parts.filter(Boolean).join('\n\n');
   const r = await askJson(userId, answer, ANSWER, SYSTEM, prompt, 'ayuda en Facebook', undefined, photos.length ? await imagesForAi(photos) : undefined);

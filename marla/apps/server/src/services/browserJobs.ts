@@ -7,8 +7,8 @@ import { onUserEvent, publishEvent } from './events.ts';
 import { FACEBOOK, originsOf } from './sites.ts';
 import { wakeMission } from './missions/wake.ts';
 
-/* What Juanita asks the browser to do, one thing at a time. The extension takes a job, does it and
- * reports. Opening and writing can be repeated if the browser goes away halfway; pressing a button
+/* What Juanita asks the browser to do, one thing at a time in each site: reading Facebook does not keep a message
+ * of WhatsApp waiting. The extension takes a job, does it and reports. Opening and writing can be repeated if the browser goes away halfway; pressing a button
  * or sending a message cannot: nobody knows whether it was done, so it is never tried twice. */
 
 const LEASE_MS = 120_000;
@@ -39,14 +39,17 @@ export const pageInput = z.object({
   groups: z.array(z.object({ title: clip(150), url: z.string().max(500), note: clip(200).nullish(), member: z.boolean().nullish() })).max(500).nullish(),
   /** On Facebook: the posts of the page that have an address, and how many comments each one says it has. */
   posts: z.array(z.object({ url: z.string().max(1000), comments: z.number().int().min(0).nullish() })).max(80).nullish(),
+  /** Her window was covered all the time: the page did not draw everything, and something may be missing. */
+  partial: z.boolean().nullish(),
 });
 export type Page = z.infer<typeof pageInput>;
 export type PageElement = z.infer<typeof element>;
 
 export const jobResult = z.object({
   ok: z.boolean(),
-  /** stale: the page is no longer open. changed: it does not say what was approved. uncertain: interrupted while pressing. */
-  problem: z.enum(['stale', 'changed', 'uncertain', 'no_permission', 'refused', 'error']).nullish(),
+  /** stale: the page is no longer open. changed: it does not say what was approved. uncertain: interrupted while
+   * pressing. covered: nobody can see her window, so the page does not draw itself. Nothing was done yet. */
+  problem: z.enum(['stale', 'changed', 'uncertain', 'no_permission', 'refused', 'covered', 'error']).nullish(),
   detail: clip(500).nullish(),
   page: pageInput.nullish(),
   /** Read back from the box after writing in it. */
@@ -81,10 +84,10 @@ export async function createJob(j: NewJob): Promise<BrowserJob> {
   }
 }
 
-/** The next thing for this browser: only on sites where Chrome gave it permission. */
-export async function claimJob(device: BrowserDevice): Promise<BrowserJob | null> {
-  const waiting = await prisma.browserJob.findMany({ where: { userId: device.userId, status: 'queued', OR: [{ deviceId: null }, { deviceId: device.id }] }, orderBy: { createdAt: 'asc' }, take: 10 });
-  // Reading Facebook brings its tab to the front, and a post that is being written there needs to stay in front.
+/** The next thing for this browser: only on sites where Chrome gave it permission, and that it has free. */
+export async function claimJob(device: BrowserDevice, busy: string[] = []): Promise<BrowserJob | null> {
+  const waiting = await prisma.browserJob.findMany({ where: { userId: device.userId, status: 'queued', site: { notIn: busy }, OR: [{ deviceId: null }, { deviceId: device.id }] }, orderBy: { createdAt: 'asc' }, take: 10 });
+  // Reading takes the tab of Facebook to other pages, and a post is being written there.
   const writing = waiting.some((j) => j.site === FACEBOOK) && (await prisma.publication.count({ where: { userId: device.userId, status: 'publishing', way: 'browser' } }));
   for (const job of waiting) {
     if (writing && job.site === FACEBOOK) continue;
@@ -95,24 +98,32 @@ export async function claimJob(device: BrowserDevice): Promise<BrowserJob | null
   return null;
 }
 
+const back = (where: Prisma.BrowserJobWhereInput) => prisma.browserJob.updateMany({ where: { ...where, status: 'leased' }, data: { status: 'queued', leaseUntil: null, attempts: { decrement: 1 } } });
+
 /**
  * Work that was handed to this browser and never got there: its worker stopped, or the connection dropped,
- * while it waited. The browser says which was the last one it received, and it takes one at a time, so any
- * other can be given again without doing it twice, even pressing a button.
+ * while it waited. The browser says which ones it has, so any other can be given again without doing it twice,
+ * even pressing a button. The ones that it has are its own for a while more.
  */
-export const giveBack = (device: BrowserDevice, last?: string) =>
-  prisma.browserJob.updateMany({ where: { deviceId: device.id, status: 'leased', ...(last ? { id: { not: last } } : {}) }, data: { status: 'queued', leaseUntil: null, attempts: { decrement: 1 } } });
+export async function giveBack(device: BrowserDevice, holding: string[]) {
+  await back({ deviceId: device.id, id: { notIn: holding } });
+  if (holding.length) await prisma.browserJob.updateMany({ where: { deviceId: device.id, status: 'leased', id: { in: holding } }, data: { leaseUntil: new Date(Date.now() + LEASE_MS) } });
+}
 
 /**
  * Waits a little for a job while a mission is under way, so that each step does not take half a minute. `changed`
  * says if there is already something that the browser does not know: what happened before it asked gives no event.
  */
-export async function waitForJob(device: BrowserDevice, seconds: number, gone: () => boolean, changed: () => Promise<boolean>): Promise<BrowserJob | null> {
+export async function waitForJob(device: BrowserDevice, seconds: number, gone: () => boolean, changed: () => Promise<boolean>, busy: string[] = []): Promise<BrowserJob | null> {
   const until = Date.now() + seconds * 1000;
   let over = false;
   for (;;) {
     if (gone()) return null;
-    const job = await claimJob(device);
+    const job = await claimJob(device, busy);
+    if (job && gone()) {
+      await back({ id: job.id }); // it went away in that moment, and will ask again
+      return null;
+    }
     const left = until - Date.now();
     if (job || left <= 0 || over || (await changed())) return job;
     await new Promise<void>((resolve) => {
@@ -146,6 +157,8 @@ export async function finishJob(device: BrowserDevice, id: string, result: JobRe
     }
     return { ok: true, cancelled: true };
   }
+  // Nothing was done: it waits, and the browser asks for it again when that page can be seen.
+  if (result.problem === 'covered' && job.status === 'leased') return { ok: true, waits: (await back({ id })).count > 0 };
   if (job.status === 'queued') throw new AppError(409, 'not_yours', 'Este trabajo ya no es de este navegador');
   const uncertain = !result.ok && result.problem === 'uncertain';
   const r = await prisma.browserJob.updateMany({

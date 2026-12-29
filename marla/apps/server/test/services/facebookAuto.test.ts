@@ -832,6 +832,22 @@ describe('orders written next to the page, in the panel', () => {
     expect(await words('abrelos tu', before('publica mi lavadora', 'Aquí la tienes.'))).toBe('abrelos tu');
   });
 
+  it('"adelante" with nothing to go on with says how things are, and does not ask the model', async () => {
+    const p = await panel();
+    const go = async (instruction: string, over: object = {}) => p.ask(instruction, over);
+    model({});
+    for (const words of ['adelante', 'Sí, por favor', 'dale!', 'ok']) expect(await go(words)).toMatchObject({ reply: expect.stringMatching(/no tengo nada pendiente/), mission: null, drafts: [] });
+    model({ panel: [say('Revisar el grupo')], plan: [planOf(read())] });
+    const { mission } = await go('revisa ventas holguin');
+    const answered = [{ who: 'person', text: 'revisa ventas holguin' }, { who: 'juanita', text: 'Voy a ello.', did: true }];
+    expect((await go('adelante', { history: answered })).reply).toMatch(/^Ya estoy en ello: «Ofrecer lavadoras».*otra orden/);
+    await p.call('POST', `/control/missions/${mission!.id}/pause`);
+    expect((await go('adelante', { history: answered })).reply).toMatch(/te espera a ti: En pausa/);
+    // If Juanita left something half said, it is the answer to that.
+    model({ panel: [say('Revisar los grupos')], plan: [planOf(read())] });
+    expect((await go('adelante', { history: [{ who: 'person', text: 'mira mis grupos' }, { who: 'juanita', text: '¿Los miro ahora?', did: false }] })).mission).toBeTruthy();
+  });
+
   it('with the permission on, "publica" goes out by itself where the person is, with their photos', async () => {
     const p = await panel();
     model({ panel: [say('', [post], 'Aquí la tienes. Pulsa Publicar ahora.')], plan: [(q: string) => (expect(q).toMatch(/Publícalo en: Grupo «Ventas Holguín»[\s\S]*Lavadoras nuevas a 250 USD/), planOf(write, publish()))], think: [text()] });
@@ -926,6 +942,65 @@ describe('reading Facebook', () => {
     expect((await p.work({ publishes: false })).job).toBeNull();
     await p.outcome(publication!.id, { outcome: 'published' });
     expect((await p.work()).job).toMatchObject({ kind: 'open' });
+  });
+});
+
+describe('several things at once', () => {
+  const WHATSAPP = 'web.whatsapp.com';
+  const BOTH = [...FB, `https://${WHATSAPP}/*`];
+  const chat = (name: string) => ({ name, unread: true, says: 'Hola', message: false });
+  async function two() {
+    const p = await person();
+    await p.call('PUT', '/control/whatsapp', { write: true, perDay: 10, days: 30 });
+    model({ plan: [planOf(read()), planOf(step('read_whatsapp', { title: 'Ver mi WhatsApp', instructions: 'Quién escribió', chats: [] }))], browse: [seen] });
+    const work = (holding: string[], busy: string[] = [], extra: object = {}) => p.work({ version: '1.10.0', origins: BOTH, last: undefined, holding, busy, ...extra });
+    const facebook = await p.order('Mira qué busca la gente en mi grupo Ventas Holguín');
+    const chats = await p.order('Mira mi WhatsApp y dime quién me ha escrito');
+    return { ...p, work, facebook, chats };
+  }
+
+  it('gives the chats while Facebook is being read, and nothing else for a site that is busy', async () => {
+    const p = await two();
+    const first = (await p.work([])).job!;
+    expect(first).toMatchObject({ kind: 'open', site: 'facebook.com' });
+    const second = (await p.work([first.id], ['facebook.com'])).job!;
+    expect(second).toMatchObject({ kind: 'chats', site: WHATSAPP });
+    expect((await p.work([first.id, second.id], ['facebook.com', WHATSAPP])).job).toBeNull();
+    // The second one ends before the first, and each mission goes on with its own.
+    await p.report(second.id, { chats: [chat('Marta')] });
+    await p.report(first.id, { page: page() });
+    expect(await prisma.browserJob.count({ where: { status: 'done' } })).toBe(2);
+    expect((await p.get(p.facebook)).status).toBe('completed');
+  });
+
+  it('gives again only what the browser does not have, and what it has is its own for as long as it takes', async () => {
+    const p = await two();
+    const first = (await p.work([])).job!;
+    const lost = (await p.work([first.id], ['facebook.com'])).job!; // this answer did not get there
+    await prisma.browserJob.updateMany({ data: { leaseUntil: new Date(Date.now() + 1000) } });
+    expect((await p.work([first.id], ['facebook.com'])).job!.id).toBe(lost.id);
+    const kept = await prisma.browserJob.findUniqueOrThrow({ where: { id: first.id } });
+    expect(kept).toMatchObject({ status: 'leased', attempts: 1 });
+    expect(kept.leaseUntil!.getTime()).toBeGreaterThan(Date.now() + 60_000);
+    // With the way of saying it of the versions before, only one is its own.
+    await p.ext('/work', { version: '1.9.0', origins: BOTH, last: first.id });
+    expect((await prisma.browserJob.findUniqueOrThrow({ where: { id: first.id } })).status).toBe('leased');
+  });
+
+  it('waits without failing while nobody can see her window, and says if something may be missing', async () => {
+    const p = await two();
+    const first = (await p.work([])).job!;
+    expect(await p.report(first.id, { ok: false, problem: 'covered', detail: 'Mi ventana está tapada' })).toMatchObject({ waits: true });
+    expect((await p.get(p.facebook)).status).toBe('running');
+    expect(await prisma.browserJob.findUniqueOrThrow({ where: { id: first.id } })).toMatchObject({ status: 'queued', attempts: 0 });
+    // Meanwhile the other order goes on.
+    expect((await p.work([], ['facebook.com'])).job).toMatchObject({ site: WHATSAPP });
+    const again = (await p.work([], [WHATSAPP])).job!;
+    expect(again.id).toBe(first.id);
+    await p.report(again.id, { page: page({ partial: true }) });
+    const m = await p.get(p.facebook);
+    expect(m.status).toBe('partially_completed');
+    expect(m.error).toMatch(/Mi ventana estuvo tapada.*puede faltar algo/);
   });
 });
 

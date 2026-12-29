@@ -10,7 +10,7 @@
 (() => {
 const fb = globalThis.juanitaFacebook;
 if (fb.start) return;
-const { titleOf, wait, same, labelOf, textOf, write } = fb;
+const { titleOf, wait, same, labelOf, textOf, write, now: clock } = fb;
 
 /** The tests make it shorter. */
 const PATIENCE = 1;
@@ -37,11 +37,11 @@ const main = () => document.querySelector('[role="main"]') ?? document.body;
 
 /** Waits until there is something, looking again and again for as long as it is given. */
 async function until(look, seconds, every = 200) {
-  const end = Date.now() + seconds * 1000 * PATIENCE;
+  const end = clock() + seconds * 1000 * PATIENCE;
   for (;;) {
     const found = look();
     if (found) return found;
-    if (Date.now() > end) return null;
+    if (clock() > end) return null;
     await wait(every);
   }
 }
@@ -235,6 +235,7 @@ let job = null;
 const files = new Map();
 
 async function compose({ id, text, mode, photos, place: kind }) {
+  fb.watch(false);
   const place = location.pathname;
   /** Juanita writes down how far it got, and says no if everything was stopped meanwhile. */
   const stage = async (name) => {

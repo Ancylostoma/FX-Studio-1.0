@@ -23,7 +23,20 @@ const INSIDE = /^(visitar|ver grupo|visit|view group)$/i;
 /** The tests make it shorter. */
 const PATIENCE = 1;
 
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+/** Facebook draws nothing new in a page that nobody can see, so that time does not count: it stops there and goes on
+ * when it is seen again. Only for a while in each page, and not at all if it is known that it will not be (`blind`). */
+const AWAY_MS = 20_000;
+let away = 0;
+let blind = false;
+const now = () => Date.now() - away;
+const covered = () => !blind && away >= AWAY_MS * PATIENCE;
+const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+async function wait(ms) {
+  await pause(ms);
+  const from = Date.now();
+  while (!blind && document.visibilityState !== 'visible' && away + Date.now() - from < AWAY_MS * PATIENCE && !globalThis.juanitaStopped) await pause(300 * PATIENCE);
+  away += Date.now() - from;
+}
 /** Facebook may draw emojis and line breaks its own way: only letters and numbers are compared. */
 const same = (s) => s.replace(/[^\p{L}\p{N}]+/gu, '') || s.trim();
 const onScreen = (el) => [...el.getClientRects()].some((r) => r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight);
@@ -124,11 +137,11 @@ function readGroups() {
 
 /** Waits until the page stops changing, or a few seconds: Facebook never stops altogether. */
 async function settled(max) {
-  let last = Date.now();
+  let last = now();
   const start = last;
-  const o = new MutationObserver(() => (last = Date.now()));
+  const o = new MutationObserver(() => (last = now()));
   o.observe(document, { childList: true, subtree: true });
-  while (Date.now() - last < 500 * PATIENCE && Date.now() - start < max * PATIENCE) await wait(100);
+  while (now() - last < 500 * PATIENCE && now() - start < max * PATIENCE) await wait(100);
   o.disconnect();
 }
 
@@ -176,12 +189,13 @@ const stopped = () => {
 /**
  * For a mission: reads the page going down a few screens, as far as it is told, and says what there was. The only
  * things that it presses are the ones that unfold text: «Ver más», and in a post opened alone its comments and
- * answers. If Facebook asks to sign in, checks who is there or sets a limit, it stops and says so.
+ * answers. If Facebook asks to sign in, checks who is there or sets a limit, it stops and says so. If its window is
+ * covered while it is at it, and nobody uncovers it, what it read is not all: it says that instead.
  */
 async function look(screens, seconds) {
-  const time = Date.now() + (seconds ? seconds * 1000 : LOOK_MS) * PATIENCE;
+  const time = now() + (seconds ? seconds * 1000 : LOOK_MS) * PATIENCE;
   /** It goes on until the time is up, or until the person presses «Parar» in the sign. */
-  const goes = () => Date.now() < time && !globalThis.juanitaStopped && !stopped();
+  const goes = () => now() < time && !globalThis.juanitaStopped && !stopped() && !covered();
   const posts = new Map();
   const groups = new Map();
   /** The list of notifications is read whole, and a post opened alone, with all its comments. */
@@ -277,6 +291,7 @@ async function look(screens, seconds) {
   gather(); // the time may have come right after going down
   const stop = stopped();
   if (stop) return page(stop);
+  if (covered()) return { covered: true };
   scrollTo({ top: 0 });
   const main = document.querySelector('[role="main"]');
   const name = globalThis.juanitaFacebook.groupId?.() && main?.querySelector('h1')?.innerText.trim();
@@ -328,7 +343,8 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   if (msg?.type === 'read') respond(read());
   if (msg?.type === 'groups') respond({ items: readGroups().map(({ title, url, note }) => ({ title, url, note })) });
   if (msg?.type === 'look') {
-    look(Number(msg.screens) || 0, Number(msg.seconds) || 0).then((page) => respond({ page }), (err) => respond({ error: err.message }));
+    [away, blind] = [0, msg.blind === true];
+    look(Number(msg.screens) || 0, Number(msg.seconds) || 0).then((r) => respond(r.covered ? r : { page: r }), (err) => respond({ error: err.message }));
     return true; // the answer comes later
   }
   if (msg?.type === 'write') {
@@ -337,5 +353,5 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   }
 });
 
-globalThis.juanitaFacebook = { alive: () => Boolean(chrome.runtime?.id), titleOf, wait, same, onScreen, labelOf, textOf, clean, write, pageAt, settled, stopped };
+globalThis.juanitaFacebook = { alive: () => Boolean(chrome.runtime?.id), titleOf, wait, now, covered, watch: (not) => ([away, blind] = [0, not]), same, onScreen, labelOf, textOf, clean, write, pageAt, settled, stopped };
 })();

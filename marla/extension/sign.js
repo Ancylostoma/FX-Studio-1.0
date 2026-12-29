@@ -59,6 +59,10 @@ globalThis.juanitaSign ??= (() => {
     if (next.state === 'over') going = setTimeout(away, 12_000);
   }
 
+  // Her window was covered and it is seen again: she goes on now.
+  document.addEventListener('visibilitychange', () => {
+    if (now && now.state !== 'over' && document.visibilityState === 'visible') void chrome.runtime.sendMessage({ type: 'sign:seen' }).catch(() => undefined);
+  });
   stop.addEventListener('click', async (e) => {
     if (!e.isTrusted) return;
     stop.disabled = true;

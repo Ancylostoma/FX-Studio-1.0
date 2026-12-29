@@ -202,6 +202,22 @@ describe('the permission', () => {
   });
 });
 
+describe('when she speaks of herself', () => {
+  it('has the list of what she really does, and only then', async () => {
+    const p = await person();
+    const prompts = model({ plan: [planOf(send('Luis Gómez', '')), planOf(send('Luis Gómez', ''))], write: [{ text: 'Hola', missing: '' }, { text: 'Hola', missing: '' }] });
+    await p.order('Escribe a Luis Gómez por WhatsApp todas las funciones que eres capaz de hacer');
+    await p.browser();
+    await p.order('Dile a Luis Gómez por WhatsApp que llego tarde');
+    await p.browser();
+    // The plan writes the message itself when it can, so it has the list too.
+    for (const [first, second] of [prompts.plan, prompts.write]) {
+      expect(first).toMatch(/Lo que hace Juanita de verdad[\s\S]*sube estados/);
+      expect(second).not.toMatch(/Lo que hace Juanita/);
+    }
+  });
+});
+
 describe('reading', () => {
   it('with no name only looks at the list, because opening a chat shows that it was read', async () => {
     const p = await person();

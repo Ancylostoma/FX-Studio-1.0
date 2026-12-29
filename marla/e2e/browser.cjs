@@ -48,6 +48,7 @@ const picture = async (name) => {
 exports.launch = async (dir, ext, viewport) => {
   const ctx = await chromium.launchPersistentContext(path.join(dir, 'profile'), {
     channel: 'chromium',
+    headless: !process.env.E2E_HEADED,
     args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost', '--no-proxy-server'],
     viewport,
     locale: 'es-ES',
