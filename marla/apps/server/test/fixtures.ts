@@ -60,3 +60,46 @@ export async function pretendMeta() {
   });
   return { meta, server };
 }
+
+export const BOT_KEY = `987654321:AAH${'fake'.repeat(9)}`;
+/** What a form carries in one of its fields. */
+const field = (body: string, name: string) => new RegExp(`name="${name}"\\r\\n\\r\\n([\\s\\S]*?)\\r\\n--`).exec(body)?.[1];
+
+/** A pretend Telegram, like its documentation says. SIMULATED: it does not prove that the real one accepts it. */
+export async function pretendTelegram() {
+  const channel = (id: number, title: string, over: object = {}) => ({ id, title, type: 'channel', username: undefined as string | undefined, member: { status: 'administrator', can_post_messages: true } as { status: string; can_post_messages?: boolean }, ...over });
+  const tg = {
+    chats: [channel(-1001, 'Dulces de Ana', { username: 'dulcesdeana' }), channel(-1002, 'Ofertas privadas')],
+    news: [] as { update_id: number; my_chat_member?: object; channel_post?: object; message?: object }[],
+    posts: [] as { chat: string; text: string; photos: number }[],
+    calls: [] as string[],
+    fail: null as null | { status: number; description: string; retry_after?: number },
+    /** The post comes out, but the answer never arrives. */
+    loseAnswer: false,
+  };
+  const server = await mockServer(async (req, res) => {
+    const [, key, method] = /^\/bot([^/]+)\/(\w+)/.exec(req.url) ?? [];
+    tg.calls.push(method!);
+    if (key !== BOT_KEY) return sendJson(res, 401, { ok: false, error_code: 401, description: 'Unauthorized' });
+    const json = String(req.headers['content-type']).includes('json') ? req.json() : null;
+    const get = (name: string) => (json ? json[name] : field(req.body, name));
+    const say = (result: unknown) => sendJson(res, 200, { ok: true, result });
+    const no = (status: number, description: string, parameters?: object) => sendJson(res, status, { ok: false, error_code: status, description, parameters });
+    if (method === 'getMe') return say({ id: 987654321, is_bot: true, first_name: 'Juanita de Ana', username: 'juanita_ana_bot' });
+    if (method === 'getUpdates') return say(tg.news.filter((n) => n.update_id >= (get('offset') ?? 0)));
+    const chat = tg.chats.find((c) => String(c.id) === String(get('chat_id')) || (c.username && `@${c.username}` === get('chat_id')));
+    if (!chat) return no(400, 'Bad Request: chat not found');
+    if (method === 'getChat') return say({ id: chat.id, title: chat.title, type: chat.type, username: chat.username });
+    if (method === 'getChatMember') return say(chat.member);
+    if (tg.fail) return no(tg.fail.status, tg.fail.description, tg.fail.retry_after ? { retry_after: tg.fail.retry_after } : undefined);
+    if (!chat.member.can_post_messages) return no(400, 'Bad Request: need administrator rights in the channel chat');
+    const media = method === 'sendMediaGroup' ? (JSON.parse(get('media')) as { caption?: string }[]) : null;
+    const text = media ? (media[0]!.caption ?? '') : (get('text') ?? get('caption') ?? '');
+    if (text.length > (method === 'sendMessage' ? 4096 : 1024)) return no(400, 'Bad Request: message caption is too long');
+    tg.posts.push({ chat: String(chat.id), text, photos: media ? media.length : method === 'sendPhoto' ? 1 : 0 });
+    if (tg.loseAnswer) return void res.destroy();
+    const sent = { message_id: tg.posts.length + 40, chat: { id: chat.id } };
+    return say(media ? media.map((_, i) => ({ ...sent, message_id: sent.message_id + i })) : sent);
+  });
+  return { tg, server };
+}

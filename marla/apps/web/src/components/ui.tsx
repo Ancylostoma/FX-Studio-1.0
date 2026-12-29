@@ -165,7 +165,7 @@ export function Toggle({ checked, onChange, label, hint, disabled }: { checked: 
   const id = useId();
   return (
     <div className="flex items-start gap-2">
-      <input id={id} type="checkbox" className="mt-0.5" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <input id={id} type="checkbox" className="mt-0.5 shrink-0" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <div>
         <label htmlFor={id} className={disabled ? 'text-slate-400' : ''}>
           {label}

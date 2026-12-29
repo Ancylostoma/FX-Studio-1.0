@@ -26,6 +26,14 @@ describe('Which groups the person means', () => {
     expect(groupsNamed('cosas', g('Casas en Cuba', 'Cosas usadas')).map((x) => x.name)).toEqual(['Cosas usadas']);
   });
 
+  it('when they name several, the words of one do not speak for another', () => {
+    const three = g('Ventas Holguín', 'Revolico Holguín', 'Pokémon Holguín');
+    const pick = (n: number, text: string) => names(meant(three[n]!, text, three)?.groups);
+    const order = 'publica en el grupo ventas holguín, en el de revolico y en el de pokemon';
+    expect([0, 1, 2].map((n) => pick(n, order))).toEqual([['Ventas Holguín'], ['Revolico Holguín'], ['Pokémon Holguín']]);
+    expect(pick(1, 'publica en el grupo de holguín')).toHaveLength(3);
+  });
+
   it('knows if what was said fits other groups as well as the one that was picked', () => {
     const cards = g('Pokémon Latinoamérica', 'Pokémon Cuba', 'Pokémon Habana', 'Ventas Holguín');
     const pick = (n: number, text: string) => names(meant(cards[n]!, text, cards)?.groups);

@@ -53,6 +53,10 @@ const schema = z.object({
   WHATSAPP_MESSAGES_PER_DAY: z.coerce.number().int().min(0).default(30),
   /** WhatsApp statuses a day, for each person. Each photo is one. */
   WHATSAPP_STATUSES_PER_DAY: z.coerce.number().int().min(0).default(3),
+  /** Posts a day that the person's Telegram bot may publish, whatever they allow. */
+  TELEGRAM_POSTS_PER_DAY: z.coerce.number().int().min(0).default(20),
+  /** Telegram's Bot API, or a Bot API server of one's own: https://core.telegram.org/bots/api#using-a-local-bot-api-server */
+  TELEGRAM_API_URL: z.string().url().default('https://api.telegram.org'),
   LOG_LEVEL: z.string().default('info'),
 
   // Email notifications (optional)

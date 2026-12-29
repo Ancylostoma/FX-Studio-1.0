@@ -14,9 +14,10 @@ import { facebookRule } from '../authorizations.ts';
 import { notFromPerson, givenByPerson } from '../given.ts';
 import { askedFor } from '../intent.ts';
 import { runBrowse } from './browse.ts';
+import { runCampaign, versionFor } from './campaign.ts';
 import { chooseGroup } from './choose.ts';
 import { orderOf, type GatherSource, type StepInput } from './plan.ts';
-import { publishFacebook } from './publish.ts';
+import { publishPost } from './publish.ts';
 import { lookedAt, ON_REVIEW, reviewed } from './review.ts';
 import type { Item, StepContext, StepOutput, StepResult } from './types.ts';
 import { readWhatsapp, sendWhatsapp, statusWhatsapp, tidyWhatsapp } from './whatsapp.ts';
@@ -228,8 +229,10 @@ export const RUN: Record<StepKind, (ctx: StepContext) => Promise<StepResult>> = 
   my_groups: runBrowse,
   choose_group: chooseGroup,
   save,
-  publish_page: publishPage,
-  publish_facebook: publishFacebook,
+  campaign: runCampaign,
+  publish_page: (ctx) => (inputOf(ctx.step).to || versionFor(ctx.mission, ctx.step) ? publishPost(ctx) : publishPage(ctx)),
+  publish_facebook: publishPost,
+  publish_telegram: publishPost,
   read_whatsapp: readWhatsapp,
   send_whatsapp: sendWhatsapp,
   status_whatsapp: statusWhatsapp,

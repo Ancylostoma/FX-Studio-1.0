@@ -13,13 +13,15 @@ import { scopeOf } from './risk.ts';
  * Deleting, paying, sharing or changing permissions can never be authorized in advance.
  *
  * «Facebook automático» (facebookAuto.ts) is one of these rules, for every place of the person in Facebook, and
- * writing in WhatsApp (whatsapp.ts) is another, for the chats that they name, and so are their statuses there. These
- * are only looked at when the person ordered that publication, that message or that status with their own words. */
+ * writing in WhatsApp (whatsapp.ts) is another, for the chats that they name, and so are their statuses there and the
+ * channels of their Telegram bot (telegram.ts). These are only looked at when the person ordered that publication, that
+ * message or that status with their own words. */
 
 export const ON_FACEBOOK = { service: 'facebook', action: 'facebook.publish', target: '*' } as const;
 export const ON_WHATSAPP = { service: 'web.whatsapp.com', action: 'whatsapp.send', target: '*' } as const;
 export const ON_STATUS = { service: 'web.whatsapp.com', action: 'whatsapp.status', target: '*' } as const;
-type Wide = typeof ON_FACEBOOK | typeof ON_WHATSAPP | typeof ON_STATUS;
+export const ON_TELEGRAM = { service: 'telegram', action: 'telegram.publish', target: '*' } as const;
+type Wide = typeof ON_FACEBOOK | typeof ON_WHATSAPP | typeof ON_STATUS | typeof ON_TELEGRAM;
 
 export const MAX_DAYS = 90;
 export const MAX_COUNT = 200;
@@ -74,6 +76,7 @@ export function meets(c: Conditions, payload: Record<string, unknown>, timezone:
 
 /** Turns one approval card into a rule for the same action in the same place. */
 export async function authorizeLike(userId: string, approval: Approval, input: z.infer<typeof authorizationInput>, ip?: string): Promise<Authorization> {
+  if (approval.action === 'campaign.publish') throw new AppError(403, 'always_individual', 'Una campaña va a varios sitios, y cada uno tiene su permiso: «Facebook automático», WhatsApp y Telegram.');
   if (approval.risk === 'sensitive') throw new AppError(403, 'always_individual', 'Borrar, pagar, compartir o cambiar permisos se aprueba siempre de una en una.');
   const scope = scopeOf(approval);
   const row = await prisma.authorization.create({
@@ -85,7 +88,7 @@ export async function authorizeLike(userId: string, approval: Approval, input: z
   return row;
 }
 
-const WIDE: Record<string, Wide> = { 'facebook_page.publish': ON_FACEBOOK, 'facebook_browser.publish': ON_FACEBOOK, 'whatsapp.send': ON_WHATSAPP, 'whatsapp.status': ON_STATUS };
+const WIDE: Record<string, Wide> = { 'facebook_page.publish': ON_FACEBOOK, 'facebook_browser.publish': ON_FACEBOOK, 'whatsapp.send': ON_WHATSAPP, 'whatsapp.status': ON_STATUS, 'telegram.publish': ON_TELEGRAM };
 
 /** One of the wide rules of the person, if it is on. */
 export const wideRule = (userId: string, wide: Wide, now = new Date()) =>

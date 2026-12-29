@@ -33,7 +33,7 @@ export type MissionStatus = (typeof MISSION_STATUSES)[number];
 export const MISSION_OVER: readonly MissionStatus[] = ['completed', 'partially_completed', 'failed', 'cancelled'];
 
 /** What a plan can be made of. Nothing outside this list can be planned or run. */
-export const STEP_KINDS = ['gather', 'check', 'browse', 'by_hand', 'think', 'compare_groups', 'my_groups', 'choose_group', 'save', 'publish_page', 'publish_facebook', 'read_whatsapp', 'send_whatsapp', 'status_whatsapp', 'tidy_whatsapp'] as const;
+export const STEP_KINDS = ['gather', 'check', 'browse', 'by_hand', 'think', 'compare_groups', 'my_groups', 'choose_group', 'save', 'campaign', 'publish_page', 'publish_facebook', 'publish_telegram', 'read_whatsapp', 'send_whatsapp', 'status_whatsapp', 'tidy_whatsapp'] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
 
 /** What can be done to a chat of WhatsApp besides reading it and writing in it. All of it can be undone. */
@@ -65,7 +65,8 @@ export type PublicationStatus = (typeof PUBLICATION_STATUSES)[number];
 /** While it is in one of these, its text and photos cannot change. */
 export const PUBLICATION_LOCKED: readonly PublicationStatus[] = ['ready_to_publish', 'publishing', 'published'];
 
-export const DESTINATION_TYPES = ['facebook_page', 'facebook_group', 'facebook_profile', 'other'] as const;
+/** telegram_channel: a channel or a group where the person's bot may write. */
+export const DESTINATION_TYPES = ['facebook_page', 'facebook_group', 'facebook_profile', 'telegram_channel', 'other'] as const;
 export type DestinationType = (typeof DESTINATION_TYPES)[number];
 
 /** What has been checked, not assumed, about one destination. */
@@ -79,16 +80,21 @@ export const CAPABILITIES = [
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
-/** Chosen by the person or proposed by the AI. A bounded authorization can be limited to one of them. */
 /** Where «Facebook automático» may publish. */
 export const AUTO_PLACES = ['groups', 'profile', 'pages'] as const;
 export type AutoPlace = (typeof AUTO_PLACES)[number];
 
+/** Chosen by the person or proposed by the AI. A bounded authorization can be limited to one of them. */
 export const CONTENT_CATEGORIES = ['promotion', 'news', 'event', 'question', 'greeting', 'other'] as const;
 export type ContentCategory = (typeof CONTENT_CATEGORIES)[number];
 
 export const MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as const;
 export const MAX_PHOTOS = 10;
+
+/** Where a campaign can go, and how many places at once. */
+export const CAMPAIGN_PLACES = ['telegram_channel', 'facebook_page', 'facebook_group', 'facebook_profile', 'whatsapp_status'] as const;
+export type CampaignPlace = (typeof CAMPAIGN_PLACES)[number];
+export const MAX_PLACES = 10;
 
 export const TASK_PRIORITIES = ['low', 'normal', 'high', 'urgent'] as const;
 export type TaskPriority = (typeof TASK_PRIORITIES)[number];

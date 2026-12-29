@@ -109,6 +109,13 @@ exports.signIn = async (page, base) => {
   await page.getByRole('heading', { level: 1 }).waitFor();
 };
 
+/** The same person in another device. It takes the session that is open: signing in has a limit of ten each fifteen minutes. */
+exports.sameSession = async (page, from, base) => {
+  await page.context().addCookies(await from.cookies(base));
+  await page.goto(base);
+  await page.getByRole('heading', { level: 1 }).waitFor();
+};
+
 /** Runs a test with a temporary folder, and fails the process if it fails. */
 exports.run = (name, fn) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'marla-ext-'));

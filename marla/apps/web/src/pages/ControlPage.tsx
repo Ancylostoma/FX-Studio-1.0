@@ -13,6 +13,7 @@ import { ConnectBrowser } from '../components/browser.tsx';
 import { ActivityItem, When } from '../components/common.tsx';
 import { FacebookAutoCard } from '../components/facebookAuto.tsx';
 import { MessengerCard, WhatsappCard } from '../components/messenger.tsx';
+import { TelegramCard } from '../components/telegram.tsx';
 import { isOver, MissionBadge, MissionCard, useControl } from '../components/mission.tsx';
 import { Badge, Button, Card, EmptyState, ErrorState, Field, Fold, PageHeader, Spinner, Tabs } from '../components/ui.tsx';
 
@@ -87,6 +88,7 @@ function Overview() {
             <FacebookAutoCard />
             <MessengerCard />
             <WhatsappCard w={d.whatsapp} />
+            {d.telegram && <TelegramCard a={d.telegram} />}
             <Browsers devices={d.devices} />
             <Sites d={d} />
             <Authorizations d={d} />

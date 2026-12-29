@@ -5,9 +5,10 @@ import { ExternalLink, KeyRound, Plug, PlugZap, RefreshCw, ShieldCheck, Trash2, 
 import { MCP_TOOL_PERMISSIONS } from '@marla/shared';
 import { api, errMsg } from '../lib/api.ts';
 import { useI18n, type MessageKey } from '../i18n/index.tsx';
-import type { CatalogEntry, Connector } from '../lib/types.ts';
+import type { CatalogEntry, Connector, ControlOverview } from '../lib/types.ts';
 import { Badge, Button, Card, EmptyState, ErrorState, Field, Modal, Notice, PageHeader, Spinner, Toggle, type Tone } from '../components/ui.tsx';
 import { When } from '../components/common.tsx';
+import { BotSteps, TelegramChats, TelegramRule } from '../components/telegram.tsx';
 
 const maturityTone: Record<string, Tone> = { implemented: 'slate', tested_mock: 'blue', connected_real: 'green', operational: 'green', blocked: 'red', planned: 'slate' };
 const statusTone: Record<string, Tone> = { connected: 'green', demo: 'violet', error: 'red', disconnected: 'slate', not_configured: 'amber' };
@@ -75,7 +76,7 @@ export default function ConnectorsPage() {
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         {catalog.data?.map((e) => (
           <Card key={e.type} className="flex flex-col">
-            <div className="mb-1 flex items-start justify-between gap-2">
+            <div className="mb-1 flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
               <h3 className="font-semibold">{e.name}</h3>
               <MaturityBadge maturity={e.maturity} />
             </div>
@@ -163,9 +164,14 @@ function AccountCard({ c, entry }: { c: Connector; entry?: CatalogEntry }) {
       </p>
       <fieldset className="mt-3 grid grid-cols-2 gap-2">
         <legend className="mb-1 text-sm font-medium">{t('conn.permissions')}</legend>
-        <Toggle checked={c.permissions.read} onChange={(v) => patch.mutate({ read: v })} label={t('conn.perm.read')} />
-        <Toggle checked={c.permissions.draft} onChange={(v) => patch.mutate({ draft: v })} label={t('conn.perm.draft')} />
-        <Toggle checked={c.permissions.action} onChange={(v) => patch.mutate({ action: v })} label={t('conn.perm.action')} />
+        {/* A bot does not read their Telegram: it only writes. */}
+        {c.type !== 'telegram' && (
+          <>
+            <Toggle checked={c.permissions.read} onChange={(v) => patch.mutate({ read: v })} label={t('conn.perm.read')} />
+            <Toggle checked={c.permissions.draft} onChange={(v) => patch.mutate({ draft: v })} label={t('conn.perm.draft')} />
+          </>
+        )}
+        <Toggle checked={c.permissions.action} onChange={(v) => patch.mutate({ action: v })} label={t(c.type === 'telegram' ? 'tg.publish' : 'conn.perm.action')} />
         <Toggle checked={c.permissions.ai} onChange={(v) => patch.mutate({ ai: v })} label={t('conn.perm.ai')} hint={t('conn.perm.aiHint')} />
       </fieldset>
       {patch.isError && <p className="mt-1 text-xs text-red-600">{errMsg(patch.error)}</p>}
@@ -204,8 +210,29 @@ function AccountCard({ c, entry }: { c: Connector; entry?: CatalogEntry }) {
       </div>
       {reauth.isError && <p className="mt-1 text-xs text-red-600">{errMsg(reauth.error)}</p>}
       {showTools && <McpTools connectorId={c.id} />}
+      {c.type === 'telegram' && c.hasCredentials && (
+        <>
+          <TelegramChats c={c} />
+          <Freely />
+        </>
+      )}
     </Card>
   );
+}
+
+/** Whether what they order for Telegram waits for their yes. The same permission as in Encargos. */
+function Freely() {
+  const { t } = useI18n();
+  const q = useQuery({ queryKey: ['control'], queryFn: () => api<ControlOverview>('/api/control') });
+  const a = q.data?.telegram;
+  return a?.chats ? (
+    <div className="mt-3 flex flex-col gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+      <h4 className="flex items-center gap-2 text-sm font-medium">
+        {t('tg.alone')} <Badge tone={a.on ? 'green' : 'slate'}>{t(a.on ? 'auto.on' : 'auto.off')}</Badge>
+      </h4>
+      <TelegramRule key={a.perDay} a={a} />
+    </div>
+  ) : null;
 }
 
 function McpTools({ connectorId }: { connectorId: string }) {
@@ -334,8 +361,27 @@ function AddConnectorModal({ entry, onClose }: { entry: CatalogEntry; onClose: (
             {(id) => <input id={id} value={healthPath} onChange={(e) => setHealthPath(e.target.value)} placeholder="/health" />}
           </Field>
         )}
+        {entry.type === 'telegram' && <BotSteps />}
         {mode === 'token' && (
-          <Field label={t('conn.token')}>{(id) => <input id={id} type="password" autoComplete="off" required value={token} onChange={(e) => setToken(e.target.value)} />}</Field>
+          <Field label={t(entry.type === 'telegram' ? 'tg.key' : 'conn.token')} hint={entry.type === 'telegram' ? t('tg.keyHint') : undefined}>
+            {(id) => (
+              <input
+                id={id}
+                type="password"
+                autoComplete="off"
+                required
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+                onPaste={(e) => {
+                  // The whole message of @BotFather, in one line, would glue other words to the key.
+                  const key = entry.type === 'telegram' && /\d{6,}:[\w-]{30,}/.exec(e.clipboardData.getData('text'))?.[0];
+                  if (!key) return;
+                  e.preventDefault();
+                  setToken(key);
+                }}
+              />
+            )}
+          </Field>
         )}
         {mode === 'header' && (
           <Field label={t('conn.headers')}>{(id) => <textarea id={id} rows={3} value={headers} onChange={(e) => setHeaders(e.target.value)} placeholder="Authorization: Bearer …" autoComplete="off" spellCheck={false} />}</Field>
@@ -349,11 +395,13 @@ function AddConnectorModal({ entry, onClose }: { entry: CatalogEntry; onClose: (
             </div>
           </details>
         )}
-        <ul className="list-disc pl-5 text-xs text-slate-500">
-          {entry.requirements.map((r) => (
-            <li key={r}>{r}</li>
-          ))}
-        </ul>
+        {entry.type !== 'telegram' && (
+          <ul className="list-disc pl-5 text-xs text-slate-500">
+            {entry.requirements.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        )}
         {create.isError && <p role="alert" className="text-sm text-red-600">{errMsg(create.error)}</p>}
         {create.data?.status === 'error' && <p role="alert" className="text-sm text-red-600">{create.data.lastError}</p>}
         <div className="flex justify-end gap-2">

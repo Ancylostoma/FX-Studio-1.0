@@ -4,8 +4,10 @@ import { prisma } from '../db.ts';
 import { errorMessage } from '../lib/errors.ts';
 import { permissionsOf } from '../connectors/base.ts';
 import { graphClient, type FbPage } from '../connectors/facebook.ts';
+import { chatUrl } from '../connectors/telegram.ts';
 import { isOnline } from './devices.ts';
 import { BROWSER_LIMITS, type MediaLimits } from './media.ts';
+import { telegramChats } from './telegram.ts';
 
 /* Where something can be published and how, one adapter for each kind of place.
  *
@@ -21,7 +23,7 @@ export interface Destination {
   connectorId: string | null;
 }
 
-export type Fix = 'connect_page' | 'page_actions' | 'connect_extension' | 'update_extension' | 'open_computer' | 'resume_browser';
+export type Fix = 'connect_page' | 'connect_telegram' | 'page_actions' | 'connect_extension' | 'update_extension' | 'open_computer' | 'resume_browser';
 
 export interface DestinationCheck {
   capabilities: Capability[];
@@ -43,6 +45,8 @@ interface Adapter {
 
 /** https://developers.facebook.com/docs/graph-api/reference/page/photos/ — up to 10 MB, and PNG under 1 MB. */
 const PAGE_LIMITS: MediaLimits = { types: ['image/jpeg', 'image/png', 'image/gif'], maxBytes: 10 * 1024 * 1024, maxSide: 2048, pngMaxBytes: 1024 * 1024 };
+/** https://core.telegram.org/bots/api#sendphoto — up to 10 MB, and width and height together up to 10 000. */
+export const TELEGRAM_LIMITS: MediaLimits = { types: ['image/jpeg', 'image/png'], maxBytes: 10 * 1024 * 1024, maxSide: 2560 };
 export const PAGE_SCOPES = ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts'];
 /** The first version of the extension that knows how to open the box, write and add photos. */
 export const COMPOSER_VERSION = '1.3.0';
@@ -126,8 +130,21 @@ const page: Adapter = {
   },
 };
 
+const telegram: Adapter = {
+  async check(userId, d) {
+    const base = { way: 'api' as const, media: true, needsComputer: false, limits: TELEGRAM_LIMITS };
+    const no = (reason: string): DestinationCheck => ({ ...base, capabilities: ['permission_required'], ready: false, fix: 'connect_telegram', reason });
+    const chat = (await telegramChats(userId)).find((c) => c.id === d.id);
+    if (!chat) return no('Ese canal no está en Juanita. Conéctalo en Conexiones → Telegram.');
+    if (!chat.action) return no(`«${chat.bot}» está conectado solo para mirar. Activa su permiso de acciones en Conexiones.`);
+    if (!chat.can) return no(`Tu bot no puede escribir en «${chat.title}». Hazlo administrador, con permiso para publicar mensajes, y pulsa «Buscar mis canales» en Conexiones → Telegram.`);
+    return { ...base, capabilities: ['api_publish_supported', 'api_media_publish_supported'], ready: true, fix: null, reason: 'Se publica con tu bot, por la vía oficial de Telegram. Funciona también desde el móvil.' };
+  },
+};
+
 const adapters: Record<DestinationType, Adapter> = {
   facebook_page: page,
+  telegram_channel: telegram,
   // Meta closed the Groups API in 2024: https://developers.facebook.com/docs/graph-api/changelog/version19.0/
   facebook_group: { check: (userId) => throughBrowser(userId, 'Un grupo') },
   facebook_profile: { check: (userId) => throughBrowser(userId, 'Tu perfil') },
@@ -142,10 +159,11 @@ export const checkDestination = (userId: string, d: Destination) => adapters[d.t
 
 /** Everything the person can choose from, without asking Meta to check each one. */
 export async function listDestinations(userId: string) {
-  const [{ found, errors }, groups] = await Promise.all([pagesOf(userId), prisma.facebookGroup.findMany({ where: { userId }, orderBy: { name: 'asc' } })]);
+  const [{ found, errors }, groups, chats] = await Promise.all([pagesOf(userId), prisma.facebookGroup.findMany({ where: { userId }, orderBy: { name: 'asc' } }), telegramChats(userId)]);
   return {
     pages: found.map(({ connector, page: p, missing }) => ({ type: 'facebook_page' as const, id: p.id, name: p.name, url: `https://www.facebook.com/${p.id}`, connectorId: connector.id, missing })),
     groups: groups.filter((g) => g.membership === 'member').map((g) => ({ type: 'facebook_group' as const, id: g.id, name: g.name, url: g.url, connectorId: null, missing: [] })),
+    telegram: chats.map((c) => ({ type: 'telegram_channel' as const, id: c.id, name: c.title, url: chatUrl(c), connectorId: c.connectorId, missing: c.can && c.action ? [] : ['WRITE'] })),
     profile: { type: 'facebook_profile' as const, id: null, name: 'Mi perfil', url: PROFILE_URL, connectorId: null, missing: [] },
     errors,
   };

@@ -60,7 +60,10 @@ export const BROWSER_PUBLISH = 'facebook_browser.publish';
 export const WHATSAPP_SEND = 'whatsapp.send';
 /** A status of their WhatsApp, which their contacts see for a day. */
 export const WHATSAPP_STATUS = 'whatsapp.status';
-const inBrowser = (action: string) => [BROWSER_PRESS, BROWSER_PUBLISH, WHATSAPP_SEND, WHATSAPP_STATUS].includes(action);
+/** The whole of a campaign: one yes for what goes to each place. Each place still has its own approval, of what was seen here. */
+export const CAMPAIGN = 'campaign.publish';
+/** Not done from here: whoever asked for it goes on once it is approved. */
+const byAsker = (action: string) => [BROWSER_PRESS, BROWSER_PUBLISH, WHATSAPP_SEND, WHATSAPP_STATUS, CAMPAIGN].includes(action);
 
 /** Whoever keeps the content of an action hears about what the person decides on it. */
 interface Follower {
@@ -119,7 +122,7 @@ function payloadHash(input: ProposeInput): string {
 
 /** Creates (or returns the identical pending) approval request. Never executes anything. */
 export async function proposeAction(input: ProposeInput): Promise<Approval> {
-  if (!executors.has(input.action) && !inBrowser(input.action)) throw new AppError(400, 'unknown_action', `Acción desconocida: ${input.action}`);
+  if (!executors.has(input.action) && !byAsker(input.action)) throw new AppError(400, 'unknown_action', `Acción desconocida: ${input.action}`);
   const hash = payloadHash(input);
   const existing = await prisma.approval.findUnique({ where: { idempotencyKey: hash } });
   if (existing?.status === 'pending' && existing.missionId === (input.missionId ?? null)) return existing;
@@ -151,7 +154,7 @@ export async function proposeAction(input: ProposeInput): Promise<Approval> {
     const where = { approvalId: approval.id, authorizationId: rule.id };
     await audit({ userId: input.userId, actor: 'agent', action: 'approval.by_authorization', approvalId: approval.id, connector: input.action, result: 'success', details: where });
     await recordActivity({ userId: input.userId, runId: input.runId, missionId: input.missionId, type: 'authorization.used', summary: `Con tu autorización (${rule.usedCount} de ${rule.maxCount}): ${approval.title}`, details: where });
-    return inBrowser(input.action) ? markApproved(approval) : execute(await claim(approval));
+    return byAsker(input.action) ? markApproved(approval) : execute(await claim(approval));
   }
   await recordActivity({
     userId: input.userId,
@@ -215,7 +218,7 @@ async function claim(approval: Approval): Promise<Approval> {
   return prisma.approval.findUniqueOrThrow({ where: { id: approval.id } });
 }
 
-/** What happens in the browser cannot be done from here: the mission goes on with it. */
+/** What happens in the browser, or in several places, is not done from here: the mission goes on with it. */
 async function markApproved(approval: Approval): Promise<Approval> {
   const r = await prisma.approval.updateMany({ where: { id: approval.id, status: 'pending', version: approval.version }, data: { status: 'approved', decidedAt: new Date() } });
   if (r.count === 0) throw conflict('La solicitud ya no está pendiente');
@@ -247,7 +250,8 @@ export async function editApproval(userId: string, id: string, version: number, 
   const payload = structuredClone(a.payload) as Record<string, unknown>;
   const args = payload.arguments as Record<string, unknown> | undefined;
   for (const [key, value] of Object.entries(fields)) {
-    const field = Array.isArray(payload.form) ? (payload.form as { ref: string; value: string; edited?: boolean }[]).find((f) => f.ref === key) : undefined;
+    const field = Array.isArray(payload.form) ? (payload.form as { ref: string; name: string; value: string; max?: number; edited?: boolean }[]).find((f) => f.ref === key) : undefined;
+    if (field?.max && value.length > field.max) throw badRequest(`${field.name}: caben ${field.max} letras y hay ${value.length}. Acórtalo un poco.`);
     if (field) Object.assign(field, { value, edited: true });
     else if (EDITABLE.includes(key) && typeof payload[key] === 'string') payload[key] = value;
     else if (EDITABLE.includes(key) && args && typeof args[key] === 'string') args[key] = value;
@@ -276,9 +280,9 @@ export async function approveAndExecute(userId: string, id: string, ip?: string,
     throw conflict('La solicitud caducó. Pide al asistente que la vuelva a proponer.');
   }
   if (version !== undefined && version !== approval.version) throw conflict('El contenido cambió desde que lo viste. Míralo otra vez antes de aprobar.');
-  const decided = inBrowser(approval.action) ? await markApproved(approval) : await claim(approval);
+  const decided = byAsker(approval.action) ? await markApproved(approval) : await claim(approval);
   await audit({ userId, actor: 'user', action: 'approval.approved', approvalId: id, connector: approval.action, result: 'success', details: { version: approval.version }, ip });
-  return inBrowser(approval.action) ? decided : execute(decided);
+  return byAsker(approval.action) ? decided : execute(decided);
 }
 
 /** Runs exactly what was stored. Only for approvals already claimed. */

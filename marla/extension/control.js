@@ -44,7 +44,8 @@ async function allow(site, level, account) {
 }
 
 /** What a step may do. The ones without a site only touch what Juanita keeps. */
-const reach = (s) => (s.input.site === WHATSAPP_SITE ? 'en tu WhatsApp' : s.input.site ? `${s.input.site}: ${LEVEL[s.level] ?? s.level}` : s.level === 'manual' ? LEVEL.manual : 'en tu Juanita');
+const OFFICIAL = ['publish_page', 'publish_telegram'];
+const reach = (s) => (s.input.site === WHATSAPP_SITE ? 'en tu WhatsApp' : OFFICIAL.includes(s.kind) ? 'por la vía oficial' : s.kind === 'publish_facebook' ? 'en tu Facebook' : s.input.site ? `${s.input.site}: ${LEVEL[s.level] ?? s.level}` : s.level === 'manual' ? LEVEL.manual : 'en tu Juanita');
 function steps(m, choose) {
   return el('ol', { className: 'steps' }, m.steps.map((s) => {
     const mark = MARK[s.status] ?? '▶';
@@ -83,18 +84,20 @@ function approvalCard(a) {
     if (!changed.length) return a.version;
     return (await call(`control/approvals/${a.id}`, { method: 'PATCH', body: { version: a.version, fields: Object.fromEntries(changed.map((x) => [x.key, x.input.value])) } })).version;
   };
+  // Several places with one yes: each has its own text and its own way of going out.
+  const campaign = a.action === 'campaign.publish';
   const fact = (name, value) => value && [el('dt', { text: name }), el('dd', { text: value })];
   return el('section', { className: 'card ask', 'aria-label': `Aprobar: ${a.title}` },
     el('h3', { text: a.title }),
     el('dl', {}, fact('Dónde', a.destination), fact('Cuenta', a.targetAccount), fact('Para qué', a.why), fact('Qué pasará', a.consequences), fact('Usa el permiso', a.permissions?.join(', '))),
-    p(a.supported ? 'Se hace por la vía oficial del servicio.' : 'La web no tiene una vía oficial para esto: lo hago pulsando el botón en la página, como lo harías tú.', 'small'),
+    !campaign && p(a.supported ? 'Se hace por la vía oficial del servicio.' : 'La web no tiene una vía oficial para esto: lo hago pulsando el botón en la página, como lo harías tú.', 'small'),
     !a.verifiable && p('No podré comprobar si salió bien.', 'small bad'),
-    a.risk === 'sensitive' && p('Es una acción delicada: se aprueba siempre de una en una.', 'small bad'),
+    a.risk === 'sensitive' && !campaign && p('Es una acción delicada: se aprueba siempre de una en una.', 'small bad'),
     parts.map((x) => field(x.name, x.input)),
     !parts.length && p('No envía ningún texto.', 'small'),
     row(
-      button('Aprobar esta vez', async () => post(`approvals/${a.id}/approve`, { version: await version() }), 'go'),
-      button('Rechazar', () => post(`approvals/${a.id}/reject`)),
+      button(campaign ? 'Publicar donde haya texto' : 'Aprobar esta vez', async () => post(`approvals/${a.id}/approve`, { version: await version() }), 'go'),
+      button(campaign ? 'No publicar nada' : 'Rechazar', () => post(`approvals/${a.id}/reject`)),
       a.missionId && button('Cancelar el encargo', () => post(`missions/${a.missionId}/cancel`), 'quiet'),
     ),
     a.risk !== 'sensitive' && el('details', {}, el('summary', { text: 'Aprobar y no volver a preguntar, con límites' }),

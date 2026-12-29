@@ -12,6 +12,7 @@ import { askedFor } from '../intent.ts';
 import { notify } from '../notifications.ts';
 import { suggestNext } from '../suggestions.ts';
 import { tellConversation } from '../telling.ts';
+import { versionFor } from './campaign.ts';
 import { makePlan, savePlan, type Plan, type StepInput, type Unsupported } from './plan.ts';
 import { RUN } from './steps.ts';
 import { Interrupted, WAITING, type MissionWithSteps, type StepOutput, type StepResult } from './types.ts';
@@ -25,7 +26,7 @@ const LEASE_MS = 60_000;
 /** Waits between tries after a temporary failure. */
 const RETRY_MS = [30_000, 3 * 60_000];
 /** What is done outside, in one place each time: that one does not come out says nothing of the others. */
-export const OUTSIDE: string[] = ['publish_page', 'publish_facebook', 'send_whatsapp', 'status_whatsapp', 'tidy_whatsapp'];
+export const OUTSIDE: string[] = ['publish_page', 'publish_facebook', 'publish_telegram', 'send_whatsapp', 'status_whatsapp', 'tidy_whatsapp'];
 const READINGS = ['browse', 'read_whatsapp'];
 const FINISHED_STEP = ['completed', 'skipped', 'failed', 'cancelled'];
 
@@ -133,10 +134,11 @@ async function turn(m: MissionWithSteps, lease: string): Promise<boolean> {
  * each post its approval or «Facebook automático»; where one is missing, it stops there and asks for that.
  * What Juanita suggested, or publishing when nobody spoke of it, waits for a yes. A message and a status are not here:
  * their own step shows the text and waits, unless they clearly ordered to send it. Asking also here would be twice.
+ * A campaign is the same: it asks once, with every text in front.
  */
 const startsAlone = (m: Mission, p: Plan) =>
   Boolean(m.words) &&
-  (!p.steps.some((s) => s.kind.startsWith('publish_')) || askedFor(m.words!) === 'publish');
+  (!p.steps.some((s) => s.kind.startsWith('publish_')) || p.steps.some((s) => s.kind === 'campaign') || askedFor(m.words!) === 'publish');
 
 async function plan(m: MissionWithSteps, lease: string): Promise<boolean> {
   await change(m, lease, { status: 'planning', nextCheckAt: new Date(Date.now() + LEASE_MS) });
@@ -206,13 +208,19 @@ async function finish(m: MissionWithSteps, lease: string) {
   const unsure = ok.filter((s) => s.verified === false);
   const outs = ok.map((s) => ({ kind: s.kind, out: s.output as unknown as StepOutput }));
   // What the person wants to read is the last thing written for them, not "I saved it".
-  const main = outs.findLast((o) => o.out.text && ['think', 'save', 'compare_groups', 'my_groups', 'browse', 'read_whatsapp', ...OUTSIDE].includes(o.kind)) ?? outs.at(-1);
+  const main = outs.findLast((o) => o.out.text && ['think', 'save', 'compare_groups', 'my_groups', 'browse', 'read_whatsapp', 'campaign', ...OUTSIDE].includes(o.kind)) ?? outs.at(-1);
   // Several places: how it went in each one, and then what was published.
   const posts = m.steps.filter((s) => OUTSIDE.includes(s.kind) && (s.status === 'completed' || s.status === 'failed'));
-  const wrote = posts.some((s) => s.kind.startsWith('publish_')) ? outs.findLast((o) => o.kind === 'think')?.out.text : undefined;
+  const versions = posts.flatMap((s) => (s.status === 'completed' ? [{ title: s.title, text: versionFor(m, s)?.text }] : [])).filter((v) => v.text);
+  const wrote = versions.length
+    ? versions.map((v) => (versions.length > 1 ? `— ${v.title}:\n` : '') + v.text!.slice(0, 700)).join('\n\n')
+    : posts.some((s) => s.kind.startsWith('publish_'))
+      ? outs.findLast((o) => o.kind === 'think')?.out.text
+      : undefined;
   const chats = outs.findLast((o) => o.kind === 'read_whatsapp')?.out.text;
-  const result = posts.length ? [posts.flatMap((s) => (s.status === 'completed' ? [(s.output as unknown as StepOutput).text] : [])).join('\n'), wrote && `El texto:\n${wrote}`, chats].filter(Boolean).join('\n\n') : main?.out.text;
-  const items = outs.findLast((o) => o.out.items?.length)?.out.items ?? [];
+  const result = posts.length ? [posts.flatMap((s) => (s.status === 'completed' ? [(s.output as unknown as StepOutput).text] : [])).join('\n'), wrote && `${versions.length > 1 ? 'Lo que puse en cada sitio' : 'El texto'}:\n${wrote}`, chats].filter(Boolean).join('\n\n') : main?.out.text;
+  const links = posts.flatMap((s) => (s.output as unknown as StepOutput | null)?.items ?? []);
+  const items = links.length > 1 ? links : (outs.findLast((o) => o.out.items?.length)?.out.items ?? []);
   const next = [...new Set(outs.flatMap((o) => o.out.next ?? []))].slice(0, 3);
   const covered = outs.some((o) => o.out.partial);
   const pending = [
@@ -223,7 +231,7 @@ async function finish(m: MissionWithSteps, lease: string) {
   ];
   // "I could not…" is not a finished errand, although every page opened.
   const short = /^\W*no (pude|he podido|consegu[ií]|logr[eé]) (?!encontrar|ver|hallar|localizar)/i.test(result ?? '');
-  const all = !short && !failed.length && !unsure.length && !covered && m.steps.every((s) => s.status === 'completed');
+  const all = !short && !failed.length && !unsure.length && !covered && m.steps.every((s) => s.status === 'completed' || s.status === 'cancelled'); // what they left out of a campaign is not missing
   // Looking for the group is not part of what was asked: if only that came out, nothing did.
   const real = ok.some((s) => !['my_groups', 'choose_group'].includes(s.kind));
   const nothing = failed.length > 0 && (!real || (posts.length > 0 && !chats && posts.every((s) => s.status === 'failed')));

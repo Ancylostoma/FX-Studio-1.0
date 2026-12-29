@@ -6,7 +6,7 @@ import { asObject, prisma } from '../../db.ts';
 import { askJson } from '../../ai/complete.ts';
 import { aboutHer } from '../about.ts';
 import { GOOD_SPANISH, shape, str } from '../ads.ts';
-import { finishApproval, proposeAction, WHATSAPP_SEND, WHATSAPP_STATUS } from '../approvals.ts';
+import { approveAndExecute, finishApproval, proposeAction, WHATSAPP_SEND, WHATSAPP_STATUS } from '../approvals.ts';
 import { ON_STATUS, ON_WHATSAPP, usedWith, wideRule } from '../authorizations.ts';
 import { cancelJobs, createJob, type Chat, type JobResult, type NewJob } from '../browserJobs.ts';
 import { STATUS_VERSION, versionAtLeast, WHATSAPP_VERSION } from '../destinations.ts';
@@ -19,6 +19,7 @@ import { levelAllows, originsOf, sitePermission, WHATSAPP, WHATSAPP_URL } from '
 import { tellConversation } from '../telling.ts';
 import { chatFor, looksLikePhone, MAYBE_OUT, phoneOf, sentToday, STATUS_LENGTH, statusesToday } from '../whatsapp.ts';
 import { waitBrowser, waitChrome } from './browse.ts';
+import { versionFor } from './campaign.ts';
 import { orderOf, type StepInput } from './plan.ts';
 import type { StepContext, StepOutput, StepResult } from './types.ts';
 
@@ -271,7 +272,7 @@ async function decided(id: string, rejected: (a: Approval) => string): Promise<S
 }
 /** WhatsApp put a limit in the step before: it is the same for the ones that come after. */
 const wallBefore = (m: StepContext['mission']) => m.steps.find((x) => ['send_whatsapp', 'status_whatsapp'].includes(x.kind) && x.status === 'failed' && BLOCKED.test(x.error ?? ''))?.error;
-type Proposal = Pick<Parameters<typeof proposeAction>[0], 'action' | 'title' | 'targetAccount' | 'destination' | 'consequences' | 'permissions' | 'ordered'> & { to?: object; text: string; photos: Awaited<ReturnType<typeof ownMedia>>; doubt: string; wide: typeof ON_WHATSAPP | typeof ON_STATUS };
+type Proposal = Pick<Parameters<typeof proposeAction>[0], 'action' | 'title' | 'targetAccount' | 'destination' | 'consequences' | 'permissions' | 'ordered'> & { to?: object; text: string; photos: Awaited<ReturnType<typeof ownMedia>>; doubt: string; wide: typeof ON_WHATSAPP | typeof ON_STATUS; /** They have just said yes to this same text, in a campaign. */ cleared?: boolean };
 /** Why the person is asked although they ordered it, and what they can do so that the next one goes out by itself. */
 async function whyAsk(userId: string, { doubt, wide, ordered }: Pick<Proposal, 'doubt' | 'wide' | 'ordered'>): Promise<string> {
   const rule = await wideRule(userId, wide);
@@ -283,7 +284,7 @@ async function whyAsk(userId: string, { doubt, wide, ordered }: Pick<Proposal, '
   return '';
 }
 /** Asks for the yes: from the person's permission if it covers it and there is no doubt, and if not from them. */
-async function propose(ctx: StepContext, s: State, { to, text, photos, doubt, wide, ...what }: Proposal): Promise<StepResult> {
+async function propose(ctx: StepContext, s: State, { to, text, photos, doubt, wide, cleared, ...what }: Proposal): Promise<StepResult> {
   const { mission: m, step } = ctx;
   const a = await proposeAction({
     ...what,
@@ -294,6 +295,7 @@ async function propose(ctx: StepContext, s: State, { to, text, photos, doubt, wi
     why: (await whyAsk(m.userId, { doubt, wide, ordered: what.ordered })) || `Es parte de «${m.title}».`,
     supported: false,
     hold: Boolean(doubt),
+    byPerson: cleared && !doubt,
   });
   s.approval = a.id;
   try {
@@ -303,6 +305,7 @@ async function propose(ctx: StepContext, s: State, { to, text, photos, doubt, wi
     await finishApproval(a.id, { status: 'expired', error: 'El encargo se paró antes de mandarlo.' });
     throw err;
   }
+  if (cleared && !doubt) await approveAndExecute(m.userId, a.id);
   return { is: 'again' };
 }
 const withPhotos = (n: number) => (n ? ` con ${n} foto${n > 1 ? 's' : ''}` : '');
@@ -490,18 +493,22 @@ export async function statusWhatsapp(ctx: StepContext): Promise<StepResult> {
   }
 
   // They may want the photo and nothing else.
-  const { text, missing } = input.say || (m.photos.length && !input.instructions) ? { text: input.say ?? '', missing: '' } : await compose(ctx, input);
+  const version = versionFor(m, step);
+  const { text, missing } = version ? { text: version.text, missing: '' } : input.say || (m.photos.length && !input.instructions) ? { text: input.say ?? '', missing: '' } : await compose(ctx, input);
   if (missing || (!text && !m.photos.length)) return { is: 'failed', error: `No subí tu estado. ${missing || 'No salió ningún texto.'}` };
   if (text.length > STATUS_LENGTH) return { is: 'failed', error: tooLong(text) };
 
-  const orders = Boolean(m.words) && ordersStatus(m.words!);
+  const cleared = version?.cleared === 'person';
+  const orders = version ? version.cleared !== null : Boolean(m.words) && ordersStatus(m.words!);
   const photos = m.photos.length ? await ownMedia(m.userId, m.photos) : [];
   const doubt =
     s.unsure || last?.error === STATUS.unsure || last?.error === STATUS.stopped
       ? 'Antes no pude ver si salió: mira «Mi estado», no vaya a salir dos veces.'
       : (await alreadyOut(m.userId, WHATSAPP_STATUS, MY_STATUS, text, photos))
         ? 'Hoy ya subiste esto mismo.'
-        : (await notGiven(m, text)) || (m.origin === 'schedule' ? 'Es de un encargo que se repite solo, y WhatsApp prohíbe lo automático.' : !orders ? (wantsStatus(orderOf(m)) ? 'Me pediste escribirlo, no subirlo. Si te gusta, apruébalo y lo subo.' : 'No estoy segura de que me pidieras subirlo.') : '');
+        : cleared
+          ? ''
+          : (await notGiven(m, text)) || (m.origin === 'schedule' ? 'Es de un encargo que se repite solo, y WhatsApp prohíbe lo automático.' : !orders ? (wantsStatus(orderOf(m)) ? 'Me pediste escribirlo, no subirlo. Si te gusta, apruébalo y lo subo.' : 'No estoy segura de que me pidieras subirlo.') : '');
   return propose(ctx, s, {
     action: WHATSAPP_STATUS,
     title: `Subir un estado a tu WhatsApp${withPhotos(photos.length)}`,
@@ -511,6 +518,7 @@ export async function statusWhatsapp(ctx: StepContext): Promise<StepResult> {
     photos,
     doubt,
     wide: ON_STATUS,
+    cleared,
     consequences: 'Lo ven durante 24 horas los contactos que tengas puestos en la privacidad de tus estados. Puedes borrarlo tú en WhatsApp.',
     permissions: ['WhatsApp: subir estados'],
     ordered: orders,

@@ -138,10 +138,13 @@ describe('authentication', () => {
 
   it('rate-limits repeated login attempts', async () => {
     const codes: number[] = [];
+    let said = '';
     for (let i = 0; i < 8; i++) {
       const r = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'owner@example.com', password: 'mal-intento-1' } });
       codes.push(r.statusCode);
+      said = r.json().message;
     }
     expect(codes).toContain(429);
+    expect(said).toMatch(/^Demasiados intentos seguidos\. Vuelve a probar en \d+ minutos\.$/);
   });
 });

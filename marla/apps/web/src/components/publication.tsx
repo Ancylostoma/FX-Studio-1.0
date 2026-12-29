@@ -18,8 +18,9 @@ const TONE: Partial<Record<PublicationStatus, Tone>> = { published: 'green', fai
 const BUSY: PublicationStatus[] = ['destination_checking', 'ready_to_publish', 'publishing'];
 
 export const keyOf = (d: Destination | null) => (d ? `${d.type}:${d.type === 'facebook_profile' ? '' : (d.id ?? d.url)}` : '');
-/** It was sent from the browser and nobody knows yet how it ended. */
-const maybeOut = (p: Publication) => p.mode === 'publish' && p.way === 'browser' && Boolean(p.attemptedAt) && ['user_assistance_required', 'partially_completed'].includes(p.status);
+const inTelegram = (p: Publication) => p.destination?.type === 'telegram_channel';
+/** It was sent and nobody knows yet how it ended. */
+const maybeOut = (p: Publication) => p.mode === 'publish' && (p.way === 'browser' || inTelegram(p)) && Boolean(p.attemptedAt) && ['user_assistance_required', 'partially_completed'].includes(p.status);
 
 export function PublicationBadge({ p }: { p: Publication }) {
   const { t } = useI18n();
@@ -29,15 +30,18 @@ export function PublicationBadge({ p }: { p: Publication }) {
 
 export const useDestinations = () => useQuery({ queryKey: ['destinations'], queryFn: () => api<Destinations>('/api/destinations'), staleTime: 60_000 });
 
+export const placesOf = (d: Destinations): Destination[] => [...d.pages, ...d.groups, d.profile, ...(d.telegram ?? [])];
+
 export function DestinationSelect({ value, current, onChange, disabled }: { value: string; current?: Destination | null; onChange: (d: Destination | null) => void; disabled?: boolean }) {
   const { t } = useI18n();
   const q = useDestinations();
-  const known = q.data ? [...q.data.pages, ...q.data.groups, q.data.profile] : [];
+  const known = q.data ? placesOf(q.data) : [];
   const places = current && !known.some((d) => keyOf(d) === keyOf(current)) ? [current, ...known] : known;
   const kinds = [
     ['facebook_page', 'pub.pages'],
     ['facebook_group', 'pub.groups'],
     ['facebook_profile', 'pub.profile'],
+    ['telegram_channel', 'pub.telegram'],
     ['other', 'pub.other'],
   ] as const;
   return (
@@ -80,7 +84,7 @@ function Preview({ text, photos }: { text: string; photos: { id: string; url: st
   );
 }
 
-const FIX = { connect_page: '/connectors', page_actions: '/connectors', connect_extension: '/control', update_extension: '/control' } as const;
+const FIX = { connect_page: '/connectors', connect_telegram: '/connectors', page_actions: '/connectors', connect_extension: '/control', update_extension: '/control' } as const;
 
 /**
  * One publication, with the things that can be done with it now. What the person has on the screen is what
@@ -247,9 +251,9 @@ export function PublicationCard({ first, approval, onDeleted }: { first: Publica
   const waiting = p.status === 'waiting_approval' && approval?.status === 'pending' ? approval : null;
 
   let facts: ReactNode = null;
-  if (over) facts = <Notice tone="green" icon={<CheckCircle2 className="h-4 w-4" />}>{t(p.verifiedBy ? `pub.seen.${p.verifiedBy}` : 'pub.unseen')} {p.note}</Notice>;
+  if (over) facts = <Notice tone="green" icon={<CheckCircle2 className="h-4 w-4" />}>{t(p.verifiedBy === 'api' && inTelegram(p) ? 'pub.seen.telegram' : p.verifiedBy ? `pub.seen.${p.verifiedBy}` : 'pub.unseen')} {p.note}</Notice>;
   else if (p.status === 'ready_to_publish') facts = <Notice icon={<Laptop className="h-4 w-4" />}>{p.note ?? t('pub.queued')}</Notice>;
-  else if (p.status === 'publishing') facts = <Notice>{p.note ?? t(p.mode === 'prepare' ? 'pub.preparingWhat' : 'pub.publishingWhat')}</Notice>;
+  else if (p.status === 'publishing') facts = <Notice>{p.note ?? t(p.mode === 'prepare' ? 'pub.preparingWhat' : p.way === 'api' ? 'pub.status.publishing' : 'pub.publishingWhat')}</Notice>;
   else if (p.error || p.note) facts = <Notice tone={p.error ? 'red' : 'amber'}>{p.error ?? p.note}</Notice>;
 
   return (
@@ -330,7 +334,7 @@ export function PublicationCard({ first, approval, onDeleted }: { first: Publica
         )}
         {over && p.postUrl?.startsWith('https://') && (
           <a href={p.postUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg px-2 py-2 text-sm font-medium text-brand-700 underline dark:text-brand-500">
-            <ExternalLink className="h-4 w-4" /> {t('pub.see')}
+            <ExternalLink className="h-4 w-4" /> {t(inTelegram(p) ? 'pub.seeTelegram' : 'pub.see')}
           </a>
         )}
         {over && <Button size="sm" loading={another.isPending} onClick={() => another.mutate()} icon={<CopyPlus className="h-4 w-4" />}>{t('pub.another')}</Button>}
@@ -344,12 +348,12 @@ export function PublicationCard({ first, approval, onDeleted }: { first: Publica
       {said && !error && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">{said}</p>}
       {Boolean(error) && <p role="alert" className="text-sm text-red-600">{errMsg(error)}</p>}
       {/* In groups and in the profile there is one permission for all of them, with its own card. */}
-      {waiting && check?.way === 'browser' && (
-        <Link to="/publications" className="text-sm text-brand-600 underline">
-          {t('auto.link')}
+      {waiting && (check?.way === 'browser' || (check && inTelegram(p))) && (
+        <Link to={inTelegram(p) ? '/connectors' : '/publications'} className="text-sm text-brand-600 underline">
+          {t(inTelegram(p) ? 'tg.link' : 'auto.link')}
         </Link>
       )}
-      {waiting && check && check.way !== 'browser' && text === null && (
+      {waiting && check && check.way !== 'browser' && !inTelegram(p) && text === null && (
         <LimitsForm publication={{ category: p.category, photos: p.media.length }} disabled={pending} onSubmit={(limits) => decide.mutate({ how: 'authorize', body: { version: waiting.version, ...limits } })} />
       )}
       {!over && <p className="text-xs text-slate-500">{t('pub.changed')} <When date={p.updatedAt} /></p>}

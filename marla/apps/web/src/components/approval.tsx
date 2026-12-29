@@ -6,6 +6,7 @@ import { api, errMsg } from '../lib/api.ts';
 import { useI18n } from '../i18n/index.tsx';
 import type { Approval } from '../lib/types.ts';
 import { ApprovalStatusBadge, KV } from './common.tsx';
+import { CampaignCard, isCampaign } from './campaign.tsx';
 import { LimitsForm, type Limits } from './limits.tsx';
 import { publicationIdOf, PublicationOf } from './publication.tsx';
 import { Button, Field } from './ui.tsx';
@@ -102,6 +103,7 @@ export function ApprovalFacts({ a }: { a: Approval }) {
 export function ApprovalCard({ a, facts }: { a: Approval; facts?: boolean }) {
   // A publication shows its photos, its place and its own buttons, the same everywhere.
   if (publicationIdOf(a)) return <div className="mt-3"><PublicationOf approval={a} instead={<PlainCard a={a} facts={facts} />} /></div>;
+  if (isCampaign(a)) return <CampaignCard key={a.version} a={a} />;
   return <PlainCard a={a} facts={facts} />;
 }
 

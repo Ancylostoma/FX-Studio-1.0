@@ -12,6 +12,7 @@ const PATTERNS: Array<[RegExp, string]> = [
   [/\bgh[pousr]_[A-Za-z0-9]{20,}/g, '[REDACTED_GITHUB_TOKEN]'],
   [/\bgithub_pat_[A-Za-z0-9_]{20,}/g, '[REDACTED_GITHUB_TOKEN]'],
   [/\bEAA[A-Za-z0-9]{20,}/g, '[REDACTED_META_TOKEN]'],
+  [/\d{6,}:[A-Za-z0-9_-]{30,}/g, '[REDACTED_TELEGRAM_TOKEN]'],
   [/\bya29\.[A-Za-z0-9._-]{20,}/g, '[REDACTED_GOOGLE_TOKEN]'],
   [/([?&](access_token|token|key|code|client_secret)=)[^&\s]+/gi, '$1[REDACTED]'],
   // key=value / key: value pairs in error messages and bodies (not only query strings)

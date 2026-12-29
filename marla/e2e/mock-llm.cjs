@@ -5,6 +5,7 @@
  * `create_task`; after the tool result it answers with provenance-tagged text.
  */
 const http = require('node:http');
+const { telegram } = require('./mock-telegram.cjs');
 
 /** The panel next to Facebook asks for JSON. It answers with what it was given, so the test sees that it arrived. */
 function forPanel(raw) {
@@ -19,6 +20,8 @@ function forPanel(raw) {
   // What needs opening other pages is an order, as the real model is told.
   const order = /revision de los grupos|abrelos/i.test(asked) ? 'Revisar los grupos de Facebook de la persona que se llaman Revolico y decir si hay comentarios nuevos' : '';
   const publish = /Entra en Facebook[^»"\\]*/.exec(asked)?.[0];
+  const campaign = /Haz una campaña[^»"\\]*/.exec(asked)?.[0];
+  if (campaign) return JSON.stringify({ order: campaign, reply: 'Escribo un texto para cada sitio.', drafts: [] });
   const chats = /[^»"\\]*en (?:el )?Messenger[^»"\\]*/.exec(asked)?.[0].replace(/^[\s\S]*[:«]\s*/, '');
   const whatsapp = /\[wa\][^»"\\]*/.exec(asked)?.[0];
   if (whatsapp) return JSON.stringify({ order: whatsapp, reply: 'Voy a tu WhatsApp.', drafts: [] });
@@ -50,6 +53,11 @@ function forMissions(body) {
   const plan = (title, steps, unsupported = []) => JSON.stringify({ title, understanding: `Quieres: ${title}.`, steps, unsupported });
   if (system.includes('planificadora de Juanita')) {
     const errand = ask.slice(ask.lastIndexOf('Encargo'));
+    // One step for each place that they named, with a writer that is not needed.
+    if (/campaña/.test(errand)) {
+      const code = (name) => new RegExp(`(\\w\\d+) = ${name}`).exec(ask)?.[1] ?? '';
+      return plan('Campaña', [step('think', 'Escribir el anuncio'), step('publish_facebook', 'Publicar en el grupo', { connector: code('Ventas de prueba') }), step('publish_telegram', 'Publicar en el canal', { connector: code('.*Dulces de prueba') })]);
+    }
     if (/\[wa\]/.test(errand)) {
       const [, who, text] = /[Dd]ile a (.+?) que (.+?)(?:\n|$)/.exec(errand) ?? [];
       const [, tidied] = /[Aa]rchiva el chat de (.+?)(?:\n|$)/.exec(errand) ?? [];
@@ -85,6 +93,11 @@ function forMissions(body) {
       );
     if (/Escríbeles/.test(ask)) return plan('Preguntar a la tienda', [step('browse', 'Escribir a la tienda', { url, level: 'execute' })]);
     return plan('Lavadoras de la tienda', [step('browse', 'Buscar las lavadoras', { url, level: 'read' }), step('think', 'Ordenarlas por precio')]);
+  }
+  if (system.includes('escribes una campaña')) {
+    const what = /(galletas|flanes|tartas)[^\n]*? a (\d+) pesos/i.exec(ask);
+    const versions = [...ask.matchAll(/^(s\d+) = (.*)$/gm)].map(([, place, line]) => ({ place, text: `Para el ${/^\W*canal/i.test(line) || /canal de Telegram/.test(line) ? 'canal' : /estado de WhatsApp/.test(line) ? 'estado' : 'grupo'}: ${what[1].toLowerCase()} a ${what[2]} pesos.` }));
+    return JSON.stringify({ missing: '', versions });
   }
   // What it was given, so that the test sees what reached the AI and what did not.
   if (system.includes('mirar su propio WhatsApp')) return JSON.stringify({ text: ask.slice(ask.indexOf('<chats>') + 8, ask.indexOf('</chats>')).trim().replace(/\n+/g, ' / ') });
@@ -182,6 +195,7 @@ http
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(JSON.stringify(obj));
       };
+      if (req.url.startsWith('/telegram/')) return telegram(req, res, raw);
       if (req.method === 'GET' && req.url.endsWith('/models')) return send({ data: [{ id: 'mock-model' }] });
       if (req.method === 'POST' && req.url.startsWith('/v1/messages')) return anthropic(JSON.parse(raw || '{}'), req, res);
       if (req.method !== 'POST' || !req.url.endsWith('/chat/completions')) {

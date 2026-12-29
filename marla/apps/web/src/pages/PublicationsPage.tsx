@@ -8,9 +8,10 @@ import { mediaAddress } from '../lib/media.ts';
 import { useI18n } from '../i18n/index.tsx';
 import type { Approval, Conversation, Destination, Publication } from '../lib/types.ts';
 import { When } from '../components/common.tsx';
+import { NewCampaign } from '../components/campaign.tsx';
 import { FacebookAutoCard } from '../components/facebookAuto.tsx';
 import { PhotoButtons, PhotoTray, usePhotos } from '../components/photos.tsx';
-import { DestinationSelect, keyOf, PublicationBadge, PublicationCard, publicationIdOf, useDestinations } from '../components/publication.tsx';
+import { DestinationSelect, keyOf, placesOf, PublicationBadge, PublicationCard, publicationIdOf, useDestinations } from '../components/publication.tsx';
 import { Button, Card, EmptyState, ErrorState, Field, PageHeader, Spinner, Tabs } from '../components/ui.tsx';
 
 type Tab = 'open' | 'published';
@@ -20,6 +21,7 @@ export default function PublicationsPage() {
   const [params, setParams] = useSearchParams();
   const opened = params.get('id');
   const wanted = params.get('new');
+  const campaign = params.has('campaign');
   const list = useQuery({ queryKey: ['publications'], queryFn: () => api<Publication[]>('/api/publications') });
   const approvals = useQuery({ queryKey: ['approvals', 'pending'], queryFn: () => api<Approval[]>('/api/approvals?status=pending') });
   const [chosen, setTab] = useState<Tab | null>(null);
@@ -34,15 +36,21 @@ export default function PublicationsPage() {
         title={t('nav.publications')}
         subtitle={t('pub.subtitle')}
         actions={
-          wanted === null ? (
-            <Button variant="primary" onClick={() => setParams({ new: '' })} icon={<Plus className="h-4 w-4" />}>
-              {t('pub.new')}
-            </Button>
+          wanted === null && !campaign ? (
+            <>
+              <Button variant="primary" onClick={() => setParams({ campaign: '' })} icon={<Megaphone className="h-4 w-4" />}>
+                {t('camp.new')}
+              </Button>
+              <Button onClick={() => setParams({ new: '' })} icon={<Plus className="h-4 w-4" />}>
+                {t('pub.new')}
+              </Button>
+            </>
           ) : undefined
         }
       />
       {wanted !== null && <NewPublication key={wanted} place={wanted} onDone={(id) => setParams(id ? { id } : {})} />}
-      {wanted === null && !opened && <FacebookAutoCard />}
+      {campaign && wanted === null && <NewCampaign onCancel={() => setParams({})} />}
+      {wanted === null && !campaign && !opened && <FacebookAutoCard />}
       <Tabs
         value={tab}
         onChange={(next) => {
@@ -92,7 +100,7 @@ function NewPublication({ place, onDone }: { place: string; onDone: (id?: string
   const [picked, setPicked] = useState<Destination | null | undefined>(undefined);
   const [category, setCategory] = useState<ContentCategory>('promotion');
   const photos = usePhotos();
-  const known = places.data && [...places.data.pages, ...places.data.groups, places.data.profile];
+  const known = places.data && placesOf(places.data);
   const destination = picked === undefined ? (known?.find((d) => keyOf(d) === place) ?? null) : picked;
   const media = () => photos.ready.map((x) => ({ id: x.media!.id, caption: x.caption || null, altText: x.altText || null }));
 
@@ -106,7 +114,7 @@ function NewPublication({ place, onDone }: { place: string; onDone: (id?: string
   const ask = useMutation({
     mutationFn: async () => {
       const c = await api<Conversation>('/api/conversations', { body: {} });
-      const where = destination ? ` para ${{ facebook_page: 'mi Página', facebook_group: 'el grupo', facebook_profile: 'mi perfil', other: '' }[destination.type]}${destination.type === 'facebook_profile' ? '' : ` «${destination.name ?? destination.url}»`}` : '';
+      const where = destination ? ` para ${{ facebook_page: 'mi Página', facebook_group: 'el grupo', facebook_profile: 'mi perfil', telegram_channel: 'mi canal de Telegram', other: '' }[destination.type]}${destination.type === 'facebook_profile' ? '' : ` «${destination.name ?? destination.url}»`}` : '';
       await api(`/api/conversations/${c.id}/messages`, { body: { content: `Escribe una publicación${where}. ${text}`, mediaIds: media().map((m) => m.id) } });
       return c.id;
     },

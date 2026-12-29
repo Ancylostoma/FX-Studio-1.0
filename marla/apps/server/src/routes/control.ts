@@ -8,15 +8,16 @@ import { requireAuth, requireExtension } from '../http/auth.ts';
 import { parseWith } from '../http/validate.ts';
 import { approveAndExecute, editApproval, rejectApproval } from '../services/approvals.ts';
 import { audit } from '../services/audit.ts';
-import { authorizationInput, authorizeLike, ON_FACEBOOK, ON_STATUS, ON_WHATSAPP, revokeAuthorization } from '../services/authorizations.ts';
+import { authorizationInput, authorizeLike, ON_FACEBOOK, ON_STATUS, ON_TELEGRAM, ON_WHATSAPP, revokeAuthorization } from '../services/authorizations.ts';
 import { emergencyStop, resumeAutomation } from '../services/automation.ts';
 import { monthTotals, getBudget } from '../services/budget.ts';
 import { groupUrl } from '../services/communities.ts';
 import { devicesOf, publicDevice } from '../services/devices.ts';
 import { autoInput, facebookAuto, turnOff, turnOn } from '../services/facebookAuto.ts';
-import { cancelMission, createMission, missionCosts, pauseMission, readMyGroups, repeatMission, replanMission, reportStep, resumeMission, retryMission, startMission, wakeWaiting } from '../services/missions/index.ts';
+import { campaignInput, cancelMission, createCampaign, createMission, missionCosts, pauseMission, readMyGroups, repeatMission, replanMission, reportStep, resumeMission, retryMission, startMission, wakeWaiting } from '../services/missions/index.ts';
 import { optionsOf, pickGroups } from '../services/missions/choose.ts';
 import { allowMessages, allowSite, forgetMessages, MESSENGER, noAutomation, originsOf, revokeSite, WHATSAPP } from '../services/sites.ts';
+import { allowTelegram, forgetTelegram, telegramInput, telegramState } from '../services/telegram.ts';
 import { allowWhatsapp, forgetWhatsapp, whatsappInput, whatsappState } from '../services/whatsapp.ts';
 import { acceptSuggestion, listSuggestions, muteSuggestions, postponeSuggestion, refreshSuggestions, rejectSuggestion } from '../services/suggestions.ts';
 
@@ -57,13 +58,13 @@ export function controlRoutes(prefix: string, guard: typeof requireAuth | typeof
     app.get(prefix, async (req) => {
       const userId = me(req);
       const open = { userId, status: { notIn: [...MISSION_OVER] } };
-      const [active, recent, approvals, devices, sites, authorizations, suggestions, jobs, schedules, budget, month, auto, whatsapp] = await Promise.all([
+      const [active, recent, approvals, devices, sites, authorizations, suggestions, jobs, schedules, budget, month, auto, whatsapp, telegram] = await Promise.all([
         prisma.mission.findMany({ where: open, include: steps, orderBy: { updatedAt: 'desc' } }),
         prisma.mission.findMany({ where: { userId, status: { in: [...MISSION_OVER] } }, include: steps, orderBy: { finishedAt: 'desc' }, take: 8 }),
         prisma.approval.findMany({ where: { userId, status: 'pending', OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }, orderBy: { createdAt: 'asc' } }),
         devicesOf(userId),
         prisma.sitePermission.findMany({ where: { userId, site: { notIn: [MESSENGER, WHATSAPP] } }, orderBy: { site: 'asc' } }), // these two have their own card
-        prisma.authorization.findMany({ where: { userId, service: { not: ON_FACEBOOK.service }, AND: [{ NOT: { ...ON_WHATSAPP } }, { NOT: { ...ON_STATUS } }], revokedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'desc' } }),
+        prisma.authorization.findMany({ where: { userId, service: { not: ON_FACEBOOK.service }, AND: [{ NOT: { ...ON_WHATSAPP } }, { NOT: { ...ON_STATUS } }, { NOT: { ...ON_TELEGRAM } }], revokedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'desc' } }),
         listSuggestions(userId),
         prisma.browserJob.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: 15, select: { id: true, kind: true, site: true, status: true, error: true, createdAt: true, missionId: true } }),
         prisma.schedule.findMany({ where: { userId, enabled: true, paused: false }, orderBy: { nextRunAt: 'asc' }, take: 6, select: { id: true, name: true, nextRunAt: true, lastStatus: true } }),
@@ -71,6 +72,7 @@ export function controlRoutes(prefix: string, guard: typeof requireAuth | typeof
         monthTotals(userId),
         facebookAuto(userId),
         whatsappState(userId),
+        telegramState(userId),
       ]);
       return {
         stopped: req.user!.automationStopped,
@@ -81,6 +83,7 @@ export function controlRoutes(prefix: string, guard: typeof requireAuth | typeof
         authorizations,
         facebookAuto: auto,
         whatsapp: { ...whatsapp, inChrome: devices.some((d) => originsOf(WHATSAPP).some((o) => d.grantedOrigins.includes(o))) },
+        telegram,
         suggestions,
         mutedSuggestions: req.user!.mutedSuggestions,
         browser: jobs,
@@ -92,6 +95,8 @@ export function controlRoutes(prefix: string, guard: typeof requireAuth | typeof
     /* ------------------------------ Missions ------------------------------ */
     app.get(`${prefix}/missions`, async (req) => view(await prisma.mission.findMany({ where: { userId: me(req) }, include: steps, orderBy: { createdAt: 'desc' }, take: 100 })));
     app.post(`${prefix}/missions`, { config: { rateLimit: { max: 15, timeWindow: '1 minute' } } }, async (req) => ({ id: (await createMission(me(req), { ...parseWith(goal, req.body), origin })).id }));
+    /** The same thing for several places, chosen in a form: nothing to plan, only to write. */
+    app.post(`${prefix}/campaigns`, { config: { rateLimit: { max: 15, timeWindow: '1 minute' } } }, async (req) => ({ id: (await createCampaign(me(req), parseWith(campaignInput, req.body), origin)).id }));
     app.get<Id>(`${prefix}/missions/:id`, async (req) => {
       const m = await prisma.mission.findFirst({ where: { id: req.params.id, userId: me(req) }, include: steps });
       if (!m) throw notFound('Encargo');
@@ -207,6 +212,9 @@ export function controlRoutes(prefix: string, guard: typeof requireAuth | typeof
       return state;
     });
     app.delete(`${prefix}/whatsapp`, async (req) => forgetWhatsapp(me(req), req.ip));
+    /** Their Telegram channels: to publish there what they order without asking each time. Until a date. */
+    app.put(`${prefix}/telegram`, async (req) => allowTelegram(me(req), parseWith(telegramInput, req.body ?? {}), req.ip));
+    app.delete(`${prefix}/telegram`, async (req) => forgetTelegram(me(req), req.ip));
     app.post(`${prefix}/facebook-auto/groups`, async (req) => ({ id: (await readMyGroups(me(req))).id }));
 
     /** The person says how it went. Nothing is noted as "member" without their word. */

@@ -47,6 +47,9 @@ Canvas LMS, GitHub, Gmail + Calendar, Páginas de Meta, MCP remoto con permisos 
 - ✅ WhatsApp Web (extensión 1.8.0, app 0.7.2): permiso aparte y apagado de fábrica; lee, busca, resume, escribe a quien nombras (con fotos) y ordena chats, con topes ([docs/WHATSAPP.md](docs/WHATSAPP.md)). Probado con una imitación.
 - ✅ Estados de WhatsApp (extensión 1.9.0, app 0.7.3): texto y fotos, solo cuando lo ordenas, 3 al día, sin tocar tu privacidad. Probado con una imitación; un estado de texto, confirmado en un WhatsApp real.
 - ✅ Varias cosas a la vez (extensión 1.10.0): trabaja en su propia ventana, sin quitarte la tuya; un mensaje de WhatsApp sale mientras lee Facebook; el panel acepta otra orden sin esperar a la primera. Probado con imitaciones.
+- ✅ Campañas (extensión 1.10.1, app 0.7.4): una orden o un formulario, un texto para cada sitio y un solo visto bueno; Telegram por su API oficial de bots ([docs/CAMPANAS.md](docs/CAMPANAS.md)). Probado con imitaciones.
+- ⏳ Un bot y un canal reales de Telegram.
+- ⏳ Compartir desde Android y biblioteca con vídeos; después marca, plantillas y calendario; después vídeos; Instagram y YouTube cuando haya un servidor público.
 - ⏳ Ver en un Windows real cuándo queda tapada su ventana.
 - ⏳ web.whatsapp.com real.
 - ⏳ facebook.com real y una Página real de pruebas.

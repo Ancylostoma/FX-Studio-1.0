@@ -16,8 +16,10 @@ type Place = z.infer<typeof destinationInput>;
 async function findPlace(userId: string, words: string, d: { type: Place['type']; name?: string; url?: string }): Promise<{ place: Place | null; doubt?: string }> {
   if (d.type === 'facebook_profile') return { place: { type: d.type } };
   if (d.type === 'other') return { place: { type: d.type, name: d.name } };
-  const { pages, groups, errors } = await listDestinations(userId);
-  const known: Place[] = d.type === 'facebook_page' ? pages : groups;
+  const { pages, groups, telegram, errors } = await listDestinations(userId);
+  const known: Place[] = { facebook_page: pages, facebook_group: groups, telegram_channel: telegram }[d.type];
+  // "Mi canal": there is only one.
+  if (d.type === 'telegram_channel' && telegram.length === 1) return { place: telegram[0]! };
   const wanted = d.type === 'facebook_group' && d.url ? groupUrl(d.url) : null;
   if (d.url && d.type === 'facebook_group' && !wanted) return { place: null, doubt: 'Ese enlace no es de un grupo de Facebook.' };
   if (wanted) return { place: { type: d.type, name: d.name, url: wanted } };
@@ -28,9 +30,9 @@ async function findPlace(userId: string, words: string, d: { type: Place['type']
   const said = found.length === 1 && d.type === 'facebook_group' ? meant(found[0]!, words, named) : null;
   if (said) found = said.groups;
   if (found.length === 1) return { place: found[0]! };
-  const kind = d.type === 'facebook_page' ? 'Páginas' : 'grupos';
+  const kind = { facebook_page: 'Páginas', facebook_group: 'grupos', telegram_channel: 'canales de Telegram' }[d.type];
   if (found.length > 1) return { place: null, doubt: said?.all ? `Son varios (${found.map((f) => f.name).join(', ')}) y los quiere todos: para publicar en todos usa start_mission.` : `Hay varios: ${found.slice(0, 12).map((f) => f.name).join(', ')}. Pregúntale en cuál, con esos nombres.` };
-  return { place: null, doubt: `${wordsOf(name).length ? `No encuentro «${d.name}» entre sus ${kind}` : `No tiene ${kind} en Juanita`}${known.length ? ` (${known.map((k) => k.name).slice(0, 10).join(', ')})` : ''}. ${errors[0] ?? (d.type === 'facebook_page' ? 'Se conectan en Conexiones.' : 'Si es un grupo suyo, usa start_mission: mira sus grupos y publica. O pídele el enlace.')}` };
+  return { place: null, doubt: `${wordsOf(name).length ? `No encuentro «${d.name}» entre sus ${kind}` : `No tiene ${kind} en Juanita`}${known.length ? ` (${known.map((k) => k.name).slice(0, 10).join(', ')})` : ''}. ${errors[0] ?? (d.type !== 'facebook_group' ? 'Se conectan en Conexiones.' : 'Si es un grupo suyo, usa start_mission: mira sus grupos y publica. O pídele el enlace.')}` };
 }
 
 export const listPhotos: AgentTool = {
@@ -56,11 +58,11 @@ export const preparePublication: AgentTool = {
   def: {
     name: 'prepare_publication',
     description:
-      'Prepara una publicación de Facebook (Página, grupo o perfil) con su texto y sus fotos, y la enseña a la persona en la conversación. Con intent "draft" se queda en borrador; "prepare" la deja escrita en Facebook si se hace por el navegador; "publish" la publica: sale sola si la persona activó «Facebook automático», y si no, espera su visto bueno. Para cambiar una que ya existe, pasa su publicationId.',
+      'Prepara UNA publicación para un sitio de Facebook (Página, grupo o perfil) o un canal de Telegram, con su texto y sus fotos, y la enseña a la persona en la conversación. Con intent "draft" se queda en borrador; "prepare" la deja escrita en Facebook si se hace por el navegador; "publish" la publica: sale sola si la persona activó «Facebook automático» (o su permiso de Telegram), y si no, espera su visto bueno. Para lo mismo en varios sitios usa start_mission, que hace una campaña. Para cambiar una que ya existe, pasa su publicationId.',
     inputSchema: obj(
       {
         text: { type: 'string', description: 'Texto completo y final, con sus párrafos y emojis' },
-        destination: obj({ type: { type: 'string', enum: [...DESTINATION_TYPES] }, name: { type: 'string', description: 'Nombre de la Página o del grupo, como lo dijo la persona' }, url: { type: 'string', description: 'Enlace del grupo, si lo dio' } }, ['type']),
+        destination: obj({ type: { type: 'string', enum: [...DESTINATION_TYPES] }, name: { type: 'string', description: 'Nombre de la Página, del grupo o del canal, como lo dijo la persona' }, url: { type: 'string', description: 'Enlace del grupo, si lo dio' } }, ['type']),
         intent: { type: 'string', enum: ['draft', 'prepare', 'publish'] },
         category: { type: 'string', enum: [...CONTENT_CATEGORIES], description: 'promotion = vende u ofrece algo' },
         photos: {

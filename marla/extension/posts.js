@@ -101,7 +101,8 @@ export const destinationOf = (place) =>
   place?.type === 'facebook_group' ? { type: place.type, name: place.name, url: `https://www.facebook.com/groups/${place.id}` } : place?.type === 'facebook_profile' ? { type: place.type, name: 'Mi perfil' } : null;
 
 /** Whether it was sent and nobody knows yet how it ended. */
-const maybeOut = (x) => x.mode === 'publish' && x.way === 'browser' && Boolean(x.attemptedAt) && ['user_assistance_required', 'partially_completed'].includes(x.status);
+const inTelegram = (x) => x.destination?.type === 'telegram_channel';
+const maybeOut = (x) => x.mode === 'publish' && (x.way === 'browser' || inTelegram(x)) && Boolean(x.attemptedAt) && ['user_assistance_required', 'partially_completed'].includes(x.status);
 
 const shown = new Map();
 /** Juanita says that a publication changed: whoever is showing it asks for it again. */
@@ -129,7 +130,7 @@ export function publicationCard(first, { then, published } = {}) {
   function options() {
     const value = keyOf(now.destination);
     if (now.destination && !places.some((d) => keyOf(d) === value)) places.unshift(now.destination);
-    where.replaceChildren(el('option', { value: '', text: 'Elige dónde…' }), ...places.map((d) => el('option', { value: keyOf(d), text: `${{ facebook_page: 'Página', facebook_group: 'Grupo' }[d.type] ?? 'Perfil'}: ${d.name ?? d.url}` })));
+    where.replaceChildren(el('option', { value: '', text: 'Elige dónde…' }), ...places.map((d) => el('option', { value: keyOf(d), text: `${{ facebook_page: 'Página', facebook_group: 'Grupo', telegram_channel: 'Telegram' }[d.type] ?? 'Perfil'}: ${d.name ?? d.url}` })));
     where.value = value;
   }
 
@@ -183,7 +184,7 @@ export function publicationCard(first, { then, published } = {}) {
     badge.textContent = status === 'publishing' && now.mode === 'prepare' ? 'Preparándola en Facebook…' : status === 'partially_completed' && asked ? 'Enviada al administrador' : STATUS[status];
     badge.className = `badge ${TONE[status] ?? ''}`;
     for (const i of [text, where, ...photos.node.querySelectorAll('button')]) i.disabled = busy || over || asked;
-    const words = now.error ?? now.note ?? (over ? (SEEN[now.verifiedBy] ?? '') : c?.reason ?? (now.destination ? '' : 'Elige dónde publicarla.'));
+    const words = now.error ?? now.note ?? (over ? (now.verifiedBy === 'api' && inTelegram(now) ? 'Telegram la aceptó.' : (SEEN[now.verifiedBy] ?? '')) : c?.reason ?? (now.destination ? '' : 'Elige dónde publicarla.'));
     Object.assign(note, { textContent: words, className: `small ${now.error ? 'bad' : now.note ? 'warn' : over ? 'good' : ''}` });
     const warnings = [...new Set(now.media.flatMap((m) => m.warnings ?? []))];
     if (warnings.length && !over) note.textContent += ` ${warnings.join(' ')}`;
@@ -203,7 +204,7 @@ export function publicationCard(first, { then, published } = {}) {
         fix(),
       ],
       !over && button('Copiar', () => navigator.clipboard.writeText(text.value), 'quiet'),
-      over && now.postUrl?.startsWith('https://') && button('Verla en Facebook', () => chrome.tabs.create({ url: now.postUrl })),
+      over && now.postUrl?.startsWith('https://') && button(inTelegram(now) ? 'Verla en Telegram' : 'Verla en Facebook', () => chrome.tabs.create({ url: now.postUrl })),
     ].flat().filter(Boolean));
     if (over) published?.(now);
   }
@@ -223,7 +224,7 @@ export function publicationCard(first, { then, published } = {}) {
   draw();
   void (async () => {
     const [d, checked] = await Promise.all([get('destinations'), now.destination && !BUSY.includes(now.status) && now.status !== 'published' ? call(`publications/${now.id}/check`, { body: {} }) : null]);
-    places = [...d.pages, ...d.groups, d.profile];
+    places = [...d.pages, ...d.groups, d.profile, ...(d.telegram ?? [])];
     if (checked) now = checked;
     options();
     draw();

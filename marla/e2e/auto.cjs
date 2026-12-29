@@ -12,7 +12,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium, devices } = require('playwright');
-const { copyExtension, launch, openPanel, run, signIn, signOf, workerOf } = require('./browser.cjs');
+const { copyExtension, launch, openPanel, run, sameSession, signIn, signOf, workerOf } = require('./browser.cjs');
 const { comment, file, folded, myGroups, notifications, page, PLACES, relevant, signIn: signInPage } = require('./facebook-page.cjs');
 
 const BASE = process.env.E2E_BASE_URL || 'http://localhost:8790';
@@ -188,7 +188,7 @@ run('Automatic Facebook test', async (dir, after) => {
   after(() => mobile.close());
   const phone = await (await mobile.newContext({ ...devices['Pixel 7'], locale: 'es-ES' })).newPage();
   phone.setDefaultTimeout(20_000);
-  await signIn(phone, BASE);
+  await sameSession(phone, ctx, BASE);
   const order = async (text, photo) => {
     await phone.goto(`${BASE}/#/assistant`);
     await phone.getByRole('button', { name: 'Nueva conversación' }).first().click();

@@ -57,21 +57,33 @@ export function groupsNamed<T extends Named>(name: string, groups: T[], all = fa
   return groups.filter((g) => wordsOf(g.name).length > 0 && wordsOf(g.name).every((n) => wanted.some((w) => same(w, n))));
 }
 
-/** The words of a text that name this group: in each line, the ones that go together. "Pokemon… en La Habana" is two things. */
-function heard(g: Named, text: string, way: (a: string, b: string) => boolean): string[] {
+type Way = (a: string, b: string) => boolean;
+/** Words that go together, and where they are in the line. */
+interface Run {
+  words: string[];
+  from: number;
+  to: number;
+}
+/** The words of a line that name this group, by the ones that go together. "Pokemon… en La Habana" is two things. */
+function runs(g: Named, line: string, way: Way): Run[] {
   const names = wordsOf(g.name);
+  const found: Run[] = [];
+  tokens(line).forEach((w, i) => {
+    if (w.length < 2 || FILLER.has(w) || !names.some((n) => way(w, n))) return;
+    const near = found.at(-1);
+    if (near && i - near.to <= 3) Object.assign(near, { words: [...new Set([...near.words, w])], to: i });
+    else found.push({ words: [w], from: i, to: i });
+  });
+  return found;
+}
+/** The words of a text that name this group. The ones that were said to name another one whole are of that one. */
+function heard(g: Named, text: string, way: Way, others: Named[]): string[] {
   return text.split('\n').flatMap((line) => {
-    const all = tokens(line);
-    let best: string[] = [];
-    let now: string[] = [];
-    let last = -9;
-    all.forEach((w, i) => {
-      if (w.length < 2 || FILLER.has(w) || !names.some((n) => way(w, n))) return;
-      now = i - last <= 3 ? [...new Set([...now, w])] : [w];
-      last = i;
-      if (now.length > best.length) best = now;
-    });
-    return best;
+    const mine = runs(g, line, way);
+    const whole = (o: Named) => runs(o, line, same).filter((r) => wordsOf(o.name).every((n) => r.words.some((w) => same(w, n))));
+    const taken = mine.length > 1 ? others.filter((o) => o !== g && wordsOf(o.name).length > 1).flatMap(whole) : [];
+    const free = mine.filter((r) => !taken.some((t) => r.from >= t.from && r.to <= t.to));
+    return (free.length ? free : mine).reduce<string[]>((best, r) => (r.words.length > best.length ? r.words : best), []);
   });
 }
 
@@ -90,7 +102,7 @@ export interface Meant<T> {
 export function meant<T extends Named>(picked: T, text: string, groups: T[]): Meant<T> | null {
   if (picked.url && text.includes(picked.url)) return { name: picked.name, groups: [picked], all: false };
   for (const way of WAYS) {
-    const said = heard(picked, text, way);
+    const said = heard(picked, text, way, groups);
     if (!said.length) continue;
     const all = speaksOfSeveral(text, said);
     const fit = groups.filter((g) => said.every((w) => wordsOf(g.name).some((n) => way(w, n))));

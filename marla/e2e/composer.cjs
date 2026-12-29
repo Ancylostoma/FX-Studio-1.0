@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium, devices } = require('playwright');
-const { copyExtension, html, launch, openPanel, run, serve, signIn, workerOf } = require('./browser.cjs');
+const { copyExtension, html, launch, openPanel, run, serve, sameSession, signIn, workerOf } = require('./browser.cjs');
 const { file, page, PLACES } = require('./facebook-page.cjs');
 
 const BASE = process.env.E2E_BASE_URL || 'http://localhost:8790';
@@ -233,7 +233,7 @@ run('Facebook composer test', async (dir, after) => {
   after(() => mobile.close());
   const phone = await (await mobile.newContext({ ...devices['Pixel 7'], locale: 'es-ES' })).newPage();
   phone.setDefaultTimeout(15_000);
-  await signIn(phone, BASE);
+  await sameSession(phone, ctx, BASE);
   await phone.goto(`${BASE}/#/assistant`);
   await phone.getByRole('button', { name: 'Nueva conversación' }).first().click();
   const gallery = phone.waitForEvent('filechooser');

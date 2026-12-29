@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { MISSION_OVER, type MissionStatus } from '@marla/shared';
+import { MISSION_OVER, type MissionStatus, type StepKind } from '@marla/shared';
 import { AlertTriangle, Check, Circle, CircleDot, ExternalLink, Minus, X } from 'lucide-react';
 import { api, errMsg } from '../lib/api.ts';
 import { wakeExtension } from '../lib/extension.ts';
@@ -96,6 +96,9 @@ function StepIcon({ s }: { s: MissionStep }) {
   return <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${tone}`} aria-label={t(`mis.step.${s.status === 'completed' || s.status === 'failed' || s.status === 'created' ? s.status : pending(s) ? 'now' : 'skipped'}`)} />;
 }
 
+/** Through what the service offers for programs, without the browser. */
+const OFFICIAL: StepKind[] = ['publish_page', 'publish_telegram'];
+
 function Steps({ steps, skip, onSkip, full }: { steps: MissionStep[]; skip?: string[]; onSkip?: (ids: string[]) => void; full?: boolean }) {
   const { t } = useI18n();
   return (
@@ -103,7 +106,7 @@ function Steps({ steps, skip, onSkip, full }: { steps: MissionStep[]; skip?: str
       {steps.map((s) => {
         const text = (
           <span className="min-w-0 break-words">
-            {s.title} <span className="text-xs text-slate-500">({s.input.site === 'web.whatsapp.com' ? t('mis.whatsapp') : !s.input.site && s.level !== 'manual' ? t('mis.inside') : `${s.input.site ? `${s.input.site}: ` : ''}${t(`mis.level.${s.level}` as MessageKey)}`})</span>
+            {s.title} <span className="text-xs text-slate-500">({s.input.site === 'web.whatsapp.com' ? t('mis.whatsapp') : OFFICIAL.includes(s.kind) ? t('mis.official') : s.kind === 'publish_facebook' ? t('mis.inFacebook') : !s.input.site && s.level !== 'manual' ? t('mis.inside') : `${s.input.site ? `${s.input.site}: ` : ''}${t(`mis.level.${s.level}` as MessageKey)}`})</span>
           </span>
         );
         return (

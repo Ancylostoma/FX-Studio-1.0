@@ -6,6 +6,7 @@ import { checkGithub } from './github.ts';
 import { checkGoogle } from './google.ts';
 import { checkFacebookPages } from './facebook.ts';
 import { mcpHealth } from './mcp.ts';
+import { checkTelegram } from './telegram.ts';
 import { oauthConfigured } from './oauth.ts';
 import { config } from '../config.ts';
 
@@ -82,6 +83,16 @@ export function connectorCatalog(): ConnectorType[] {
       docsUrl: 'https://developers.facebook.com/documentation/pages-api',
     },
     {
+      type: 'telegram',
+      name: 'Telegram',
+      description: 'Publica textos y fotos en tus canales y grupos de Telegram con un bot tuyo, por la vía oficial.',
+      maturity: 'tested_mock',
+      authModes: ['token'],
+      requirements: ['La clave de un bot tuyo: en Telegram, abre @BotFather y manda /newbot', 'Poner ese bot de administrador en tu canal, con permiso para publicar mensajes'],
+      limitations: ['El bot no entra en tu cuenta ni lee tus chats: solo escribe donde tú lo pongas.', 'Con fotos caben 1024 letras; sin fotos, 4096.', 'Telegram no deja que un bot vuelva a leer un canal: de cada publicación queda el número que da al aceptarla.'],
+      docsUrl: 'https://core.telegram.org/bots/api',
+    },
+    {
       type: 'canva',
       name: 'Canva',
       description: 'Busca y lee tus diseños, y crea o exporta diseños con tu aprobación. Usa el servidor oficial de Canva para asistentes.',
@@ -151,6 +162,8 @@ export async function runConnectorCheck(c: ConnectorAccount): Promise<ConnectorC
       return checkGoogle(c);
     case 'facebook_pages':
       return checkFacebookPages(c);
+    case 'telegram':
+      return checkTelegram(c);
     case 'mcp': {
       const h = await mcpHealth(c);
       return { ok: h.ok, summary: h.ok ? 'Servidor MCP accesible' : `Error: ${h.error}`, items: [], changes: [] };

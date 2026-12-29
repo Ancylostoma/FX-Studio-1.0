@@ -171,6 +171,25 @@ export interface WhatsappAccess {
   inChrome: boolean;
 }
 
+/** Publishing in their Telegram without asking each time. */
+export interface TelegramAccess {
+  on: boolean;
+  perDay: number;
+  expiresAt: string | null;
+  usedToday: number;
+  maxPerDay: number;
+  /** Channels where the bot may write. */
+  chats: number;
+}
+export interface TelegramChat {
+  id: string;
+  title: string;
+  kind: 'channel' | 'group';
+  username: string | null;
+  /** Whether the bot may write there. */
+  can: boolean;
+}
+
 export interface ControlOverview {
   stopped: boolean;
   missions: Mission[];
@@ -179,6 +198,8 @@ export interface ControlOverview {
   sites: SiteAccess[];
   authorizations: Authorization[];
   whatsapp: WhatsappAccess;
+  /** Missing when the server is older than the app. */
+  telegram?: TelegramAccess;
   suggestions: Suggestion[];
   mutedSuggestions: SuggestionType[];
   browser: { id: string; kind: string; site: string; status: string; error: string | null; createdAt: string }[];
@@ -418,7 +439,7 @@ export interface DestinationCheck {
   way: 'api' | 'browser' | 'by_hand';
   ready: boolean;
   reason: string;
-  fix: 'connect_page' | 'page_actions' | 'connect_extension' | 'update_extension' | 'open_computer' | 'resume_browser' | null;
+  fix: 'connect_page' | 'connect_telegram' | 'page_actions' | 'connect_extension' | 'update_extension' | 'open_computer' | 'resume_browser' | null;
   needsComputer: boolean;
   media: boolean;
 }
@@ -445,6 +466,8 @@ export interface Publication {
   updatedAt: string;
 }
 export interface Destinations {
+  /** `missing`: the bot may not write there. Not there when the server is older than the app. */
+  telegram?: (Destination & { missing?: string[] })[];
   pages: Destination[];
   groups: Destination[];
   profile: Destination;

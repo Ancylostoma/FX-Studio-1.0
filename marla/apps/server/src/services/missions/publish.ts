@@ -1,31 +1,47 @@
 import { asObject, prisma } from '../../db.ts';
+import { permissionsOf } from '../../connectors/base.ts';
+import { graphClient } from '../../connectors/facebook.ts';
 import { AppError } from '../../lib/errors.ts';
 import { isOnline } from '../devices.ts';
-import { createPublication, letGo, proposePublication } from '../publications.ts';
+import { createPublication, letGo, proposePublication, publishNow } from '../publications.ts';
+import { versionFor } from './campaign.ts';
 import type { StepInput } from './plan.ts';
 import type { StepContext, StepOutput, StepResult } from './types.ts';
 
-/* A step that publishes in one of the person's groups or in their profile. The publication is an ordinary one
- * (publications.ts): it has its card, its limits and its checks. The step asks for it once and then waits. */
+/* A step that publishes in one of the person's groups, in their profile, in a Page or in a Telegram channel. The
+ * publication is an ordinary one (publications.ts): it has its card, its limits and its checks. The step asks for it
+ * once and then waits. In a campaign they have already said yes to this very text. */
 
 const WAIT_MS = 72 * 3600_000;
 /** What Facebook puts in the way is the same in the next group: it is not tried again there. */
 const BLOCKED = /^Facebook (ha puesto un l[ií]mite|pide)/;
 
-export async function publishFacebook(ctx: StepContext): Promise<StepResult> {
+/** The only Page of an account. With several, somebody has to say which. */
+async function pageOf(userId: string, connectorId = ''): Promise<NonNullable<StepInput['to']> | string> {
+  const c = await prisma.connectorAccount.findFirst({ where: { id: connectorId, userId } });
+  if (!c || !permissionsOf(c).action) return 'La Página ya no está conectada o no tiene permiso de acciones.';
+  const pages = await graphClient(c).pages();
+  if (pages.length !== 1) return pages.length ? `${c.label} tiene ${pages.length} Páginas y no sé en cuál publicar. Dímelo en el chat.` : 'La cuenta no tiene ninguna Página.';
+  return { type: 'facebook_page', id: pages[0]!.id, name: pages[0]!.name, url: `https://www.facebook.com/${pages[0]!.id}`, connectorId: c.id };
+}
+
+export async function publishPost(ctx: StepContext): Promise<StepResult> {
   const { mission: m, step } = ctx;
-  const to = asObject<StepInput>(step.input).to!;
+  const input = asObject<StepInput>(step.input);
+  const version = versionFor(m, step);
   const asked = asObject<{ asked?: boolean }>(step.state).asked;
 
   let p = await prisma.publication.findFirst({ where: { stepId: step.id, userId: m.userId }, orderBy: { createdAt: 'desc' } });
   if (!p) {
     const written = m.steps.filter((s) => s.position < step.position && s.kind === 'think' && s.output).at(-1);
-    const text = (written?.output as unknown as StepOutput | undefined)?.text;
+    const text = version?.text ?? (written?.output as unknown as StepOutput | undefined)?.text;
+    const to = input.to ?? (await pageOf(m.userId, input.connectorId));
     if (!text) return { is: 'failed', error: 'No hay ningún texto preparado para publicar.' };
+    if (typeof to === 'string') return { is: 'failed', error: to };
     let place = to;
     if (to.type === 'facebook_group' && !to.url) return { is: 'failed', error: 'No sé en qué grupo publicarlo. Dímelo por su nombre o pega su enlace.' };
     // The group may have been deleted from the list since the plan was made: its address is enough.
-    if (place.id && !(await prisma.facebookGroup.count({ where: { id: place.id, userId: m.userId } }))) place = { ...place, id: undefined };
+    if (to.type === 'facebook_group' && place.id && !(await prisma.facebookGroup.count({ where: { id: place.id, userId: m.userId } }))) place = { ...place, id: undefined };
     p = await createPublication(m.userId, { text, destination: place, media: m.photos.map((id) => ({ id })), conversationId: m.conversationId }, 'agent', { missionId: m.id, stepId: step.id });
   }
   const where = p.destinationName ?? 'Facebook';
@@ -33,10 +49,13 @@ export async function publishFacebook(ctx: StepContext): Promise<StepResult> {
   const resting = ['draft_created', 'media_ready', 'failed'].includes(p.status);
   if (resting && !asked) {
     const blocked = await prisma.publication.findFirst({ where: { missionId: m.id, status: 'failed', id: { not: p.id }, updatedAt: { gt: m.startedAt ?? m.createdAt } }, orderBy: { updatedAt: 'desc' } });
-    if (blocked?.error && BLOCKED.test(blocked.error)) return { is: 'failed', error: `No lo intenté en ${where}: ${blocked.error}` };
+    if (p.destinationType !== 'telegram_channel' && blocked?.error && BLOCKED.test(blocked.error)) return { is: 'failed', error: `No lo intenté en ${where}: ${blocked.error}` };
+    // What they wrote or left by hand in its card since then is no longer what they approved here.
+    const cleared = version?.cleared === 'person' && p.text === version.text;
     try {
-      const r = await proposePublication(m.userId, p.id, { words: m.words, why: `Es parte de «${m.title}».` });
-      if (!r.approval) return { is: 'failed', error: r.check.reason };
+      if (cleared) await publishNow(m.userId, p.id);
+      const r = cleared ? { approval: true, check: null } : await proposePublication(m.userId, p.id, { words: m.words, why: `Es parte de «${m.title}».` });
+      if (!r.approval) return { is: 'failed', error: r.check!.reason };
     } catch (err) {
       // Already out, too many for today, everything stopped… None of it changes by trying again in a while.
       if (err instanceof AppError && err.statusCode < 500) return { is: 'failed', error: err.message };
@@ -55,7 +74,7 @@ export async function publishFacebook(ctx: StepContext): Promise<StepResult> {
   const out = (text: string, verified: boolean | null): StepResult => ({ is: 'done', verified, output: { text, items: p.postUrl ? [{ title: `Ver la publicación en ${where}`, url: p.postUrl }] : [] } });
   switch (p.status) {
     case 'published':
-      return out(`Publicado en ${where}.${p.verifiedBy === 'screen' ? ' La vi publicada en tu navegador.' : p.verifiedBy === 'api' ? ' Meta la muestra publicada.' : ''}${p.note ? ` ${p.note}` : ''}`, p.verifiedBy !== null);
+      return out(`Publicado en ${where}.${p.verifiedBy === 'screen' ? ' La vi publicada en tu navegador.' : p.verifiedBy === 'api' ? (p.destinationType === 'telegram_channel' ? ' Telegram la aceptó.' : ' Meta la muestra publicada.') : ''}${p.note ? ` ${p.note}` : ''}`, p.verifiedBy !== null);
     case 'partially_completed':
       return p.way === 'browser' ? out(`Enviada a ${where}. Todavía no se ve: la tiene que aprobar un administrador del grupo.`, null) : { is: 'failed', error: p.error ?? 'No salió completa.' };
     case 'user_assistance_required':

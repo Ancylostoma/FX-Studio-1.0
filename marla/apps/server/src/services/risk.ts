@@ -37,6 +37,8 @@ export function scopeOf(a: Pick<Approval, 'action' | 'payload' | 'destination'>)
     case 'whatsapp.send':
     case 'whatsapp.status':
       return { service: 'web.whatsapp.com', action: a.action, target: a.destination };
+    case 'telegram.publish':
+      return { service: 'telegram', action: a.action, target: s('chatId') };
     case 'browser.press':
       return { service: s('site'), action: `${a.action}:${plain(s('button'))}`, target: pathOf(s('page')) };
     default:
@@ -59,8 +61,11 @@ export function riskOf(action: string, payload: Record<string, unknown>): Risk {
     case 'facebook_browser.publish':
     case 'whatsapp.send':
     case 'whatsapp.status':
+    case 'telegram.publish':
     case 'github.comment':
       return 'execute';
+    case 'campaign.publish':
+      return 'sensitive'; // several places at once: each campaign is approved on its own
     case 'custom_rest.request':
       return String(payload.method).toUpperCase() === 'DELETE' || isSensitiveLabel(String(payload.path).replace(/\W+/g, ' ')) ? 'sensitive' : 'execute';
     case 'mcp.call':

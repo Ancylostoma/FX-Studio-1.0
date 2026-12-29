@@ -15,10 +15,10 @@ const plain = (s: string) =>
     .replace(/\bpubli(?:cq|qc|ck|k|cc|qq)u?(?=[aeiou])/g, 'publiqu')
     .replace(/\bpubliqu?(?=[ao])/g, 'public');
 
-/** "publica", "publícala", "publicar", "que lo publiques", "súbelo", "postéalo"… and not "una publicación". */
-const PUBLISH = /\b(publi(c(a|ar|as|ad|alo|ala|alos|alas|arlo|arla|arlos|arlas|ame|amelo|amela)|que|ques|quen|quelo|quela)|poste(a|ar|alo|ala|arlo|arla|es)|sub(e|ir|as)(lo|la|los|las)?|publish|post (it|this|that|to|on|in))\b/;
+/** "lanza la campaña", "publica", "publícala", "publicar", "que lo publiques", "súbelo", "postéalo"… and not "una publicación". */
+const PUBLISH = /\b(publi(c(a|ar|as|ad|alo|ala|alos|alas|arlo|arla|arlos|arlas|ame|amelo|amela)|que|ques|quen|quelo|quela)|poste(a|ar|alo|ala|arlo|arla|es)|sub(e|ir|as)(lo|la|los|las)?|lanz(a|ar|ame|es)( \w+){0,3} campana|publish|launch|post (it|this|that|to|on|in))\b/;
 /** "sin preguntarme publica" is an order, not the opposite. */
-const NOT_YET = /\b(no|sin|antes de|nunca|not|don'?t|before)(?! (me |yo |tu |que |lo )*(pregunt|pid|ped|esper|interv|consult|aprob|confirm|avis|molest|ask|wait))( \w+){0,2} (publi[cq]|poste|sub(ir|as|irl)|publish|post)/;
+const NOT_YET = /\b(no|sin|antes de|nunca|not|don'?t|before)(?! (me |yo |tu |que |lo )*(pregunt|pid|ped|esper|interv|consult|aprob|confirm|avis|molest|ask|wait))( \w+){0,2} (publi[cq]|poste|sub(ir|as|irl)|lanz|publish|launch|post)/;
 const PREPARE = /\b(prepar(a|ar|es|ala|alo|arla|arlo|amela|amelo)|dej(a|ar|es|ala|alo|arla|arlo|amela|amelo)( \w+){0,3} (list|prepar|escrit)|(escrib(e|ela|elo|irla|irlo)|pon(la|lo|er|erla|erlo)?|abre|rellena) (en|el cuadro)|prepare|ready)/;
 
 export function askedFor(words: string): Intent {
@@ -127,9 +127,22 @@ export const speaksOfStatus = (order: string) => wantsStatus(order) || SOME_STAT
 export const speaksOfChats = (order: string) =>
   /\b(?:chats?|mensaj\w*|convers\w*|escrit[oa]s?|escribio|escribieron|escriben|contest\w*|respond\w*|respuest\w*|quien\w*|le(?:e|er|eme|elos|ido|idos)|pendientes?|nuev[oa]s|dij\w*|dice\w*|busc\w*|resum\w*|messages?|who|unread|said)\b/.test(bare(order));
 const wordsIn = (s: string) => bare(s).split(/[^\p{L}\p{N}]+/u);
+/** Their channel in Telegram, also said only "mi canal". Not a channel of WhatsApp. */
+const TELEGRAM = /\btele?gra[mn]\w*|\btelgram\b|\b(?:mis?|al|el|en|los) canal(?:es)?\b(?! de (?:mi )?(?:wh?a|tv|tele\b|youtube))/;
+export const mentionsTelegram = (order: string) => TELEGRAM.test(bare(order));
+/** Ordered to publish there. For a channel people also say "manda al canal que…". */
+export const ordersTelegram = (order: string) => askedFor(order) === 'publish' || (mentionsTelegram(order) && ordersMessage(order));
+/** The same thing told in several places. Without the ñ it is also a bell: only what is done to a campaign counts. */
+export const speaksOfCampaign = (order: string) =>
+  /campa(?:ñ|n\u0303|ni|ny)a|campaign/i.test(order) || /\b(?:ha(?:z|cer|ga|zme)|lanz\w+|crea\w*|prepar\w+|arm\w+|mont\w+|mi|otra|nueva) (?:una |la |mi |otra )?campana\b(?! de (?:cocina|extracci|humo))/.test(plain(order));
+
+/** Ordered to make one, and not only spoken of: "dame ideas para una campaña" is something else. */
+export const ordersCampaign = (order: string) =>
+  speaksOfCampaign(order) && /\b(?:ha(?:z|cer|ga|cerme|zme)|has|as|lanz\w+|crea\w*|prepar\w+|arm\w+|mont\w+|public\w+|quiero|necesito|organi[zc]\w+|make|create|launch|run|start) (?:me |nos )?(?:una |la |mi |otra |esta |an? |the |my )?(?:nueva |new |gran )?(?:campa(?:n|ni|ny)a|campaign)/.test(plain(order).replace(/\s+/g, ' '));
+
 /** Their status and no other place: nothing of Facebook is named, nor `place`. It must not end up published there. */
 export const onlyStatus = (order: string, place = '') =>
-  wantsStatus(order) && !/\b(face\w*|fb|perfil|muro|biografia|grupos?|paginas?|profile|wall|groups?|pages?)\b/.test(bare(order)) && !wordsIn(place).some((w) => w.length > 3 && wordsIn(order).includes(w));
+  wantsStatus(order) && !/\b(face\w*|fb|perfil|muro|biografia|grupos?|paginas?|profile|wall|groups?|pages?)\b/.test(bare(order)) && !mentionsTelegram(order) && !wordsIn(place).some((w) => w.length > 3 && wordsIn(order).includes(w));
 
 const LOOK = String.raw`\b(?:revis|le[ea]|mir|ver\b|abr[ei]|entra|cheq|busc|resum|hay\b|tengo|quien|que\b|dime|dijo|check|read|open|any)\w*`;
 const LOOKS = new RegExp(String.raw`${LOOK}(?:(?!escrib[ae]|contact|interesad|public)[^.]){0,70}?${WHATSAPP}|${WHATSAPP}(?:(?!escrib[ae]|contact|interesad|public)[^.]){0,40}?${LOOK}`);

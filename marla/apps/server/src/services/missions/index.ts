@@ -1,15 +1,20 @@
 import type { Mission, Prisma } from '../../generated/prisma/client.ts';
-import { MISSION_OVER, type MissionStatus } from '@marla/shared';
+import { z } from 'zod';
+import { CAMPAIGN_PLACES, MAX_PHOTOS, MISSION_OVER, type MissionStatus } from '@marla/shared';
 import { asObject, prisma, isUniqueViolation } from '../../db.ts';
 import { AppError, badRequest, conflict, notFound } from '../../lib/errors.ts';
 import { audit, recordActivity } from '../audit.ts';
 import { cancelJobs } from '../browserJobs.ts';
 import { groupsInText } from '../communities.ts';
+import { listDestinations } from '../destinations.ts';
 import { publishEvent } from '../events.ts';
+import { ownMedia } from '../media.ts';
 import { letGo } from '../publications.ts';
 import { initialNextRun } from '../scheduler.ts';
 import { FACEBOOK } from '../sites.ts';
-import { MY_GROUPS_URL, type StepInput } from './plan.ts';
+import { takeBackCampaigns } from './campaign.ts';
+import { MAX_PLACES, POSTS, stepFor } from './places.ts';
+import { MY_GROUPS_URL, type PlannedStep, type StepInput } from './plan.ts';
 import { OUTSIDE, pause } from './run.ts';
 import type { Item, StepOutput } from './types.ts';
 import { wakeMission } from './wake.ts';
@@ -27,6 +32,9 @@ export interface NewMission {
   words?: string;
   photos?: string[];
   conversationId?: string | null;
+  /** What to do, when they have already chosen it themselves. */
+  steps?: PlannedStep[];
+  title?: string;
 }
 
 export async function createMission(userId: string, input: NewMission): Promise<Mission> {
@@ -37,10 +45,11 @@ export async function createMission(userId: string, input: NewMission): Promise<
   const idempotencyKey = input.key ? `${userId}:${input.key}` : null;
   // Only what the person wrote counts as an order. What Juanita suggests, or worded, does not.
   const words = input.words ?? (input.origin === 'web' || input.origin === 'extension' ? input.goal : null);
+  const ready = input.steps ? { status: 'ready', approvedAt: new Date(), steps: { create: input.steps.map((s, position) => ({ position, kind: s.kind, title: s.title, level: s.level, input: s.input as object })) } } : {};
   try {
-    const m = await prisma.mission.create({ data: { userId, goal: input.goal, title: input.goal.split('\n')[0]!.slice(0, 120), origin: input.origin, words, photos: input.photos ?? [], conversationId: input.conversationId ?? null, idempotencyKey, nextCheckAt: new Date() } });
+    const m = await prisma.mission.create({ data: { userId, goal: input.goal, title: input.title ?? input.goal.split('\n')[0]!.slice(0, 120), origin: input.origin, words, photos: input.photos ?? [], conversationId: input.conversationId ?? null, idempotencyKey, nextCheckAt: new Date(), ...ready } });
     await recordActivity({ userId, missionId: m.id, type: 'mission.created', summary: `Nuevo encargo: ${m.title}` });
-    await publishEvent(userId, { type: 'mission', missionId: m.id, status: 'created' });
+    await publishEvent(userId, { type: 'mission', missionId: m.id, status: m.status as MissionStatus });
     await wakeMission(m.id);
     return m;
   } catch (err) {
@@ -48,6 +57,38 @@ export async function createMission(userId: string, input: NewMission): Promise<
     if (isUniqueViolation(err) && idempotencyKey) return prisma.mission.findUniqueOrThrow({ where: { idempotencyKey } });
     throw err;
   }
+}
+
+export const campaignInput = z.object({
+  about: z.string().trim().min(3, 'Cuéntame qué quieres anunciar').max(4000),
+  photos: z.array(z.string().max(60)).max(MAX_PHOTOS).default([]),
+  places: z
+    .array(z.object({ type: z.enum(CAMPAIGN_PLACES), id: z.string().max(60).nullish() }))
+    .min(1, 'Elige al menos un sitio')
+    .max(MAX_PLACES, `Elige ${MAX_PLACES} sitios como mucho`),
+  key: z.string().max(64).optional(),
+});
+
+/** A campaign from the form: they say what it is about and where. It always shows the texts before anything goes out. */
+export async function createCampaign(userId: string, input: z.infer<typeof campaignInput>, origin: 'web' | 'extension'): Promise<Mission> {
+  await ownMedia(userId, input.photos);
+  const { pages, groups, telegram, profile } = await listDestinations(userId);
+  const mine = [...telegram, ...pages, ...groups, profile];
+  const places = input.places.map((p) => {
+    if (p.type === 'whatsapp_status') return stepFor('status');
+    const place = mine.find((x) => x.type === p.type && (x.id === (p.id ?? null)));
+    if (!place) throw badRequest('Uno de los sitios ya no está. Vuelve a elegirlos.');
+    return stepFor({ type: place.type, name: place.name, ...(place.id ? { id: place.id } : {}), ...(place.url ? { url: place.url } : {}), ...(place.connectorId ? { connectorId: place.connectorId } : {}) });
+  });
+  const posts = places.filter((p, i) => places.findIndex((x) => JSON.stringify(x) === JSON.stringify(p)) === i).sort((a, b) => POSTS.indexOf(a.kind) - POSTS.indexOf(b.kind));
+  return createMission(userId, {
+    goal: input.about,
+    title: `Campaña: ${input.about.split('\n')[0]!}`.slice(0, 120),
+    origin,
+    key: input.key,
+    photos: input.photos,
+    steps: [{ kind: 'campaign', title: 'Escribir la campaña', level: 'read', input: { ask: true } }, ...posts],
+  });
 }
 
 async function own(userId: string, id: string) {
@@ -81,7 +122,7 @@ export async function pauseMission(userId: string, id: string) {
   if (!(await pause({ id, userId }, 'user', 'Lo pausaste tú'))) throw conflict('Este encargo ya no está en marcha.');
   await cancelJobs({ missionId: id }, 'Encargo en pausa');
   // When they resume it, what had not come out is asked for again.
-  if (await letGo({ missionId: id }, 'Pausaste el encargo antes de publicar.')) await prisma.missionStep.updateMany({ where: { missionId: id, kind: 'publish_facebook', status: { notIn: ['completed', 'failed', 'skipped', 'cancelled'] } }, data: { state: {} } });
+  if (await letGo({ missionId: id }, 'Pausaste el encargo antes de publicar.')) await prisma.missionStep.updateMany({ where: { missionId: id, kind: { in: ['publish_facebook', 'publish_page', 'publish_telegram'] }, status: { notIn: ['completed', 'failed', 'skipped', 'cancelled'] } }, data: { state: {} } });
   await publishEvent(userId, { type: 'browser', change: 'job' });
 }
 
@@ -125,7 +166,8 @@ export async function retryMission(userId: string, id: string) {
   if (!from) throw conflict('No hay ningún paso que repetir.');
   // Every reading that failed, and what was concluded without them. A post that came out is never touched.
   const published = m.steps.some((s) => OUTSIDE.includes(s.kind));
-  const again = m.steps.filter((s) => s.position === from.position || (s.position > from.position && ((s.status === 'skipped' && s.error) || (WRITES_WHATSAPP.includes(from.kind) && WRITES_WHATSAPP.includes(s.kind) && s.status === 'failed') || (from.kind === 'browse' && !published && (s.status === 'failed' || ['think', 'save'].includes(s.kind))))));
+  const campaign = m.steps.some((s) => s.kind === 'campaign') && POSTS.includes(from.kind);
+  const again = m.steps.filter((s) => s.position === from.position || (s.position > from.position && ((s.status === 'skipped' && s.error) || (WRITES_WHATSAPP.includes(from.kind) && WRITES_WHATSAPP.includes(s.kind) && s.status === 'failed') || (campaign && POSTS.includes(s.kind) && s.status === 'failed') || (from.kind === 'browse' && !published && (s.status === 'failed' || ['think', 'save'].includes(s.kind))))));
   await prisma.$transaction([
     prisma.missionStep.updateMany({ where: { id: { in: again.map((s) => s.id) } }, data: { status: 'created', state: {}, error: null, verified: null, startedAt: null, finishedAt: null, attempts: { increment: 1 } } }),
     prisma.mission.update({ where: { id }, data: { status: 'ready', error: null, result: null, finishedAt: null, attempts: { increment: 1 }, nextCheckAt: new Date() } }),
@@ -245,6 +287,7 @@ export async function stopMissions(userId: string) {
   const r = await prisma.mission.updateMany({ where: { userId, status: { notIn: ['paused', ...MISSION_OVER] } }, data: { status: 'paused', waitReason: 'stopped', waitDetail: 'Parada de emergencia', nextCheckAt: null } });
   const jobs = await cancelJobs({ userId }, 'Parada de emergencia');
   await prisma.approval.updateMany({ where: { userId, status: 'approved' }, data: { status: 'expired', error: 'Parada de emergencia' } });
+  await takeBackCampaigns(userId);
   return { missionsPaused: r.count, browserJobsCancelled: jobs.count };
 }
 

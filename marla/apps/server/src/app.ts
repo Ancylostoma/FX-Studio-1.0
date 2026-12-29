@@ -77,6 +77,10 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
       return reply.status(err.statusCode).send({ error: err.code, message: err.message, details: err.details });
     }
     const e = err as { statusCode?: number; code?: string; message?: string };
+    if (e.statusCode === 429) {
+      const wait = Number(reply.getHeader('retry-after')) || 60;
+      return reply.status(429).send({ error: 'too_many', message: `Demasiados intentos seguidos. Vuelve a probar en ${wait < 60 ? `${wait} segundos` : wait < 120 ? '1 minuto' : `${Math.ceil(wait / 60)} minutos`}.` });
+    }
     if (e.statusCode && e.statusCode < 500) {
       return reply.status(e.statusCode).send({ error: e.code ?? 'request_error', message: e.message });
     }

@@ -38,6 +38,9 @@ export function stepWords(step: Pick<MissionStep, 'kind' | 'title' | 'input'>, p
       return 'Comparando los grupos con los tuyos';
     case 'save':
       return 'Guardando el resultado';
+    case 'campaign':
+      return 'Escribiendo lo que va en cada sitio';
+    case 'publish_telegram':
     case 'publish_facebook':
     case 'publish_page':
       return `Publicando en ${input.to?.name ?? 'Facebook'}`;

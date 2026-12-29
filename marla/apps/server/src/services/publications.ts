@@ -4,32 +4,38 @@ import type { Approval, BrowserDevice, ConnectorAccount, MediaAsset, Prisma, Pub
 import { config } from '../config.ts';
 import { asObject, prisma } from '../db.ts';
 import { graphClient, GraphError, type FbPage, type GraphClient } from '../connectors/facebook.ts';
+import { CAPTION_LENGTH, chatsOf, chatUrl, messageUrl, telegramClient, TelegramError, TEXT_LENGTH } from '../connectors/telegram.ts';
 import { AppError, badRequest, conflict, errorMessage, notFound } from '../lib/errors.ts';
+import { NetworkError, wasSent } from '../lib/http.ts';
 import { redactString } from '../lib/redact.ts';
 import { approveAndExecute, BROWSER_PUBLISH, finishApproval, followAction, proposeAction, registerActionExecutor, requireConnector } from './approvals.ts';
 import { audit, recordActivity } from './audit.ts';
-import { facebookRule, placeOf, usedOnFacebook, type Conditions } from './authorizations.ts';
+import { facebookRule, ON_TELEGRAM, placeOf, usedOnFacebook, usedWith, wideRule, type Conditions } from './authorizations.ts';
 import { groupUrl, noteMember } from './communities.ts';
-import { checkDestination, COMPOSER_VERSION, pagesOf, PROFILE_URL, versionAtLeast, type Destination, type DestinationCheck } from './destinations.ts';
+import { checkDestination, COMPOSER_VERSION, pagesOf, PROFILE_URL, TELEGRAM_LIMITS, versionAtLeast, type Destination, type DestinationCheck } from './destinations.ts';
 import { publishEvent } from './events.ts';
 import { givenByPerson, notFromPerson } from './given.ts';
-import { askedFor, onlyStatus } from './intent.ts';
+import { askedFor, onlyStatus, ordersTelegram } from './intent.ts';
 import { mediaUrl, ownMedia, publicMedia, publishable, warningsFor } from './media.ts';
 import { wakeMission } from './missions/wake.ts';
 import { notify } from './notifications.ts';
+import { telegramChats } from './telegram.ts';
 import { tellConversation } from './telling.ts';
 
 /* Publications: a text, its photos and one place, from the draft to seeing it out there.
  *
  *  - A Facebook Page goes through Meta's official API. The photos go up first, unpublished, and what is
  *    already up is not sent again if something fails later.
+ *  - A Telegram channel goes through the person's bot. Telegram does not let a bot read a channel: if its answer gets
+ *    lost, nobody knows whether it came out, and the person is asked.
  *  - A group or the person's profile goes through their own browser (extension/composer.js), one at a time:
  *    with their approval of that text with those photos or, if they ordered it and turned on «Facebook
  *    automático», with that permission and its limits.
- *  - "published" is only written when Meta or the page shows it, or when the person says so. If nobody
+ *  - "published" is only written when Meta, Telegram or the page confirms it, or when the person says so. If nobody
  *    knows whether it came out, it says exactly that, and it is never tried again by itself. */
 
 const PAGE_PUBLISH = 'facebook_page.publish';
+const TELEGRAM_PUBLISH = 'telegram.publish';
 const DAY = 86400_000;
 /** How long the browser has to do it before Juanita asks what happened. */
 const LEASE_MS = 6 * 60_000;
@@ -37,11 +43,12 @@ const LEASE_MS = 6 * 60_000;
 const QUEUE_MS = 12 * 3600_000;
 
 const facebookUrl = z.string().url().max(500).refine((u) => /^https:\/\/(www\.|m\.|web\.)?facebook\.com\//i.test(u), 'Debe ser un enlace de facebook.com');
+const placeUrl = z.string().url().max(500).refine((u) => facebookUrl.safeParse(u).success || /^https:\/\/t\.me\//i.test(u), 'Debe ser un enlace de facebook.com o de t.me');
 export const destinationInput = z.object({
   type: z.enum(DESTINATION_TYPES),
   id: z.string().max(100).nullish(),
   name: z.string().trim().max(150).nullish(),
-  url: facebookUrl.nullish(),
+  url: placeUrl.nullish(),
   connectorId: z.string().max(60).nullish(),
 });
 const mediaInput = z.array(z.object({ id: z.string().max(60), caption: z.string().trim().max(1000).nullish(), altText: z.string().trim().max(500).nullish() })).max(MAX_PHOTOS, `Como mucho ${MAX_PHOTOS} fotos`);
@@ -101,10 +108,18 @@ async function resolve(userId: string, d: z.infer<typeof destinationInput>): Pro
     }
     case 'facebook_profile':
       return { ...base, name: 'Mi perfil', url: PROFILE_URL };
+    case 'telegram_channel': {
+      const chat = (await telegramChats(userId)).find((c) => c.id === d.id);
+      if (!chat) throw badRequest('Elige uno de tus canales de Telegram');
+      return { ...base, id: chat.id, name: chat.title, url: chatUrl(chat), connectorId: chat.connectorId };
+    }
     default:
       return base;
   }
 }
+const inTelegram = (p: Pick<Publication, 'destinationType'>) => p.destinationType === 'telegram_channel';
+/** Where the person has to look. */
+const siteOf = (p: Pick<Publication, 'destinationType'>) => (inTelegram(p) ? 'Telegram' : 'Facebook');
 
 const fields = (d: Destination | null) => ({ destinationType: d?.type ?? null, destinationId: d?.id ?? null, destinationName: d?.name ?? null, destinationUrl: d?.url ?? null, connectorId: d?.connectorId ?? null });
 const restingStatus = (photos: number): PublicationStatus => (photos ? 'media_ready' : 'draft_created');
@@ -199,7 +214,7 @@ async function twin(p: Full): Promise<Publication | null> {
       userId: p.userId,
       id: { not: p.id },
       destinationType: p.destinationType,
-      ...(p.destinationType === 'facebook_page' ? { destinationId: p.destinationId } : { destinationUrl: p.destinationUrl }),
+      ...(p.destinationType === 'facebook_page' || inTelegram(p) ? { destinationId: p.destinationId } : { destinationUrl: p.destinationUrl }),
       updatedAt: { gt: new Date(Date.now() - 7 * DAY) },
       OR: [{ status: { in: ['ready_to_publish', 'publishing', 'published'] } }, { status: { in: ['user_assistance_required', 'partially_completed'] }, attemptedAt: { not: null } }],
     },
@@ -213,7 +228,8 @@ const mediaPayload = (p: Full) => p.media.map((m) => ({ id: m.assetId, sha256: m
 
 /** The request for approval, with exactly what will go out. */
 async function ask(p: Full, check: DestinationCheck, opts: { runId?: string | null; byPerson?: boolean; why?: string; ordered?: boolean; hold?: boolean } = {}): Promise<Approval> {
-  const page = check.way === 'api';
+  const official = check.way === 'api';
+  const telegram = official && inTelegram(p);
   const connector = p.connectorId ? await prisma.connectorAccount.findFirst({ where: { id: p.connectorId, userId: p.userId } }) : null;
   const where = p.destinationName ?? p.destinationUrl ?? p.destinationId ?? 'Facebook';
   const photos = p.media.length ? ` con ${p.media.length} foto${p.media.length > 1 ? 's' : ''}` : '';
@@ -226,36 +242,38 @@ async function ask(p: Full, check: DestinationCheck, opts: { runId?: string | nu
     why: opts.why,
     missionId: p.missionId ?? undefined,
     stepId: p.stepId ?? undefined,
-    connectorId: page ? p.connectorId : null,
-    action: page ? PAGE_PUBLISH : BROWSER_PUBLISH,
+    connectorId: official ? p.connectorId : null,
+    action: telegram ? TELEGRAM_PUBLISH : official ? PAGE_PUBLISH : BROWSER_PUBLISH,
     title: `Publicar en ${where}${photos}`,
     targetAccount: connector?.label ?? 'Tu cuenta de Facebook, en tu navegador',
-    destination: page ? `Página de Facebook: ${where}` : (p.destinationUrl ?? where),
+    destination: telegram ? `Telegram: ${where}` : official ? `Página de Facebook: ${where}` : (p.destinationUrl ?? where),
     payload: {
       publicationId: p.id,
       publicationVersion: p.version,
       message: p.text,
-      ...(page ? { pageId: p.destinationId } : { url: p.destinationUrl }),
+      ...(telegram ? { chatId: p.destinationId } : official ? { pageId: p.destinationId } : { url: p.destinationUrl }),
       media: mediaPayload(p),
       ...(p.category ? { category: p.category } : {}),
     },
-    consequences: page
+    consequences: telegram
+      ? 'Tu bot lo publica una vez, con el texto y las fotos que ves aquí. Lo ve quien esté en el canal; después se puede borrar desde Telegram.'
+      : official
       ? 'Se publica una vez en la Página, con el texto y las fotos que ves aquí. Lo ve todo el mundo; después se puede borrar desde Facebook.'
       : 'Juanita abre el cuadro en tu navegador, escribe el texto, pone las fotos y pulsa «Publicar» una sola vez. No es una vía oficial de Meta: publicar mucho o muy seguido puede limitar tu cuenta.',
-    supported: page,
+    supported: official,
     expiresInHours: 72,
   });
 }
 
 /** Fills in the Page's connector when only the Page is known, so that what is approved is exact. */
 async function withConnector(p: Full, check: DestinationCheck): Promise<Full> {
-  if (check.way !== 'api' || p.connectorId) return p;
+  if (check.way !== 'api' || p.connectorId || inTelegram(p)) return p;
   const mine = (await pagesOf(p.userId)).found.find((f) => f.page.id === p.destinationId);
   return prisma.publication.update({ where: { id: p.id }, data: { connectorId: mine?.connector.id ?? null, destinationName: p.destinationName ?? mine?.page.name ?? null }, include: withMedia });
 }
 
-/** Sent, or maybe sent: nobody touches it until the person says what they see in Facebook. */
-const maybeOut = (p: Publication) => p.way === 'browser' && p.mode === 'publish' && Boolean(p.attemptedAt) && ['user_assistance_required', 'partially_completed'].includes(p.status);
+/** Sent, or maybe sent: nobody touches it until the person says what they see there. */
+const maybeOut = (p: Publication) => (p.way === 'browser' || inTelegram(p)) && p.mode === 'publish' && Boolean(p.attemptedAt) && ['user_assistance_required', 'partially_completed'].includes(p.status);
 const CHECKING_MS = 2 * 60_000;
 
 /**
@@ -269,10 +287,14 @@ async function checking<T>(userId: string, id: string, opts: { version?: number;
   if (opts.version !== undefined && opts.version !== p.version) throw conflict('Esta publicación cambió mientras la mirabas. Mírala otra vez antes de publicar.');
   if (p.status === 'published') throw conflict('Ya está publicada.');
   if (PUBLICATION_LOCKED.includes(p.status as PublicationStatus) || (p.status === 'destination_checking' && p.updatedAt.getTime() > Date.now() - CHECKING_MS)) throw conflict('Ya se está publicando.');
-  if (maybeOut(p)) throw new AppError(409, 'unknown_outcome', p.status === 'partially_completed' ? 'Ya está enviada y espera a un administrador del grupo. Si la rechazaron, dime «No salió» y la repito.' : 'No sé si la última vez llegó a salir. Míralo en Facebook y dime «Sí, salió» o «No salió» antes de repetir.');
+  if (maybeOut(p)) throw new AppError(409, 'unknown_outcome', p.status === 'partially_completed' ? 'Ya está enviada y espera a un administrador del grupo. Si la rechazaron, dime «No salió» y la repito.' : `No sé si la última vez llegó a salir. Míralo en ${siteOf(p)} y dime «Sí, salió» o «No salió» antes de repetir.`);
   const d = destinationOf(p);
   if (!d) throw badRequest('Elige dónde publicarla');
   if (!p.text && !p.media.length) throw badRequest('Escribe algo o adjunta una foto');
+  if (inTelegram(p)) {
+    const most = p.media.length ? CAPTION_LENGTH : TEXT_LENGTH;
+    if (p.text.length > most) throw badRequest(`En Telegram caben ${most} letras${p.media.length ? ' con fotos' : ''}, y esta tiene ${p.text.length}. Acórtala.`);
+  }
 
   const taken = await prisma.publication.updateMany({ where: { id, version: p.version, status: p.status, updatedAt: p.updatedAt }, data: { status: 'destination_checking' } });
   if (!taken.count) throw conflict('Ya se está publicando.');
@@ -287,6 +309,10 @@ async function checking<T>(userId: string, id: string, opts: { version?: number;
       if (!config.BROWSER_POSTS_PER_DAY) throw new AppError(403, 'browser_posts_off', 'En este servidor está apagado publicar desde el navegador. Puedes usar «Preparar en Facebook» y pulsar tú.');
       const today = await prisma.publication.count({ where: { userId, way: 'browser', mode: 'publish', attemptedAt: { gt: new Date(Date.now() - DAY) } } });
       if (today >= config.BROWSER_POSTS_PER_DAY) throw new AppError(429, 'enough_today', `Hoy ya publiqué ${today} veces desde tu navegador. Paro aquí para que Facebook no te limite la cuenta.`);
+    }
+    if (opts.mode === 'publish' && inTelegram(p)) {
+      const today = await prisma.publication.count({ where: { userId, destinationType: p.destinationType, attemptedAt: { gt: new Date(Date.now() - DAY) } } });
+      if (today >= config.TELEGRAM_POSTS_PER_DAY) throw new AppError(429, 'enough_today', `Hoy ya publiqué ${today} veces en Telegram, que es el tope de este servidor.`);
     }
     return await then(await withConnector(p, check), check);
   } catch (err) {
@@ -318,15 +344,21 @@ export async function publishNow(userId: string, id: string, opts: { version?: n
 }
 
 /**
- * Whether «Facebook automático» can let this one out: the person ordered it with their own words, it goes to
+ * Whether «Facebook automático», or their permission for Telegram, can let this one out: the person ordered it with their own words, it goes to
  * one of their places, and it has no phone, price or link that did not come from them.
  */
 async function onOrder(p: Full, words: string): Promise<{ ordered: boolean; hold?: boolean; why?: string }> {
-  if (onlyStatus(words, p.destinationName ?? '')) return { ordered: false, hold: true, why: 'Me hablaste de tu estado de WhatsApp, y esto va a Facebook. Míralo antes de que salga.' };
+  if (onlyStatus(words, p.destinationName ?? '')) return { ordered: false, hold: true, why: `Me hablaste de tu estado de WhatsApp, y esto va a ${siteOf(p)}. Míralo antes de que salga.` };
   const given = await givenByPerson(p.userId, { conversationId: p.conversationId, words });
   const odd = notFromPerson(p.text, given);
   // In a group or in their profile, not even an authorization for that very place lets these out.
   if (odd.length) return { ordered: false, hold: p.destinationType !== 'facebook_page', why: `Lleva ${odd.map((o) => `«${o}»`).join(', ')} y eso no me lo diste tú. Míralo antes de que salga.` };
+  if (inTelegram(p)) {
+    const rule = ordersTelegram(words) ? await wideRule(p.userId, ON_TELEGRAM) : null;
+    if (!rule) return { ordered: false };
+    const today = await usedWith(p.userId, ON_TELEGRAM);
+    return today >= rule.perDay ? { ordered: false, why: `Hoy ya salieron ${today} solas en Telegram, que es el tope que pusiste.` } : { ordered: true };
+  }
   const rule = askedFor(words) === 'publish' ? await facebookRule(p.userId) : null;
   if (!rule) return { ordered: false };
   const place = placeOf({ url: p.destinationUrl, pageId: p.destinationType === 'facebook_page' && p.destinationId });
@@ -357,7 +389,7 @@ export async function proposePublication(userId: string, id: string, opts: { run
 export async function prepareInBrowser(userId: string, id: string, opts: { version?: number } = {}): Promise<Full> {
   return checking(userId, id, { ...opts, mode: 'prepare' }, async (p, check) => {
     // A connected Page is not prepared in the browser: what there is to see is already in Juanita.
-    if (check.way === 'api') throw check.ready ? badRequest('Esta Página se publica directamente. Revísala aquí y pulsa «Publicar ahora».') : cannot(check);
+    if (check.way === 'api') throw check.ready ? badRequest('Esto se publica directamente. Revísalo aquí y pulsa «Publicar ahora».') : cannot(check);
     if (check.way === 'by_hand') throw cannot(check);
     if (p.approvalId) await prisma.approval.updateMany({ where: { id: p.approvalId, status: 'pending' }, data: { status: 'expired', error: 'Elegiste prepararla tú en Facebook' } });
     return toBrowser(p, 'prepare');
@@ -387,6 +419,7 @@ const follower = {
   },
 };
 followAction(PAGE_PUBLISH, follower);
+followAction(TELEGRAM_PUBLISH, follower);
 followAction(BROWSER_PUBLISH, {
   ...follower,
   async approved(a) {
@@ -406,10 +439,10 @@ const tell = (p: Publication, content: string) => (p.missionId ? undefined : tel
 
 async function published(p: Publication, how: { postId?: string | null; postUrl?: string | null; verifiedBy: 'api' | 'screen' | 'person' | null; note?: string | null }): Promise<Full> {
   const row = await move(p, { status: 'published', publishedAt: new Date(), error: null, note: how.note ?? null, postId: how.postId ?? p.postId, postUrl: how.postUrl ?? p.postUrl, verifiedBy: how.verifiedBy, leaseUntil: null });
-  await recordActivity({ userId: p.userId, type: 'publication.published', summary: `Publicado en ${p.destinationName ?? 'Facebook'}`, connector: p.way === 'browser' ? 'browser' : 'facebook_pages', details: { publicationId: p.id, postId: row.postId, url: row.postUrl, verifiedBy: how.verifiedBy } });
+  await recordActivity({ userId: p.userId, type: 'publication.published', summary: `Publicado en ${p.destinationName ?? siteOf(p)}`, connector: p.way === 'browser' ? 'browser' : inTelegram(p) ? 'telegram' : 'facebook_pages', details: { publicationId: p.id, postId: row.postId, url: row.postUrl, verifiedBy: how.verifiedBy } });
   if (p.destinationType === 'facebook_group' && p.destinationUrl && how.verifiedBy) await noteMember(p.userId, [{ title: p.destinationName ?? 'Grupo', url: p.destinationUrl }]);
-  const seen = { api: '[Verificado] Meta la muestra publicada.', screen: '[Verificado] La vi publicada en tu navegador.', person: '[Dado por ti] Me dijiste que salió.' };
-  await tell(p, `✅ Publicado en ${p.destinationName ?? 'Facebook'}.${how.verifiedBy ? ` ${seen[how.verifiedBy]}` : ''}${how.note ? ` ${how.note}` : ''}${row.postUrl ? `\n\n${row.postUrl}` : ''}`);
+  const seen = { api: inTelegram(p) ? '[Verificado] Telegram la aceptó y le dio su número.' : '[Verificado] Meta la muestra publicada.', screen: '[Verificado] La vi publicada en tu navegador.', person: '[Dado por ti] Me dijiste que salió.' };
+  await tell(p, `✅ Publicado en ${p.destinationName ?? siteOf(p)}.${how.verifiedBy ? ` ${seen[how.verifiedBy]}` : ''}${how.note ? ` ${how.note}` : ''}${row.postUrl ? `\n\n${row.postUrl}` : ''}`);
   return row;
 }
 
@@ -501,6 +534,42 @@ registerActionExecutor(PAGE_PUBLISH, async (payload, c: ConnectorAccount | null)
   }
 });
 
+/* ------------------------------ Telegram: the person's bot ------------------------------ */
+
+registerActionExecutor(TELEGRAM_PUBLISH, async (payload, c: ConnectorAccount | null) => {
+  const connector = requireConnector(c, 'telegram');
+  const { chatId, message, publicationId, publicationVersion } = payload as { chatId: string; message: string; publicationId: string; publicationVersion: number };
+  const chat = chatsOf(connector).find((x) => x.id === chatId);
+  const claimed = await prisma.publication.updateMany({ where: { id: publicationId, userId: connector.userId, version: publicationVersion, status: 'waiting_approval' }, data: { status: 'publishing', way: 'api', mode: 'publish', text: String(message), attempts: { increment: 1 }, attemptedAt: null, error: null, note: null } });
+  if (!claimed.count) throw conflict('La publicación cambió o ya se está publicando');
+  const p = await find(connector.userId, publicationId);
+  await publishEvent(p.userId, { type: 'publication', publicationId, status: 'publishing' });
+  try {
+    if (!chat) throw new Error('Ese canal ya no está en Conexiones → Telegram.');
+    const photos = await Promise.all(p.media.map(async (m) => ({ name: m.asset.name, ...(await publishable(m.assetId, TELEGRAM_LIMITS)) })));
+    await prisma.publication.update({ where: { id: p.id }, data: { attemptedAt: new Date() } });
+    const id = await telegramClient(connector).publish(chatId, p.text, photos);
+    const url = messageUrl(chat, id);
+    await published(p, { postId: String(id), postUrl: url, verifiedBy: 'api' });
+    return { id, url, verified: true, photos: photos.length };
+  } catch (err) {
+    const now = await find(p.userId, p.id);
+    if (now.status === 'published') throw err;
+    // Telegram said no, or it was never reached: nothing came out. With anything else, nobody knows.
+    const out = Boolean(now.attemptedAt) && !(err instanceof TelegramError && err.status < 500) && !(err instanceof NetworkError && !wasSent(err));
+    if (out) {
+      const note = 'Telegram no contestó y no sé si llegó a salir. Míralo en tu canal y dímelo.';
+      await move(p, { status: 'user_assistance_required', error: null, note });
+      await tell(p, `❓ ${p.destinationName ?? 'Telegram'}: ${note}`);
+      throw new Error(note);
+    }
+    const error = redactString(errorMessage(err)).slice(0, 500);
+    await move(p, { status: 'failed', attemptedAt: null, error });
+    await tell(p, `❌ No se publicó en ${p.destinationName ?? 'Telegram'}. ${error}`);
+    throw err;
+  }
+});
+
 /* ------------------------------ Groups and profile: the person's browser ------------------------------ */
 
 /** Whether this browser could take one now: there is one waiting, and none under way. */
@@ -577,8 +646,8 @@ export async function finishInBrowser(device: BrowserDevice, id: string, r: z.in
 }
 
 async function unknown(p: Publication, detail?: string | null) {
-  await move(p, { status: 'user_assistance_required', leaseUntil: null, error: null, note: `${detail ?? 'Se cortó justo al publicar.'} No sé si llegó a salir: míralo en Facebook y dímelo.` });
-  await notify({ userId: p.userId, kind: 'alert', title: 'Mira si salió tu publicación', body: `${p.destinationName ?? 'Facebook'}: no he podido comprobarlo.`, link: '/publications', important: true, dedupeKey: `publication-unknown:${p.id}:${p.attempts}` });
+  await move(p, { status: 'user_assistance_required', leaseUntil: null, error: null, note: `${detail ?? 'Se cortó justo al publicar.'} No sé si llegó a salir: míralo en ${siteOf(p)} y dímelo.` });
+  await notify({ userId: p.userId, kind: 'alert', title: 'Mira si salió tu publicación', body: `${p.destinationName ?? siteOf(p)}: no he podido comprobarlo.`, link: '/publications', important: true, dedupeKey: `publication-unknown:${p.id}:${p.attempts}` });
 }
 
 /** The person says whether it came out. It is their word, and it is written as such. */
@@ -635,9 +704,13 @@ export async function recoverPublications(now = new Date()): Promise<number> {
       await fail('El navegador dejó de responder');
     } else await move(p, { status: 'failed', leaseUntil: null, error: 'El navegador dejó de responder mientras la preparaba. No se publicó nada.' });
   }
-  // The server went off in the middle of a Page: the next attempt looks first at whether it came out.
+  // The server went off in the middle. In a Page, the next attempt looks first at whether it came out.
   const stuck = await prisma.publication.findMany({ where: { way: 'api', status: 'publishing', updatedAt: { lt: new Date(now.getTime() - 10 * 60_000) } } });
-  for (const p of stuck) await move(p, { status: 'failed', error: 'Juanita se apagó a la mitad. Si lo intentas otra vez, primero miraré si llegó a salir.' });
+  for (const p of stuck) {
+    // What a channel has cannot be looked at. Before sending it, `attemptedAt` was empty.
+    if (inTelegram(p) && p.attemptedAt) await unknown(p, 'Juanita se apagó justo al publicar.');
+    else await move(p, { status: 'failed', error: inTelegram(p) ? 'Juanita se apagó antes de publicar. No salió nada.' : 'Juanita se apagó a la mitad. Si lo intentas otra vez, primero miraré si llegó a salir.' });
+  }
   const half = await prisma.publication.findMany({ where: { status: 'destination_checking', updatedAt: { lt: new Date(now.getTime() - CHECKING_MS) } }, include: { media: true } });
   for (const p of half) await move(p, { status: restingStatus(p.media.length) });
   return late.length + stuck.length;

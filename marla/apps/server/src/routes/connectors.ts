@@ -12,6 +12,7 @@ import { connectorCatalog, connectorType, runConnectorCheck } from '../connector
 import { academicOverview, canvasSource, CanvasClient, type CanvasConfig } from '../connectors/canvas.ts';
 import { GithubClient } from '../connectors/github.ts';
 import { graphClient } from '../connectors/facebook.ts';
+import { addChat, botToken, chatsOf, findChats, verifyTelegram, type TelegramConfig } from '../connectors/telegram.ts';
 import { callMcpTool, discoverMcpTools, validateMcpUrl } from '../connectors/mcp.ts';
 import { completeOAuth, startOAuth, type OAuthProviderId } from '../connectors/oauth.ts';
 import { isMcpPreset, MCP_PRESETS, presetOf } from '../connectors/mcpPresets.ts';
@@ -82,7 +83,7 @@ export async function connectorRoutes(app: FastifyInstance) {
     r.post('/api/connectors', async (req) => {
       const b = parseWith(
         z.object({
-          type: z.enum(['canvas', 'github', 'google', 'facebook_pages', 'mcp', 'custom_rest', 'canva']),
+          type: z.enum(['canvas', 'github', 'google', 'facebook_pages', 'telegram', 'mcp', 'custom_rest', 'canva']),
           label: z.string().min(1).max(80),
           mode: z.enum(['token', 'oauth', 'demo', 'header']),
           config: z.record(z.string(), z.unknown()).optional(),
@@ -118,11 +119,23 @@ export async function connectorRoutes(app: FastifyInstance) {
       let creds: Record<string, unknown> | null = null;
       if (b.mode === 'token') {
         if (!b.credentials?.token) throw badRequest('Falta el token');
-        creds = b.type === 'canvas' ? { accessToken: b.credentials.token.trim() } : { token: b.credentials.token.trim() };
+        creds = b.type === 'canvas' ? { accessToken: b.credentials.token.trim() } : { token: b.type === 'telegram' ? botToken(b.credentials.token) : b.credentials.token.trim() };
       } else if (b.mode === 'header') {
         creds = { headers: b.credentials?.headers ?? {} };
       } else if (type === 'mcp' && b.credentials?.clientSecret) {
         creds = { oauthClientSecret: b.credentials.clientSecret.trim() };
+      }
+
+      if (type === 'telegram') {
+        if (!creds) throw badRequest('Telegram se conecta con la clave de tu bot');
+        cfg = {}; // the bot and its channels are what Telegram says
+        // The same bot with another key: it is the one that was there, with its channels.
+        const bot = (creds.token as string).split(':')[0];
+        const same = (await prisma.connectorAccount.findMany({ where: { userId, type } })).find((x) => asObject<TelegramConfig>(x.config).bot?.id === bot);
+        if (same) {
+          await prisma.connectorAccount.update({ where: { id: same.id }, data: { encryptedCredentials: encryptJson(creds), label: b.label } });
+          return verifyConnector(same.id, userId);
+        }
       }
 
       const c = await prisma.connectorAccount.create({
@@ -134,7 +147,7 @@ export async function connectorRoutes(app: FastifyInstance) {
           status: b.mode === 'demo' ? 'demo' : 'not_configured',
           config: cfg as Prisma.InputJsonValue,
           encryptedCredentials: creds ? encryptJson(creds) : null,
-          permissions: { ...DEFAULT_CONNECTOR_PERMISSIONS, ...(b.mode === 'demo' ? { ai: true } : {}), ...(b.permissions ?? {}) },
+          permissions: { ...DEFAULT_CONNECTOR_PERMISSIONS, ...(b.mode === 'demo' ? { ai: true } : {}), ...(type === 'telegram' ? { action: true, ai: true } : {}), ...(b.permissions ?? {}) },
         },
       });
       await audit({ userId, actor: 'user', action: 'connector.created', connector: b.type, result: 'success', details: { mode: b.mode } });
@@ -156,6 +169,8 @@ export async function connectorRoutes(app: FastifyInstance) {
         } else if (c.type === 'github') {
           const token = (await import('../connectors/base.ts')).credentialsOf<{ token: string }>(c)?.token ?? '';
           await new GithubClient(token, asObject<{ baseUrl?: string }>(c.config).baseUrl ?? 'https://api.github.com').viewer();
+        } else if (c.type === 'telegram') {
+          await verifyTelegram(c);
         } else if (c.type === 'mcp') {
           await discoverMcpTools(c);
         } else if (c.type === 'custom_rest') {
@@ -189,13 +204,13 @@ export async function connectorRoutes(app: FastifyInstance) {
       const before = permissionsOf(c);
       const permissions = { ...before, ...(b.permissions ?? {}) };
       let encryptedCredentials: string | undefined;
-      if (b.credentials?.token) encryptedCredentials = encryptJson(c.type === 'canvas' ? { accessToken: b.credentials.token } : { token: b.credentials.token });
+      if (b.credentials?.token) encryptedCredentials = encryptJson(c.type === 'canvas' ? { accessToken: b.credentials.token } : { token: c.type === 'telegram' ? botToken(b.credentials.token) : b.credentials.token });
       if (b.credentials?.headers) encryptedCredentials = encryptJson({ headers: b.credentials.headers });
       await prisma.connectorAccount.update({
         where: { id: c.id },
         data: {
           ...(b.label ? { label: b.label } : {}),
-          ...(b.config ? { config: mergeConfig(asObject(c.config), b.config) } : {}),
+          ...(b.config && c.type !== 'telegram' ? { config: mergeConfig(asObject(c.config), b.config) } : {}),
           permissions,
           ...(encryptedCredentials ? { encryptedCredentials } : {}),
         },
@@ -234,6 +249,28 @@ export async function connectorRoutes(app: FastifyInstance) {
       await prisma.schedule.updateMany({ where: { connectorId: c.id }, data: { enabled: false, connectorId: null } });
       await audit({ userId: c.userId, actor: 'user', action: 'connector.deleted', connector: c.type, result: 'success' });
       return { ok: true };
+    });
+
+    /* ----------------------------- Telegram ----------------------------- */
+    const telegram = async (userId: string, id: string) => {
+      const c = await getConnector(userId, id);
+      if (c.type !== 'telegram') throw badRequest('No es un bot de Telegram');
+      return c;
+    };
+
+    /** The channels and groups where the person put the bot. */
+    r.post<{ Params: { id: string } }>('/api/connectors/:id/telegram/find', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => publicConnector(await findChats(await telegram(req.user!.id, req.params.id))));
+
+    /** One by its public name. */
+    r.post<{ Params: { id: string } }>('/api/connectors/:id/telegram/chats', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
+      const b = parseWith(z.object({ name: z.string().trim().min(1).max(200) }), req.body);
+      return publicConnector(await addChat(await telegram(req.user!.id, req.params.id), b.name));
+    });
+
+    r.delete<{ Params: { id: string; chat: string } }>('/api/connectors/:id/telegram/chats/:chat', async (req) => {
+      const c = await telegram(req.user!.id, req.params.id);
+      const chats = chatsOf(c).filter((x) => x.id !== req.params.chat);
+      return publicConnector(await prisma.connectorAccount.update({ where: { id: c.id }, data: { config: { ...asObject<TelegramConfig>(c.config), chats } as unknown as Prisma.InputJsonValue } }));
     });
 
     /* ------------------------------ OAuth ------------------------------ */

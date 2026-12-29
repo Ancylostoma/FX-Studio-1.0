@@ -8,6 +8,7 @@ import type { Approval } from '../lib/types.ts';
 import { Card, ErrorState, Notice, PageHeader, Spinner } from '../components/ui.tsx';
 import { ApprovalStatusBadge, KV, When } from '../components/common.tsx';
 import { ApprovalDecision, ApprovalFacts, contents } from '../components/approval.tsx';
+import { CampaignCard, isCampaign } from '../components/campaign.tsx';
 import { publicationIdOf, PublicationOf } from '../components/publication.tsx';
 
 export default function ApprovalPage() {
@@ -42,7 +43,7 @@ export default function ApprovalPage() {
         </dl>
         <h2 className="mt-4 mb-2 text-sm font-semibold">{t('appr.content')}</h2>
         {pending && !expired ? (
-          publicationIdOf(a) ? <PublicationOf approval={a} instead={<ApprovalDecision key={a.version} a={a} />} /> : <ApprovalDecision key={a.version} a={a} />
+          publicationIdOf(a) ? <PublicationOf approval={a} instead={<ApprovalDecision key={a.version} a={a} />} /> : isCampaign(a) ? <CampaignCard key={a.version} a={a} /> : <ApprovalDecision key={a.version} a={a} />
         ) : (
           parts.map((p) => (
             <div key={p.key} className="mb-2">
