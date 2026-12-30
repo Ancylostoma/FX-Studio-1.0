@@ -21,18 +21,32 @@ function Get-MarlaPort([int]$Port) {
   finally { $socket.Close() }
 }
 
-# Windows reserva grupos de puertos para sus redes internas (winnat), y a veces cae dentro el de Juanita.
-# Se aparta solo ese puerto, para que no lo vuelva a coger. Hace falta permiso de administrador.
+# Windows reserva grupos de cien puertos para sus redes internas (winnat), y a veces cae dentro el de Juanita.
+# Se aparta solo ese puerto: Juanita lo puede usar y Windows ya no lo coge, tampoco al reiniciar. Si no se deja apartar,
+# los puertos automaticos vuelven a los de fabrica (del 49152 en adelante) y basta con reiniciar.
 function Repair-MarlaPort([int]$Port) {
-  $fix = "net stop winnat /y; netsh int ipv4 add excludedportrange protocol=tcp startport=$Port numberofports=1; net start winnat"
+  $log = Join-Path ([System.IO.Path]::GetTempPath()) 'juanita-puerto.txt'
+  $fix = "& { net stop winnat /y; netsh int ipv4 add excludedportrange protocol=tcp startport=$Port numberofports=1; net start winnat; " +
+    "if (-not (netsh int ipv4 show excludedportrange protocol=tcp | Select-String '^\s*$Port\s+$Port\s+\*')) { netsh int ipv4 set dynamicport tcp start=49152 num=16384 } } *> '$($log.Replace("'", "''"))'"
   Write-Host ''
-  Write-Host "Windows tiene reservado el puerto $Port, el que usa Juanita. Voy a apartarlo para ella." -ForegroundColor Yellow
-  Write-Host 'Windows te va a pedir permiso de administrador: pulsa Si.' -ForegroundColor Yellow
-  try { Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList @('-NoProfile', '-Command', $fix) -ErrorAction Stop }
-  catch { throw "No he podido apartar el puerto, porque Windows no dio permiso. Repite el mismo comando y pulsa Si cuando lo pida. Tu cuenta y tus datos siguen a salvo." }
+  Write-Host "Windows se ha quedado con el puerto $Port, el que usa Juanita. Hay que apartarlo para ella." -ForegroundColor Yellow
+  for ($i = 1; $true; $i++) {
+    # Espera a la persona: el permiso de Windows desaparece solo si nadie contesta.
+    Write-Host 'Windows va a pedir permiso de administrador. Si no lo ves, mira si parpadea un escudo en la barra de abajo.' -ForegroundColor Yellow
+    try { $null = Read-Host 'Pulsa Intro y, en la ventana de Windows, pulsa Si' } catch { }
+    try { Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList @('-NoProfile', '-Command', $fix) -ErrorAction Stop; break }
+    catch { if ($i -ge 3) { throw 'No he podido apartar el puerto, porque Windows no dio permiso. Repite el mismo comando y pulsa Si cuando lo pida. Tu cuenta y tus datos siguen a salvo.' } }
+    Write-Host 'Windows no dio permiso. Otra vez:' -ForegroundColor Yellow
+  }
   for ($i = 0; $i -lt 5 -and (Get-MarlaPort $Port) -eq 'reserved'; $i++) { Start-Sleep -Seconds 2 }
-  if ((Get-MarlaPort $Port) -eq 'reserved') { throw "Windows sigue sin soltar el puerto $Port. Reinicia el ordenador, abre Docker Desktop y repite el mismo comando. Tu cuenta y tus datos siguen a salvo." }
-  Write-Host "[ok] Puerto $Port libre"
+  if ((Get-MarlaPort $Port) -eq 'reserved') {
+    Write-Host '--- Para enviarmelo si hace falta ---'
+    Get-Content -LiteralPath $log -ErrorAction SilentlyContinue | Where-Object { "$_".Trim() } | Out-Host
+    netsh int ipv4 show dynamicport tcp | Out-Host
+    netsh int ipv4 show excludedportrange protocol=tcp | Out-Host
+    throw "Windows sigue sin soltar el puerto $Port. Reinicia el ordenador, abre Docker Desktop y repite el mismo comando. Si vuelve a salir, copia todo esto y enviamelo. Tu cuenta y tus datos siguen a salvo."
+  }
+  Write-Host "[ok] Puerto $Port apartado para Juanita"
 }
 
 function Update-Marla {
@@ -45,7 +59,7 @@ function Update-Marla {
   $ProgressPreference = 'SilentlyContinue'
   $work = Join-Path ([System.IO.Path]::GetTempPath()) ('marla-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
   try {
-    Write-Host '== Juanita: actualizando ==' -ForegroundColor Cyan
+    Write-Host '== Juanita: actualizando (actualizador 3) ==' -ForegroundColor Cyan
 
     # 1. Docker en marcha
     if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { throw 'No encuentro Docker. Abre Docker Desktop y repite.' }
@@ -60,6 +74,11 @@ function Update-Marla {
     Write-Host "[ok] Instalacion encontrada: $root"
     $envFile = Join-Path $root '.env'
     $envHash = (Get-FileHash -LiteralPath $envFile).Hash
+
+    # El puerto, lo primero: asi el permiso se pide mientras la persona esta delante.
+    $port = ([uri]$HealthUrl).Port
+    $running = docker ps -q --filter 'label=com.docker.compose.project=marla' --filter 'label=com.docker.compose.service=api'
+    if (-not $running -and (Get-MarlaPort $port) -eq 'reserved') { Repair-MarlaPort $port }
 
     # 3. Descargar la version nueva
     if (-not $ZipUrl) { $ZipUrl = "https://codeload.github.com/Ancylostoma/FX-Studio-1.0/zip/refs/heads/$Branch" }
@@ -88,7 +107,6 @@ function Update-Marla {
     try {
       docker compose up -d --build --remove-orphans; $code = $LASTEXITCODE
       if ($code -ne 0) {
-        $port = ([uri]$HealthUrl).Port
         $state = Get-MarlaPort $port
         if ($state -eq 'reserved') {
           Repair-MarlaPort $port

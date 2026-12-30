@@ -1,11 +1,14 @@
-name: Marla Windows
-# The update script, on a real Windows: what it does when Windows keeps Juanita's port for itself.
+name: Juanita on Windows
+
+# The update script, on a real Windows that keeps Juanita's port for itself.
 on:
   push:
     paths: ['marla/scripts/windows-*.ps1', 'marla/scripts/test/**', '.github/workflows/marla-windows.yml']
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   port:
     name: Windows keeps the port
@@ -13,40 +16,5 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - name: What this Windows does
+      - run: marla/scripts/test/windows-port.ps1
         shell: powershell
-        run: |
-          $ErrorActionPreference = 'Continue'
-          function Bind-Port([int]$Port) {
-            $s = New-Object System.Net.Sockets.Socket([System.Net.Sockets.AddressFamily]::InterNetwork, [System.Net.Sockets.SocketType]::Stream, [System.Net.Sockets.ProtocolType]::Tcp)
-            try { $s.Bind((New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, $Port))); 'ok' } catch { "$($_.Exception.InnerException.SocketErrorCode)" } finally { $s.Close() }
-          }
-          $PSVersionTable.PSVersion.ToString()
-          Get-Service winnat, hns -ErrorAction SilentlyContinue | Format-Table Name, Status, StartType
-          netsh int ipv4 show dynamicport tcp
-          netsh int ipv4 show excludedportrange protocol=tcp
-          '--- the port, set aside by the administrator: can it be used?'
-          netsh int ipv4 add excludedportrange protocol=tcp startport=8787 numberofports=1
-          "bind 8787: $(Bind-Port 8787)"
-          netsh int ipv4 delete excludedportrange protocol=tcp startport=8787 numberofports=1
-          '--- low dynamic range, and winnat again'
-          netsh int ipv4 set dynamicport tcp start=8000 num=1000
-          net stop winnat /y; net start winnat
-          netsh int ipv4 show excludedportrange protocol=tcp
-          New-VMSwitch -Name probe -SwitchType Internal -ErrorAction SilentlyContinue | Out-Null
-          Get-NetNat | Format-List Name, InternalIPInterfaceAddressPrefix
-          New-NetNat -Name probe -InternalIPInterfaceAddressPrefix 192.168.77.0/24 | Out-Null
-          Start-Sleep 3
-          netsh int ipv4 show excludedportrange protocol=tcp
-          "bind 8787: $(Bind-Port 8787)"
-          '--- while it is kept, can it be set aside?'
-          netsh int ipv4 add excludedportrange protocol=tcp startport=8787 numberofports=1
-          '--- stop, set aside, start'
-          net stop winnat /y
-          "bind 8787 with winnat stopped: $(Bind-Port 8787)"
-          netsh int ipv4 add excludedportrange protocol=tcp startport=8787 numberofports=1
-          net start winnat
-          Start-Sleep 3
-          netsh int ipv4 show excludedportrange protocol=tcp
-          "bind 8787: $(Bind-Port 8787)"
-          exit 0
