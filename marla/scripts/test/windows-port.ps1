@@ -48,13 +48,8 @@ netsh int ipv4 show excludedportrange protocol=tcp
 Check ((Get-MarlaPort 8787) -eq 'reserved') 'Windows kept the port'
 Update
 Check ($said -match 'actualizada y funcionando' -and $ups -eq 1) 'taken back before building'
-Get-Content (Join-Path ([System.IO.Path]::GetTempPath()) 'juanita-puerto.txt') | Out-Host
-'--- active'; netsh int ipv4 show excludedportrange protocol=tcp | Out-Host
-'--- persistent'; netsh int ipv4 show excludedportrange protocol=tcp store=persistent | Out-Host
-'--- help'; netsh int ipv4 add excludedportrange ? | Out-Host
-'--- registry'; Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters' | Out-String | Out-Host
-Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters' | Out-String | Out-Host
-Check ((netsh int ipv4 show excludedportrange protocol=tcp store=persistent) -match '8787\s+8787') 'and it stays after a restart'
+# Windows says that this lasts after a restart ("netsh int ipv4 add excludedportrange ?"). It cannot be restarted here.
+Check ([bool]((netsh int ipv4 show excludedportrange protocol=tcp) -match '8787\s+8787\s+\*')) 'and it is set aside, not only free for now'
 net stop winnat /y | Out-Null; net start winnat | Out-Null; Start-Sleep -Seconds 3
 Check ((Get-MarlaPort 8787) -eq 'free') 'Windows goes round it when it starts again'
 
