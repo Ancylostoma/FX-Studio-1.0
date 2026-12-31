@@ -109,6 +109,16 @@ describe('a Facebook Page, through the official API', () => {
     expect(fake.meta.posts).toHaveLength(1);
     expect((await p.call('POST', `/publications/${pub.id}/publish`, {})).status).toBe(409);
 
+    // Nor a little apart, and nobody is told that something failed.
+    for (let i = 1; i <= 12; i++) {
+      const one = await p.make({ text: `Vuelta ${i}` });
+      const presses = await Promise.all([0, 1, 2].map(async (n) => (await new Promise((r) => setTimeout(r, n * i * 3)), p.call('POST', `/publications/${one.id}/publish`, { version: 1 }))));
+      expect(presses.map((r) => r.status).sort()).toEqual([200, 409, 409]);
+    }
+    expect(fake.meta.posts).toHaveLength(13);
+    expect(await prisma.approval.count({ where: { status: { not: 'executed' } } })).toBe(0);
+    expect(await prisma.notification.count({ where: { title: 'Una acción aprobada falló' } })).toBe(0);
+
     // The same text again is asked about first.
     const same = await p.make({ text: '¡Hola! 🎉  Nuevo horario.' });
     const again = await p.call('POST', `/publications/${same.id}/publish`, {});

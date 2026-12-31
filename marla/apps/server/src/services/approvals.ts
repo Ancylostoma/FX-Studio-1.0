@@ -212,16 +212,18 @@ export async function rejectApproval(userId: string, id: string, ip?: string) {
 }
 
 /** Atomic pending → executing: guarantees a single execution even with concurrent clicks. */
-async function claim(approval: Approval): Promise<Approval> {
+async function claim(approval: Approval, taken?: () => Promise<unknown>): Promise<Approval> {
   const claimed = await prisma.approval.updateMany({ where: { id: approval.id, status: 'pending', version: approval.version }, data: { status: 'executing', decidedAt: new Date() } });
   if (claimed.count === 0) throw conflict('La solicitud ya no está pendiente');
+  await taken?.();
   return prisma.approval.findUniqueOrThrow({ where: { id: approval.id } });
 }
 
 /** What happens in the browser, or in several places, is not done from here: the mission goes on with it. */
-async function markApproved(approval: Approval): Promise<Approval> {
+async function markApproved(approval: Approval, taken?: () => Promise<unknown>): Promise<Approval> {
   const r = await prisma.approval.updateMany({ where: { id: approval.id, status: 'pending', version: approval.version }, data: { status: 'approved', decidedAt: new Date() } });
   if (r.count === 0) throw conflict('La solicitud ya no está pendiente');
+  await taken?.();
   await publishEvent(approval.userId, { type: 'approval', approvalId: approval.id, status: 'approved' });
   if (approval.missionId) await wakeMission(approval.missionId);
   const row = await prisma.approval.findUniqueOrThrow({ where: { id: approval.id } });
@@ -266,8 +268,8 @@ export async function editApproval(userId: string, id: string, version: number, 
   return row;
 }
 
-/** Approves and executes the exact stored payload, once. */
-export async function approveAndExecute(userId: string, id: string, ip?: string, version?: number) {
+/** Approves and executes the exact stored payload, once. `taken` runs after it is approved and before anything is done. */
+export async function approveAndExecute(userId: string, id: string, ip?: string, version?: number, taken?: () => Promise<unknown>) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (user?.automationStopped) {
     await audit({ userId, actor: 'user', action: 'approval.blocked_by_stop', approvalId: id, result: 'denied', ip });
@@ -280,7 +282,7 @@ export async function approveAndExecute(userId: string, id: string, ip?: string,
     throw conflict('La solicitud caducó. Pide al asistente que la vuelva a proponer.');
   }
   if (version !== undefined && version !== approval.version) throw conflict('El contenido cambió desde que lo viste. Míralo otra vez antes de aprobar.');
-  const decided = byAsker(approval.action) ? await markApproved(approval) : await claim(approval);
+  const decided = byAsker(approval.action) ? await markApproved(approval, taken) : await claim(approval, taken);
   await audit({ userId, actor: 'user', action: 'approval.approved', approvalId: id, connector: approval.action, result: 'success', details: { version: approval.version }, ip });
   return byAsker(approval.action) ? decided : execute(decided);
 }

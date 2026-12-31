@@ -85,7 +85,7 @@ class RoutedProvider implements AiProvider {
       } catch (err) {
         // The first problem is the one worth telling, unless a later one is about money.
         if (!first || err instanceof BudgetError) first = err;
-        const next = isTemporary(err) ? await this.nextRoute() : -1;
+        const next = anotherMay(err) ? await this.nextRoute() : -1;
         if (next < 0) throw first;
         const from = this.model;
         this.at = next;
@@ -109,9 +109,10 @@ class RoutedProvider implements AiProvider {
   }
 }
 
-/** Problems of the service or of money, which another model may not have. A bad key or request is not one. */
-const isTemporary = (err: unknown) =>
-  err instanceof BudgetError || err instanceof NetworkError || (err instanceof ProviderError && (err.reason !== undefined || err.status === undefined || err.status === 429 || err.status >= 500));
+/** Problems of the service or of money, or a service that refuses this account or this place (403): another model may
+ * not have them. A wrong key or a bad request is told instead. */
+const anotherMay = (err: unknown) =>
+  err instanceof BudgetError || err instanceof NetworkError || (err instanceof ProviderError && (err.reason !== undefined || err.status === undefined || err.status === 403 || err.status === 429 || err.status >= 500));
 
 /** Whether a computer with Ollama is on: asking first avoids waiting minutes for one that is off. */
 export async function localAnswers(config: AiProviderConfig): Promise<boolean> {

@@ -110,6 +110,24 @@ describe('routing', () => {
     expect(calls).toHaveLength(2);
   });
 
+  it('goes on with the own computer when the service refuses, but tells about a wrong key', async () => {
+    const { user } = await person(['anthropic', 'ollama']);
+    let calls = fake((model) => (model === 'local-1' ? {} : new ProviderError('Anthropic no permite usar esta clave: Request not allowed', 403)));
+    expect(await aiComplete(user.id, 's', 'x')).toBe('ok');
+    expect(calls).toEqual([HAIKU, 'local-1']);
+    expect((await monthTotals(user.id)).spent).toBe(0);
+    expect(await prisma.activityEvent.count({ where: { userId: user.id, type: 'ai.fallback', summary: { contains: 'Request not allowed' } } })).toBe(1);
+
+    calls = fake(() => new ProviderError('Anthropic no reconoce la clave', 401));
+    await expect(aiComplete(user.id, 's', 'x')).rejects.toThrow('no reconoce la clave');
+    expect(calls).toEqual([HAIKU]);
+
+    // With no other model, the refusal is told as it came.
+    await prisma.aiProviderConfig.deleteMany({ where: { kind: 'ollama' } });
+    fake(() => new ProviderError('Request not allowed', 403));
+    await expect(aiComplete(user.id, 's', 'x')).rejects.toThrow('Request not allowed');
+  });
+
   it('does not send anything outside without permission', async () => {
     const { user } = await person(['anthropic']);
     await prisma.user.update({ where: { id: user.id }, data: { aiConsent: false } });

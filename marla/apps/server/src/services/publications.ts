@@ -287,6 +287,10 @@ async function checking<T>(userId: string, id: string, opts: { version?: number;
   if (opts.version !== undefined && opts.version !== p.version) throw conflict('Esta publicación cambió mientras la mirabas. Mírala otra vez antes de publicar.');
   if (p.status === 'published') throw conflict('Ya está publicada.');
   if (PUBLICATION_LOCKED.includes(p.status as PublicationStatus) || (p.status === 'destination_checking' && p.updatedAt.getTime() > Date.now() - CHECKING_MS)) throw conflict('Ya se está publicando.');
+  if (p.status === 'waiting_approval' && p.approvalId) {
+    const leaving = await prisma.approval.count({ where: { id: p.approvalId, status: { in: ['approved', 'executing'] }, decidedAt: { gt: new Date(Date.now() - CHECKING_MS) } } });
+    if (leaving) throw conflict('Ya se está publicando.');
+  }
   if (maybeOut(p)) throw new AppError(409, 'unknown_outcome', p.status === 'partially_completed' ? 'Ya está enviada y espera a un administrador del grupo. Si la rechazaron, dime «No salió» y la repito.' : `No sé si la última vez llegó a salir. Míralo en ${siteOf(p)} y dime «Sí, salió» o «No salió» antes de repetir.`);
   const d = destinationOf(p);
   if (!d) throw badRequest('Elige dónde publicarla');
@@ -331,15 +335,14 @@ const possible = (check: DestinationCheck) => check.way !== 'by_hand' && (check.
  * photos in this place, once.
  */
 export async function publishNow(userId: string, id: string, opts: { version?: number; again?: boolean } = {}, ip?: string): Promise<Full> {
-  const approval = await checking(userId, id, { ...opts, mode: 'publish' }, async (p, check) => {
+  await checking(userId, id, { ...opts, mode: 'publish' }, async (p, check) => {
     if (!possible(check)) throw cannot(check);
     // A card that was waiting for the same: it is answered here.
     const pending = p.approvalId ? await prisma.approval.findFirst({ where: { id: p.approvalId, userId, status: 'pending', expiresAt: { gt: new Date() } } }) : null;
     const a = pending ?? (await ask(p, check, { byPerson: true }));
-    await move(p, { status: 'waiting_approval', approvalId: a.id });
-    return a;
+    // It is seen waiting only once it is approved: another press in between would take it from this one.
+    await approveAndExecute(userId, a.id, ip, a.version, () => move(p, { status: 'waiting_approval', approvalId: a.id }));
   });
-  await approveAndExecute(userId, approval.id, ip, approval.version);
   return find(userId, id);
 }
 
