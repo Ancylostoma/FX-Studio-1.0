@@ -4,7 +4,8 @@ import { prisma } from '../../src/db.ts';
 import { encryptSecret } from '../../src/lib/crypto.ts';
 import { setProviderOverride } from '../../src/ai/index.ts';
 import type { AiProvider } from '../../src/ai/types.ts';
-import { recoverJobs, type JobResult, type Page } from '../../src/services/browserJobs.ts';
+import { createJob, recoverJobs, waitForJob, type JobResult, type Page } from '../../src/services/browserJobs.ts';
+import { onUserEvent, startEventSubscriber, stopEventSubscriber } from '../../src/services/events.ts';
 import { advanceMission, wakeDueMissions } from '../../src/services/missions/run.ts';
 import { setMissionWaker } from '../../src/services/missions/wake.ts';
 import { createMission, repeatNow } from '../../src/services/missions/index.ts';
@@ -153,6 +154,31 @@ describe('missions', () => {
     const now = await t.work({ wait: 20, state: first.state });
     expect(Date.now() - from).toBeLessThan(3000);
     expect(now).toMatchObject({ job: null, more: false, doing: [], ended: [{ id, words: expect.stringMatching(/^He terminado/) }] });
+  });
+
+  it('hands out at once a job that comes right between looking and waiting', async () => {
+    const t = await setup({ level: 'read' });
+    await startEventSubscriber();
+    try {
+      const device = await prisma.browserDevice.findFirstOrThrow({ where: { userId: t.user.id } });
+      const m = await prisma.mission.create({ data: { userId: t.user.id, goal: 'Mirar', title: 'Mirar', status: 'running', origin: 'web', steps: { create: [{ position: 0, kind: 'browse', title: 'Mirar', level: 'read' }] } }, include: { steps: true } });
+      let looks = 0;
+      const from = Date.now();
+      // It has looked and there was nothing. Before it waits, the job is there and its notice has already gone by.
+      const job = await waitForJob(device, 20, () => false, async () => {
+        if (looks++) return false;
+        const heard = new Promise<void>((ok) => {
+          const off = onUserEvent(t.user.id, () => (off(), ok()));
+        });
+        await createJob({ userId: t.user.id, missionId: m.id, stepId: m.steps[0]!.id, kind: 'open', site: SITE, payload: { url: url() }, key: 'between' });
+        await heard;
+        return false;
+      });
+      expect(job).toMatchObject({ site: SITE, status: 'leased' });
+      expect(Date.now() - from).toBeLessThan(2500);
+    } finally {
+      await stopEventSubscriber();
+    }
   });
 
   it('waits for a yes when the person did not order it, and does nothing meanwhile', async () => {

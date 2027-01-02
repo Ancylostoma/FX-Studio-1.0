@@ -105,8 +105,8 @@ run('Several things at once test', async (dir, after) => {
     await panel.keyboard.press('Enter');
   };
   const errand = (name) => panel.locator('#log').getByRole('region', { name }).last();
-  const ends = async (name, state = 'Terminado') => {
-    await errand(name).getByText(state, { exact: true }).waitFor({ timeout: 60_000 });
+  const ends = async (name, state = 'Terminado', timeout = 60_000) => {
+    await errand(name).getByText(state, { exact: true }).waitFor({ timeout });
     return flat(await errand(name).innerText());
   };
   const REVIEWS = 'Comentarios nuevos en Revolico';
@@ -185,7 +185,8 @@ run('Several things at once test', async (dir, after) => {
   step('Covered all the time: in the end she reads what there is, and says that something may be missing');
   await cover(FACEBOOK, WEB);
   await send(REVIEW);
-  assert.match(await ends(REVIEWS, 'Terminado a medias'), /Mi ventana estuvo tapada .* puede faltar algo/);
+  // Half a minute of it is patience: what she waits for somebody to uncover her window, and until she asks again.
+  assert.match(await ends(REVIEWS, 'Terminado a medias', 120_000), /Mi ventana estuvo tapada .* puede faltar algo/);
   await uncover();
   await panel.screenshot({ path: path.join(OUT, '63-may-be-missing.png') });
   await until(() => panel.locator('#covered').isHidden(), 10, 'the notice goes away');

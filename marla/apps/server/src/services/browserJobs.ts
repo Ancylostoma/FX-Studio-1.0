@@ -117,29 +117,39 @@ export async function giveBack(device: BrowserDevice, holding: string[]) {
 export async function waitForJob(device: BrowserDevice, seconds: number, gone: () => boolean, changed: () => Promise<boolean>, busy: string[] = []): Promise<BrowserJob | null> {
   const until = Date.now() + seconds * 1000;
   let over = false;
-  for (;;) {
-    if (gone()) return null;
-    const job = await claimJob(device, busy);
-    if (job && gone()) {
-      await back({ id: job.id }); // it went away in that moment, and will ask again
-      return null;
-    }
-    const left = until - Date.now();
-    if (job || left <= 0 || over || (await changed())) return job;
-    await new Promise<void>((resolve) => {
-      const finish = () => {
-        clearTimeout(timer);
-        off();
-        resolve();
-      };
-      const off = onUserEvent(device.userId, (e) => {
-        // A mission that begins another step, ended or waits for the person: the browser must say so now, not when
-        // the time is up. The same when there is a publication to take, which is not one of these jobs.
-        over ||= e.type === 'automation' || (e.type === 'publication' && e.status === 'ready_to_publish') || (e.type === 'mission' && !['planning', 'ready', 'verifying'].includes(e.status));
-        if (over || (e.type === 'browser' && e.change === 'job')) finish();
+  let news = false;
+  let wake = () => {};
+  // It listens from before the first look: a job that comes between looking and waiting would be seen 5 seconds later.
+  const off = onUserEvent(device.userId, (e) => {
+    // A mission that begins another step, ended or waits for the person: the browser must say so now, not when
+    // the time is up. The same when there is a publication to take, which is not one of these jobs.
+    over ||= e.type === 'automation' || (e.type === 'publication' && e.status === 'ready_to_publish') || (e.type === 'mission' && !['planning', 'ready', 'verifying'].includes(e.status));
+    if (!over && !(e.type === 'browser' && e.change === 'job')) return;
+    news = true;
+    wake();
+  });
+  try {
+    for (;;) {
+      if (gone()) return null;
+      news = false;
+      const job = await claimJob(device, busy);
+      if (job && gone()) {
+        await back({ id: job.id }); // it went away in that moment, and will ask again
+        return null;
+      }
+      const left = until - Date.now();
+      if (job || left <= 0 || over || (await changed())) return job;
+      if (news) continue;
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, Math.min(left, 5000));
+        wake = () => {
+          clearTimeout(timer);
+          resolve();
+        };
       });
-      const timer = setTimeout(finish, Math.min(left, 5000));
-    });
+    }
+  } finally {
+    off();
   }
 }
 
