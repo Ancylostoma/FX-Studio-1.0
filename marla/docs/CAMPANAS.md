@@ -50,4 +50,5 @@ Todos los textos de una campaña salen de **una sola petición** a la IA, dentro
 | Textos, permisos, topes, repeticiones, cortes a medias | Probado con imitaciones: `apps/server/test/services/campaigns.test.ts` y `telegram.test.ts` |
 | De la orden a los tres sitios, en Chromium con la extensión | Probado con imitaciones: `e2e/campaign.cjs` |
 | `api.telegram.org` de verdad, con un bot y un canal | Conectar, encontrar el canal y publicar una vez: **funcionó**, según quien la usa (31 de diciembre de 2026). Fotos y cortes a medias, sin probar allí |
+| Una campaña entera de verdad, con los textos de Qwen en el ordenador propio | En el canal, y otra en el canal y el estado de WhatsApp: **salieron**, según quien la usa (2 de enero de 2027). En un grupo de Facebook, sin probar |
 | Lo bien que escribe cada texto el modelo que uses | **Sin medir.** En las pruebas la IA es una imitación |
